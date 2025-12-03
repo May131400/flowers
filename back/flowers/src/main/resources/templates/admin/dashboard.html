@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员仪表盘 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
+    <link th:href="@{/css/dashboard.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 统一侧边栏 -->
+<div class="admin-sidebar">
+    <div class="admin-logo">
+        <h3><i class="fas fa-flower"></i> 梦幻花坊</h3>
+        <small>管理员系统</small>
+    </div>
+
+    <nav class="nav flex-column mt-4">
+        <a class="admin-nav-link active" href="/admin/dashboard">
+            <i class="fas fa-tachometer-alt"></i>仪表盘
+        </a>
+        <a class="admin-nav-link" href="/admin/users">
+            <i class="fas fa-users"></i>用户管理
+        </a>
+        <a class="admin-nav-link" href="/admin/flowers">
+            <i class="fas fa-spa"></i>鲜花管理
+        </a>
+        <a class="admin-nav-link" href="/admin/orders">
+            <i class="fas fa-shopping-cart"></i>订单管理
+        </a>
+        <a class="admin-nav-link" href="/admin/announcements">
+            <i class="fas fa-bullhorn"></i>公告管理
+        </a>
+        <a class="admin-nav-link" href="/admin/settings">
+            <i class="fas fa-cog"></i>系统设置
+        </a>
+    </nav>
+</div>
+
+<!-- 统一主内容区 -->
+<div class="admin-main-content">
+    <!-- 统一顶部导航 -->
+    <nav class="admin-navbar">
+        <div class="admin-navbar-left">
+            <h4 class="mb-0">
+                <i class="fas fa-tachometer-alt me-2"></i>仪表盘
+            </h4>
+        </div>
+        <div class="admin-navbar-right">
+            <!-- 用户信息区域 -->
+            <div class="admin-user-info-top">
+                <img th:src="${(admin != null && admin.avatar != null && admin.avatar != '') ? admin.avatar : '/images/default-avatar.jpg'}"
+                     class="admin-user-avatar-top" alt="管理员头像"
+                     onerror="this.src='/images/default-avatar.jpg'">
+                <div class="admin-user-details">
+                    <div class="admin-user-name" th:text="${(admin != null) ? admin.username : '管理员'}">管理员</div>
+                    <div class="admin-user-role">系统管理员</div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="d-flex align-items-center gap-2">
+                <a href="/flower/list" class="admin-btn-outline">
+                    <i class="fas fa-store me-1"></i>前往店铺
+                </a>
+                <a href="/logout" class="admin-btn-outline">
+                    <i class="fas fa-sign-out-alt me-1"></i>退出
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 统计卡片 -->
+    <div class="row g-4 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon user-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number" id="totalUsers" th:text="${stats.totalUsers}">0</div>
+                    <div class="stat-label">总用户数</div>
+                    <div class="stat-trend text-success">
+                        <i class="fas fa-arrow-up"></i>
+                        <span id="todayRegistrations" th:text="${stats.todayRegistrations}">0</span> 今日新增
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon flower-icon">
+                    <i class="fas fa-spa"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number" id="totalFlowers" th:text="${stats.totalFlowers}">0</div>
+                    <div class="stat-label">鲜花总数</div>
+                    <div class="stat-trend text-info">
+                        <i class="fas fa-seedling"></i>
+                        <span id="activeFlowers" th:text="${stats.activeFlowers}">0</span> 在售中
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon order-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number" id="totalOrders" th:text="${stats.totalOrders}">0</div>
+                    <div class="stat-label">总订单数</div>
+                    <div class="stat-trend text-warning">
+                        <i class="fas fa-bolt"></i>
+                        <span id="todayOrders" th:text="${stats.todayOrders}">0</span> 今日订单
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card">
+                <div class="stat-icon revenue-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number">¥<span id="totalRevenue" th:text="${#numbers.formatDecimal(stats.totalRevenue, 1, 2)}">0</span></div>
+                    <div class="stat-label">总收入</div>
+                    <div class="stat-trend text-success">
+                        <i class="fas fa-wallet"></i>
+                        ¥<span id="todayRevenue" th:text="${#numbers.formatDecimal(stats.todayRevenue, 1, 2)}">0</span> 今日收入
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 图表区域 -->
+        <div class="col-lg-8">
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h5><i class="fas fa-chart-bar me-2"></i>销售统计</h5>
+                    <div class="chart-controls">
+                        <select class="admin-form-select" id="chartPeriod" onchange="loadChartData()">
+                            <option value="7day">最近7天</option>
+                            <option value="30day">最近30天</option>
+                            <option value="90day">最近90天</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 商家公告 -->
+        <div class="col-lg-4">
+            <div class="announcement-board">
+                <div class="announcement-header">
+                    <h5><i class="fas fa-bullhorn me-2"></i>商家公告</h5>
+                    <div class="announcement-actions">
+                        <button class="btn btn-sm btn-outline-primary" onclick="refreshAnnouncements()" title="刷新公告">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="announcement-list" id="announcementList">
+                    <!-- 公告内容将通过JavaScript动态加载 -->
+                    <div class="loading-announcements">
+                        <i class="fas fa-spinner fa-spin"></i> 加载公告中...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    let salesChart = null;
+
+    // 初始化图表
+    function initChart() {
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        salesChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: '销售额',
+                    data: [],
+                    borderColor: '#764ba2',
+                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return '销售额: ¥' + context.parsed.y.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0,0,0,0.05)'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                return '¥' + value.toLocaleString();
+                            }
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        loadChartData();
+    }
+
+    // 加载图表数据
+    function loadChartData() {
+        const period = document.getElementById('chartPeriod').value;
+
+        fetch(`/admin/dashboard/sales-chart?period=${period}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.labels && data.values) {
+                    const labelsWithDate = addDateInfo(data.labels, period);
+                    salesChart.data.labels = labelsWithDate;
+                    salesChart.data.datasets[0].data = data.values;
+                    salesChart.update();
+                } else {
+                    showSampleChartData(period);
+                }
+            })
+            .catch(error => {
+                console.error('加载图表数据失败:', error);
+                showSampleChartData(period);
+            });
+    }
+
+    // 为标签添加日期信息
+    function addDateInfo(labels, period) {
+        const today = new Date();
+        const labelsWithDate = [...labels];
+
+        if (period === '7day') {
+            for (let i = 0; i < labels.length; i++) {
+                const date = new Date();
+                date.setDate(today.getDate() - (6 - i));
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+                labelsWithDate[i] = `${labels[i]}(${month}/${day})`;
+            }
+        } else if (period === '30day') {
+            const currentWeek = Math.ceil(today.getDate() / 7);
+            for (let i = 0; i < labels.length; i++) {
+                const weekNum = currentWeek - (3 - i);
+                labelsWithDate[i] = `${labels[i]}(第${weekNum}周)`;
+            }
+        }
+
+        return labelsWithDate;
+    }
+
+    // 显示示例图表数据
+    function showSampleChartData(period) {
+        let labels = [], values = [];
+        const today = new Date();
+
+        if (period === '7day') {
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(today.getDate() - i);
+                const weekDays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+                const dayOfWeek = weekDays[date.getDay()];
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+                labels.push(`${dayOfWeek}(${month}/${day})`);
+            }
+            values = [3200, 4500, 3800, 5200, 4800, 6100, 5500];
+        } else if (period === '30day') {
+            const currentWeek = Math.ceil(today.getDate() / 7);
+            labels = [
+                `第${currentWeek - 3}周`,
+                `第${currentWeek - 2}周`,
+                `第${currentWeek - 1}周`,
+                `第${currentWeek}周`
+            ];
+            values = [12500, 16800, 14200, 19500];
+        } else {
+            const currentMonth = today.getMonth() + 1;
+            labels = [
+                `${currentMonth - 2}月`,
+                `${currentMonth - 1}月`,
+                `${currentMonth}月`
+            ];
+            values = [45200, 51800, 48600];
+        }
+
+        salesChart.data.labels = labels;
+        salesChart.data.datasets[0].data = values;
+        salesChart.update();
+    }
+
+    // 检查公告是否过期
+    function isAnnouncementValid(publishTime) {
+        console.log('检查公告时间:', publishTime);
+
+        try {
+            // 解析发布时间 - 处理 "2025-11-28 15:40" 格式
+            let publishDate;
+
+            if (publishTime.includes('-')) {
+                // 处理 "2025-11-28 15:40" 格式
+                publishDate = new Date(publishTime.replace(' ', 'T') + ':00');
+            } else {
+                // 其他格式
+                publishDate = new Date(publishTime);
+            }
+
+            console.log('解析后的发布时间:', publishDate);
+
+            // 如果解析失败，返回false
+            if (isNaN(publishDate.getTime())) {
+                console.log('时间解析失败，使用当前时间');
+                return true; // 如果解析失败，默认显示
+            }
+
+            const currentDate = new Date();
+            console.log('当前时间:', currentDate);
+
+            const diffTime = currentDate - publishDate;
+            const diffDays = diffTime / (1000 * 60 * 60 * 24);
+            console.log('时间差(天):', diffDays);
+
+            // 由于现在是2025年，而公告时间是2025年，所以时间差应该是负数或很小的正数
+            // 临时放宽限制到30天进行测试
+            const isValid = diffDays <= 30;
+            console.log('是否有效(30天内):', isValid);
+
+            return isValid;
+        } catch (error) {
+            console.error('时间解析错误:', error);
+            return true; // 出错时默认显示
+        }
+    }
+
+    // 加载商家公告 - 只显示3天内的公告
+    function loadAnnouncements() {
+        console.log('开始加载公告');
+
+        fetch('/admin/dashboard/announcements')
+            .then(response => response.json())
+            .then(announcements => {
+                console.log('公告数据加载成功，完整数据:', announcements);
+
+                const announcementList = document.getElementById('announcementList');
+
+                if (!announcements || announcements.length === 0) {
+                    announcementList.innerHTML = `
+                <div class="no-announcements">
+                    <i class="fas fa-inbox"></i>
+                    <p>暂无公告</p>
+                </div>`;
+                    return;
+                }
+
+                // 双重过滤：状态 + 时间（3天内）
+                const validAnnouncements = announcements.filter(announcement => {
+                    // 状态检查：只显示"已发布"的公告
+                    const isStatusValid = announcement.status === '已发布';
+
+                    // 时间检查：只显示3天内的公告
+                    const isTimeValid = isAnnouncementInRecentDays(announcement.publishTime, 3);
+
+                    console.log(`公告 "${announcement.title}" - 状态有效: ${isStatusValid}, 3天内: ${isTimeValid}`);
+
+                    return isStatusValid && isTimeValid;
+                });
+
+                console.log('3天内的有效公告数量:', validAnnouncements.length);
+
+                if (validAnnouncements.length === 0) {
+                    announcementList.innerHTML = `
+                <div class="no-announcements">
+                    <i class="fas fa-inbox"></i>
+                    <p>暂无近期公告</p>
+                    <small class="text-muted">最近3天内发布的公告将显示在这里</small>
+                    <a href="/admin/announcements" class="btn btn-sm btn-outline-primary mt-2">
+                        <i class="fas fa-list me-1"></i>查看所有公告
+                    </a>
+                </div>`;
+                    return;
+                }
+
+                // 按发布时间倒序排列
+                validAnnouncements.sort((a, b) => new Date(b.publishTime) - new Date(a.publishTime));
+
+                // 显示公告
+                let html = '';
+                validAnnouncements.forEach(announcement => {
+                    const priorityClass = announcement.priority > 0 ? 'priority-high' : '';
+                    const priorityBadge = announcement.priority > 0 ?
+                        `<span class="priority-badge"><i class="fas fa-exclamation-circle me-1"></i>重要</span>` : '';
+
+                    const content = announcement.content || '暂无内容';
+                    const shortContent = content.length > 100 ? content.substring(0, 100) + '...' : content;
+
+                    // 格式化显示时间
+                    const displayTime = formatDisplayTime(announcement.publishTime);
+
+                    html += `
+                <div class="announcement-item ${priorityClass}">
+                    <div class="announcement-title">
+                        <div class="title-content">
+                            ${priorityBadge}
+                            <strong class="announcement-title-text">${announcement.title}</strong>
+                        </div>
+                        <span class="announcement-time">${displayTime}</span>
+                    </div>
+                    <div class="announcement-content">
+                        <div class="content-text">${shortContent}</div>
+                    </div>
+                    <div class="announcement-meta">
+                        <div class="announcement-info">
+                            <span class="badge bg-success me-2">${announcement.status || '已发布'}</span>
+                            <small class="text-muted">发布者: ${announcement.publisher || '系统管理员'}</small>
+                        </div>
+                        <div class="announcement-actions">
+                            <a href="/admin/announcements/${announcement.id}" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-eye me-1"></i>查看详情
+                            </a>
+                        </div>
+                    </div>
+                </div>`;
+                });
+
+                announcementList.innerHTML = html;
+                console.log('3天内公告显示完成，数量:', validAnnouncements.length);
+            })
+            .catch(error => {
+                console.error('加载公告失败:', error);
+                document.getElementById('announcementList').innerHTML = `
+            <div class="error-announcements">
+                <i class="fas fa-exclamation-triangle"></i>
+                <p>加载公告失败</p>
+                <button class="btn btn-sm btn-outline-primary mt-2" onclick="loadAnnouncements()">
+                    <i class="fas fa-redo me-1"></i>重试
+                </button>
+            </div>`;
+            });
+    }
+
+    // 检查公告是否在指定天数内
+    function isAnnouncementInRecentDays(publishTime, maxDays) {
+        try {
+            let publishDate;
+
+            if (publishTime.includes('-')) {
+                publishDate = new Date(publishTime.replace(' ', 'T') + ':00');
+            } else {
+                publishDate = new Date(publishTime);
+            }
+
+            if (isNaN(publishDate.getTime())) {
+                console.log('时间解析失败:', publishTime);
+                return false;
+            }
+
+            const currentDate = new Date();
+            const diffTime = currentDate - publishDate;
+            const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+            const isRecent = diffDays <= maxDays;
+            console.log(`时间检查: ${publishTime} -> 相差 ${diffDays.toFixed(2)} 天, 是否在 ${maxDays} 天内: ${isRecent}`);
+
+            return isRecent;
+        } catch (error) {
+            console.error('时间解析错误:', error);
+            return false;
+        }
+    }
+
+    // 格式化显示时间
+    function formatDisplayTime(publishTime) {
+        try {
+            let publishDate;
+
+            if (publishTime.includes('-')) {
+                publishDate = new Date(publishTime.replace(' ', 'T') + ':00');
+            } else {
+                publishDate = new Date(publishTime);
+            }
+
+            if (isNaN(publishDate.getTime())) {
+                return publishTime;
+            }
+
+            const currentDate = new Date();
+            const diffTime = currentDate - publishDate;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            const diffHours = Math.floor(diffTime / (1000 * 60 * 60));
+            const diffMinutes = Math.floor(diffTime / (1000 * 60));
+
+            if (diffMinutes < 60) {
+                return `${diffMinutes}分钟前`;
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`;
+            } else if (diffDays === 0) {
+                return '今天';
+            } else if (diffDays === 1) {
+                return '昨天';
+            } else if (diffDays === 2) {
+                return '前天';
+            } else {
+                return `${diffDays}天前`;
+            }
+        } catch (error) {
+            return publishTime;
+        }
+    }
+
+    // 刷新公告
+    function refreshAnnouncements() {
+        console.log('刷新公告');
+        const btn = event.target.closest('button');
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+
+        loadAnnouncements();
+
+        setTimeout(() => {
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        }, 1000);
+    }
+
+    // 刷新统计数据
+    function refreshStats() {
+        fetch('/admin/dashboard/stats')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('totalUsers').textContent = data.totalUsers;
+                document.getElementById('todayRegistrations').textContent = data.todayRegistrations;
+                document.getElementById('totalFlowers').textContent = data.totalFlowers;
+                document.getElementById('activeFlowers').textContent = data.activeFlowers;
+                document.getElementById('totalOrders').textContent = data.totalOrders;
+                document.getElementById('todayOrders').textContent = data.todayOrders;
+                document.getElementById('totalRevenue').textContent = data.totalRevenue.toFixed(2);
+                document.getElementById('todayRevenue').textContent = data.todayRevenue.toFixed(2);
+            })
+            .catch(error => console.error('刷新统计数据失败:', error));
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('页面加载完成，开始初始化');
+        initChart();
+        loadAnnouncements();
+
+        setInterval(refreshStats, 30000);
+    });
+</script>
+</body>
+</html>

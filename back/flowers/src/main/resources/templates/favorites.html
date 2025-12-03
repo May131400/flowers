@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的收藏 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/favorites.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 使用统一导航栏 -->
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<!-- 主要内容 -->
+<div class="favorites-container">
+    <div class="section-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="mb-2"><i class="fas fa-heart me-2" style="color: #e91e63;"></i>我的收藏</h2>
+                <p class="text-muted mb-0">您收藏的鲜花商品</p>
+            </div>
+            <span class="badge bg-primary" th:text="'共 ' + ${favorites.size()} + ' 件商品'"></span>
+        </div>
+    </div>
+
+    <!-- 收藏商品列表 -->
+    <div th:if="${favorites != null and !favorites.isEmpty()}" class="favorites-grid">
+        <div th:each="flower : ${favorites}" class="favorite-card">
+            <div class="debug-info" style="display: none; font-size: 10px; color: #666;">
+                <span th:text="'ID:' + ${flower.id}"></span>
+                <span th:text="'评分:' + ${flower.averageRating}"></span>
+                <span th:text="'评论:' + ${flower.reviewCount}"></span>
+            </div>
+            <div class="card-image-container">
+                <img th:src="${flower.imageUrl ?: 'https://via.placeholder.com/300x200?text=鲜花图片'}"
+                     th:alt="${flower.name}" class="favorite-image">
+                <div class="image-overlay"></div>
+
+                <!-- 收藏按钮 -->
+                <button class="btn-favorite active"
+                        th:attr="data-flower-id=${flower.id}"
+                        onclick="toggleFavorite(this)">
+                    <i class="fas fa-heart"></i>
+                </button>
+
+                <!-- 库存状态 -->
+                <span th:if="${flower.stock > 0}" class="badge bg-success stock-badge">
+                    <i class="fas fa-check me-1"></i>有货
+                </span>
+                <span th:if="${flower.stock <= 0}" class="badge bg-danger stock-badge">
+                    <i class="fas fa-times me-1"></i>缺货
+                </span>
+            </div>
+
+            <div class="favorite-info">
+                <h5 class="favorite-name" th:text="${flower.name}"></h5>
+                <div class="favorite-price" th:text="'¥' + ${flower.price}"></div>
+                <div class="favorite-category" th:text="${flower.category}"></div>
+
+                <!-- 评分 -->
+                <div class="rating-badge" th:if="${flower.averageRating > 0}">
+                    <div class="stars">
+                        <i th:each="i : ${#numbers.sequence(1, 5)}"
+                           th:class="${(i <= flower.averageRating) ? 'fas fa-star' :
+                          (i <= flower.averageRating + 0.5 and i > flower.averageRating) ? 'fas fa-star-half-alt' :
+                          'far fa-star'}"></i>
+                    </div>
+                    <span th:text="'(' + ${flower.reviewCount} + ')'"></span>
+                </div>
+
+                <!-- 如果没有评分但想显示0星，可以这样： -->
+                <div class="rating-badge" th:if="${flower.averageRating == 0}">
+                    <div class="stars">
+                        <i class="far fa-star"></i>
+                        <i class="far fa-star"></i>
+                        <i class="far fa-star"></i>
+                        <i class="far fa-star"></i>
+                        <i class="far fa-star"></i>
+                    </div>
+                    <span th:text="'(' + ${flower.reviewCount} + ')'"></span>
+                </div>
+
+                <div class="favorite-actions">
+                    <button class="btn-add-cart"
+                            th:disabled="${flower.stock <= 0}"
+                            th:attr="data-flower-id=${flower.id}"
+                            onclick="addToCart(this)">
+                        <i class="fas fa-shopping-cart me-1"></i>加购物车
+                    </button>
+                    <a th:href="@{/flower/detail/{id}(id=${flower.id})}" class="btn-view">
+                        <i class="fas fa-eye me-1"></i>查看
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 空状态 -->
+    <div th:if="${favorites == null or favorites.isEmpty()}" class="empty-state">
+        <div class="empty-icon">
+            <i class="fas fa-heart"></i>
+        </div>
+        <h4>暂无收藏</h4>
+        <p>您还没有收藏任何鲜花商品</p>
+        <a th:href="@{/flower/list}" class="btn btn-primary">
+            <i class="fas fa-shopping-bag me-2"></i>去逛逛
+        </a>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 更新购物车数量
+    function updateCartCount() {
+        fetch('/cart/count')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const cartBadge = document.querySelector('.cart-count-badge');
+                    if (cartBadge) {
+                        cartBadge.textContent = data.count;
+                        cartBadge.style.display = data.count > 0 ? 'inline' : 'none';
+                    }
+                }
+            })
+            .catch(console.error);
+    }
+
+    // 切换收藏状态
+    function toggleFavorite(button) {
+        const flowerId = button.getAttribute('data-flower-id');
+
+        fetch('/flower/favorite/' + flowerId, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    if (!data.isFavorite) {
+                        // 取消收藏，移除卡片
+                        const card = button.closest('.favorite-card');
+                        card.style.opacity = '0';
+                        card.style.transform = 'scale(0.8)';
+                        setTimeout(() => {
+                            card.remove();
+                            // 检查是否还有收藏商品
+                            const remainingCards = document.querySelectorAll('.favorite-card');
+                            if (remainingCards.length === 0) {
+                                location.reload(); // 重新加载页面显示空状态
+                            }
+                        }, 300);
+                    }
+                    showMessage(data.message, 'success');
+                } else {
+                    showMessage(data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('操作失败:', error);
+                showMessage('操作失败，请重试', 'error');
+            });
+    }
+
+    // 添加到购物车
+    function addToCart(button) {
+        const flowerId = button.getAttribute('data-flower-id');
+
+        // 添加点击反馈
+        button.classList.add('clicked');
+        setTimeout(() => {
+            button.classList.remove('clicked');
+        }, 300);
+
+        fetch('/cart/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                flowerId: parseInt(flowerId),
+                quantity: 1
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage('添加购物车成功！', 'success');
+                    updateCartCount();
+                } else {
+                    showMessage(data.message || '添加失败', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('添加购物车错误:', error);
+                showMessage('网络错误，请重试', 'error');
+            });
+    }
+
+    // 显示消息提示
+    function showMessage(message, type) {
+        // 移除现有消息
+        const existingMessage = document.querySelector('.message-toast');
+        if (existingMessage) {
+            existingMessage.remove();
+        }
+
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type} alert-dismissible fade show message-toast`;
+        alert.style.cssText = `
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            border-radius: 12px;
+            border: none;
+        `;
+
+        alert.innerHTML = `
+            <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+        `;
+
+        document.body.appendChild(alert);
+
+        // 5秒后自动消失
+        setTimeout(() => {
+            if (alert.parentElement) {
+                alert.remove();
+            }
+        }, 5000);
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        updateCartCount();
+
+        // 添加卡片加载动画
+        const cards = document.querySelectorAll('.favorite-card');
+        cards.forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+            setTimeout(() => {
+                card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收货地址管理 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/address-management.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 使用统一导航栏 -->
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="address-container">
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title"><i class="fas fa-map-marker-alt me-3"></i>收货地址管理</h1>
+            <p class="page-description">默认地址将用于下单时的收货地址，您可以在下单时修改</p>
+        </div>
+    </div>
+
+    <!-- 用户未登录提示 -->
+    <div th:if="${session.user == null}" class="alert alert-warning text-center">
+        <h4><i class="fas fa-exclamation-triangle me-2"></i>请先登录</h4>
+        <p>您需要登录后才能管理收货地址</p>
+        <a th:href="@{/user/login}" class="btn btn-primary">立即登录</a>
+    </div>
+
+    <!-- 地址管理内容 -->
+    <div th:if="${session.user != null}" class="address-content">
+        <!-- 地址列表 -->
+        <div class="address-list">
+            <!-- 默认地址 -->
+            <div th:if="${defaultAddress}" class="address-item default-address">
+                <div class="address-badge"><i class="fas fa-star"></i> 默认地址</div>
+                <div class="address-info">
+                    <div class="recipient-info">
+                        <strong class="recipient-name" th:text="${defaultAddress.recipientName}"></strong>
+                        <span class="recipient-phone" th:text="${defaultAddress.recipientPhone}"></span>
+                    </div>
+                    <div class="address-text" th:text="${defaultAddress.fullAddress}"></div>
+                </div>
+                <div class="address-actions">
+                    <button class="btn btn-action btn-edit" th:attr="data-address-id=${defaultAddress.id}" onclick="editAddress(this.getAttribute('data-address-id'))">
+                        <i class="fas fa-edit"></i> 编辑
+                    </button>
+                </div>
+            </div>
+
+            <!-- 其他地址 -->
+            <div th:each="address : ${otherAddresses}" class="address-item">
+                <div class="address-info">
+                    <div class="recipient-info">
+                        <strong class="recipient-name" th:text="${address.recipientName}"></strong>
+                        <span class="recipient-phone" th:text="${address.recipientPhone}"></span>
+                    </div>
+                    <div class="address-text" th:text="${address.fullAddress}"></div>
+                </div>
+                <div class="address-actions">
+                    <button class="btn btn-action btn-set-default" th:attr="data-address-id=${address.id}" onclick="setDefaultAddress(this.getAttribute('data-address-id'))">
+                        <i class="fas fa-star"></i> 设默认
+                    </button>
+                    <button class="btn btn-action btn-edit" th:attr="data-address-id=${address.id}" onclick="editAddress(this.getAttribute('data-address-id'))">
+                        <i class="fas fa-edit"></i> 编辑
+                    </button>
+                    <button class="btn btn-action btn-delete" th:attr="data-address-id=${address.id}" onclick="deleteAddress(this.getAttribute('data-address-id'))">
+                        <i class="fas fa-trash"></i> 删除
+                    </button>
+                </div>
+            </div>
+
+            <!-- 无地址提示 -->
+            <div th:if="${(otherAddresses == null or otherAddresses.empty) and defaultAddress == null}" class="empty-state">
+                <div class="empty-icon"><i class="fas fa-map-marker-alt"></i></div>
+                <h4>暂无收货地址</h4>
+                <p class="text-muted">添加您的第一个收货地址，方便购物时快速选择</p>
+            </div>
+        </div>
+
+        <!-- 添加地址按钮 -->
+        <div class="add-address-section">
+            <button class="btn btn-add-address" data-bs-toggle="modal" data-bs-target="#addressModal" onclick="resetForm()">
+                <i class="fas fa-plus-circle me-2"></i>添加新地址
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 地址编辑模态框 -->
+<div class="modal fade" id="addressModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">添加收货地址</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addressForm">
+                    <input type="hidden" id="editAddressId">
+                    <div class="form-group">
+                        <label for="recipientName" class="form-label">收货人姓名</label>
+                        <input type="text" class="form-control" id="recipientName" placeholder="请输入收货人姓名" maxlength="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="recipientPhone" class="form-label">收货人电话</label>
+                        <input type="tel" class="form-control" id="recipientPhone" placeholder="请输入11位手机号码" maxlength="11">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">所在地区</label>
+                        <div class="region-selector">
+                            <select class="form-select" id="province" onchange="onProvinceChange()">
+                                <option value="">选择省份</option>
+                            </select>
+                            <select class="form-select" id="city" onchange="onCityChange()" disabled>
+                                <option value="">选择城市</option>
+                            </select>
+                            <select class="form-select" id="district" disabled>
+                                <option value="">选择区县</option>
+                            </select>
+                        </div>
+                        <div class="region-loading" id="regionLoading">
+                            <i class="fas fa-spinner fa-spin me-2"></i>正在加载地区数据...
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="detailAddress" class="form-label">详细地址</label>
+                        <textarea class="form-control" id="detailAddress" rows="2" placeholder="请输入街道、门牌号等详细信息" maxlength="100"></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="setAsDefault">
+                        <label class="form-check-label" for="setAsDefault">设为默认地址</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="saveAddressBtn" onclick="handleSaveAddress()">
+                    保存地址
+                    <span class="loading-spinner spinner-border spinner-border-sm" role="status"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let isEditing = false;
+    let currentEditingAddress = null;
+
+    // 终极解决方案：创建一个全新的点击事件处理
+    function setupSaveButton() {
+        const saveBtn = document.getElementById('saveAddressBtn');
+        if (!saveBtn) return;
+
+        // 完全移除原有的事件监听器
+        saveBtn.replaceWith(saveBtn.cloneNode(true));
+
+        // 重新获取按钮
+        const newSaveBtn = document.getElementById('saveAddressBtn');
+
+        // 设置绝对可靠的点击事件
+        newSaveBtn.onclick = function(event) {
+            console.log('🎯 保存按钮被点击！');
+            event.preventDefault();
+            event.stopPropagation();
+            handleSaveAddress();
+            return false;
+        };
+
+        // 确保按钮状态
+        newSaveBtn.disabled = false;
+        newSaveBtn.style.pointerEvents = 'auto';
+        newSaveBtn.style.cursor = 'pointer';
+        newSaveBtn.style.opacity = '1';
+
+        console.log('✅ 保存按钮已重新设置');
+    }
+
+    // 页面加载完成后的初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('🔧 地址管理页面加载完成');
+
+        // 设置保存按钮
+        setupSaveButton();
+
+        // 加载省份数据
+        loadProvinces();
+
+        const addressModal = document.getElementById('addressModal');
+
+        // 模态框显示时重新设置按钮
+        addressModal.addEventListener('show.bs.modal', function () {
+            console.log('📦 模态框打开');
+            setTimeout(setupSaveButton, 100);
+
+            if (isEditing && currentEditingAddress) {
+                setTimeout(() => fillEditForm(currentEditingAddress), 100);
+            }
+        });
+
+        addressModal.addEventListener('hidden.bs.modal', function () {
+            console.log('📦 模态框关闭');
+            resetForm();
+        });
+    });
+
+    // 加载省份数据
+    async function loadProvinces() {
+        const loadingElement = document.getElementById('regionLoading');
+        const provinceSelect = document.getElementById('province');
+
+        try {
+            loadingElement.style.display = 'block';
+            const response = await fetch('/user/address/regions/provinces');
+            const result = await response.json();
+
+            if (result.success) {
+                provinceSelect.innerHTML = '<option value="">选择省份</option>';
+                result.data.forEach(province => {
+                    const option = document.createElement('option');
+                    option.value = province.name; // 使用名称作为值
+                    option.textContent = province.name;
+                    option.setAttribute('data-code', province.code);
+                    provinceSelect.appendChild(option);
+                });
+                console.log('✅ 省份数据加载完成，共', result.data.length, '个省份');
+            } else {
+                console.error('加载省份数据失败:', result.message);
+                showMessage('加载省份数据失败', 'error');
+            }
+        } catch (error) {
+            console.error('加载省份数据失败:', error);
+            showMessage('加载省份数据失败，请检查网络连接', 'error');
+        } finally {
+            loadingElement.style.display = 'none';
+        }
+    }
+
+    // 省份变化事件
+    async function onProvinceChange() {
+        const provinceSelect = document.getElementById('province');
+        const citySelect = document.getElementById('city');
+        const districtSelect = document.getElementById('district');
+        const selectedOption = provinceSelect.selectedOptions[0];
+
+        citySelect.innerHTML = '<option value="">选择城市</option>';
+        citySelect.disabled = true;
+        districtSelect.innerHTML = '<option value="">选择区县</option>';
+        districtSelect.disabled = true;
+
+        if (selectedOption && selectedOption.value) {
+            const provinceCode = selectedOption.getAttribute('data-code');
+            await loadCities(provinceCode);
+        }
+    }
+
+    // 加载城市数据
+    async function loadCities(provinceCode) {
+        const citySelect = document.getElementById('city');
+        const loadingElement = document.getElementById('regionLoading');
+
+        try {
+            loadingElement.style.display = 'block';
+            const response = await fetch(`/user/address/regions/cities?provinceCode=${provinceCode}`);
+            const result = await response.json();
+
+            if (result.success) {
+                citySelect.innerHTML = '<option value="">选择城市</option>';
+                result.data.forEach(city => {
+                    const option = document.createElement('option');
+                    option.value = city.name; // 使用名称作为值
+                    option.textContent = city.name;
+                    option.setAttribute('data-code', city.code);
+                    citySelect.appendChild(option);
+                });
+                citySelect.disabled = false;
+                console.log('✅ 城市数据加载完成，共', result.data.length, '个城市');
+            } else {
+                console.error('加载城市数据失败:', result.message);
+                showMessage('加载城市数据失败', 'error');
+            }
+        } catch (error) {
+            console.error('加载城市数据失败:', error);
+            showMessage('加载城市数据失败，请检查网络连接', 'error');
+        } finally {
+            loadingElement.style.display = 'none';
+        }
+    }
+
+    // 城市变化事件
+    async function onCityChange() {
+        const citySelect = document.getElementById('city');
+        const districtSelect = document.getElementById('district');
+        const selectedOption = citySelect.selectedOptions[0];
+
+        districtSelect.innerHTML = '<option value="">选择区县</option>';
+        districtSelect.disabled = true;
+
+        if (selectedOption && selectedOption.value) {
+            const cityCode = selectedOption.getAttribute('data-code');
+            await loadDistricts(cityCode);
+        }
+    }
+
+    // 加载区县数据
+    async function loadDistricts(cityCode) {
+        const districtSelect = document.getElementById('district');
+        const loadingElement = document.getElementById('regionLoading');
+
+        try {
+            loadingElement.style.display = 'block';
+            const response = await fetch(`/user/address/regions/districts?cityCode=${cityCode}`);
+            const result = await response.json();
+
+            if (result.success) {
+                districtSelect.innerHTML = '<option value="">选择区县</option>';
+                result.data.forEach(district => {
+                    const option = document.createElement('option');
+                    option.value = district.name; // 使用名称作为值
+                    option.textContent = district.name;
+                    option.setAttribute('data-code', district.code);
+                    districtSelect.appendChild(option);
+                });
+                districtSelect.disabled = false;
+                console.log('✅ 区县数据加载完成，共', result.data.length, '个区县');
+            } else {
+                console.error('加载区县数据失败:', result.message);
+                showMessage('加载区县数据失败', 'error');
+            }
+        } catch (error) {
+            console.error('加载区县数据失败:', error);
+            showMessage('加载区县数据失败，请检查网络连接', 'error');
+        } finally {
+            loadingElement.style.display = 'none';
+        }
+    }
+
+    // 编辑地址
+    function editAddress(addressId) {
+        if (!addressId) {
+            showMessage('地址ID不能为空', 'error');
+            return;
+        }
+
+        fetch('/user/address/detail?addressId=' + addressId)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentEditingAddress = data.data;
+                    showEditModal();
+                } else {
+                    showMessage(data.message || '获取地址信息失败', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('获取地址详情错误:', error);
+                showMessage('获取地址信息失败，请检查网络连接', 'error');
+            });
+    }
+
+    function handleSaveAddress() {
+        console.log('🎯 === 保存地址函数被调用 ===');
+
+        // 确保按钮不被禁用
+        const saveBtn = document.getElementById('saveAddressBtn');
+        saveBtn.disabled = false;
+        saveBtn.style.pointerEvents = 'auto';
+        saveBtn.style.cursor = 'pointer';
+        saveBtn.style.opacity = '1';
+
+        const recipientName = document.getElementById('recipientName').value.trim();
+        const recipientPhone = document.getElementById('recipientPhone').value.trim();
+        const province = document.getElementById('province').value;
+        const city = document.getElementById('city').value;
+        const district = document.getElementById('district').value;
+        const detailAddress = document.getElementById('detailAddress').value.trim();
+        const setAsDefault = document.getElementById('setAsDefault').checked;
+        const addressId = document.getElementById('editAddressId').value;
+
+        console.log('📝 表单数据:', {
+            recipientName,
+            recipientPhone,
+            province,
+            city,
+            district,
+            detailAddress,
+            setAsDefault,
+            addressId
+        });
+
+        // 基本验证
+        if (!recipientName) {
+            console.log('❌ 验证失败: 收货人姓名为空');
+            showMessage('请输入收货人姓名', 'error');
+            return;
+        }
+        if (!recipientPhone || !/^1[3-9]\d{9}$/.test(recipientPhone)) {
+            console.log('❌ 验证失败: 手机号格式错误');
+            showMessage('请输入正确的11位手机号码', 'error');
+            return;
+        }
+        if (!province) {
+            console.log('❌ 验证失败: 省份未选择');
+            showMessage('请选择省份', 'error');
+            return;
+        }
+        if (!city) {
+            console.log('❌ 验证失败: 城市未选择');
+            showMessage('请选择城市', 'error');
+            return;
+        }
+        if (!detailAddress) {
+            console.log('❌ 验证失败: 详细地址为空');
+            showMessage('请输入详细地址', 'error');
+            return;
+        }
+
+        console.log('✅ 表单验证通过');
+
+        const addressData = {
+            recipientName: recipientName,
+            recipientPhone: recipientPhone,
+            province: province,
+            city: city,
+            district: district,
+            detailAddress: detailAddress,
+            isDefault: setAsDefault
+        };
+
+        if (isEditing && addressId) {
+            addressData.addressId = parseInt(addressId);
+        }
+
+        const url = isEditing ? '/user/address/update' : '/user/address/add';
+
+        console.log('🚀 准备发送请求:', {
+            url: url,
+            method: 'POST',
+            data: addressData
+        });
+
+        // 显示加载状态
+        saveBtn.disabled = true;
+        const spinner = saveBtn.querySelector('.loading-spinner');
+        if (spinner) {
+            spinner.style.display = 'inline-block';
+        }
+
+        // 发送请求
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(addressData)
+        })
+            .then(response => {
+                console.log('📨 收到响应，状态码:', response.status);
+                return response.json();
+            })
+            .then(data => {
+                console.log('📊 响应数据:', data);
+                if (data.success) {
+                    console.log('✅ 操作成功');
+                    showMessage(isEditing ? '地址更新成功' : '地址添加成功', 'success');
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addressModal'));
+                    modal.hide();
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    console.log('❌ 操作失败:', data.message);
+                    showMessage(data.message || '操作失败', 'error');
+                    saveBtn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('💥 请求错误:', error);
+                showMessage('操作失败，请重试: ' + error.message, 'error');
+                saveBtn.disabled = false;
+            })
+            .finally(() => {
+                console.log('🏁 请求完成');
+                if (spinner) {
+                    spinner.style.display = 'none';
+                }
+            });
+    }
+
+    // 填充编辑表单
+    function fillEditForm(address) {
+        console.log('🖊️ 填充编辑表单:', address);
+
+        document.getElementById('editAddressId').value = address.id;
+        document.getElementById('recipientName').value = address.recipientName || '';
+        document.getElementById('recipientPhone').value = address.recipientPhone || '';
+        document.getElementById('detailAddress').value = address.detailAddress || '';
+        document.getElementById('setAsDefault').checked = address.isDefault || false;
+
+        // 填充省市区信息
+        fillRegionSelectors(address.province, address.city, address.district);
+
+        // 强制启用按钮
+        forceEnableSaveButton();
+    }
+
+    // 专门处理省市区填充的函数
+    async function fillRegionSelectors(province, city, district) {
+        if (!province) return;
+
+        const provinceSelect = document.getElementById('province');
+        const citySelect = document.getElementById('city');
+        const districtSelect = document.getElementById('district');
+
+        // 等待省份数据加载完成
+        await loadProvinces();
+
+        // 设置省份
+        provinceSelect.value = province;
+
+        // 触发省份变化来加载城市
+        await onProvinceChange();
+
+        // 等待城市选项加载
+        setTimeout(async () => {
+            if (city) {
+                citySelect.value = city;
+
+                // 触发城市变化来加载区县
+                await onCityChange();
+
+                // 等待区县选项加载
+                setTimeout(() => {
+                    if (district) {
+                        districtSelect.value = district;
+                    } else {
+                        districtSelect.value = '';
+                    }
+                }, 500);
+            } else {
+                citySelect.value = '';
+                districtSelect.value = '';
+            }
+        }, 500);
+    }
+
+    // 设置默认地址
+    function setDefaultAddress(addressId) {
+        if (!addressId) return;
+        if (confirm('确定要设置该地址为默认地址吗？')) {
+            fetch('/user/address/set-default', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({addressId: parseInt(addressId)})
+            }).then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('默认地址设置成功', 'success');
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        showMessage(data.message || '设置失败', 'error');
+                    }
+                }).catch(error => {
+                console.error('设置默认地址错误:', error);
+                showMessage('设置失败，请重试', 'error');
+            });
+        }
+    }
+
+    // 删除地址
+    function deleteAddress(addressId) {
+        if (!addressId) return;
+        if (confirm('确定要删除这个地址吗？此操作不可恢复。')) {
+            fetch('/user/address/delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({addressId: parseInt(addressId)})
+            }).then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('地址删除成功', 'success');
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        showMessage(data.message || '删除失败', 'error');
+                    }
+                }).catch(error => {
+                console.error('删除地址错误:', error);
+                showMessage('删除失败，请重试', 'error');
+            });
+        }
+    }
+
+    // 重置表单
+    function resetForm() {
+        document.getElementById('addressForm').reset();
+        document.getElementById('editAddressId').value = '';
+        document.getElementById('modalTitle').textContent = '添加收货地址';
+        document.getElementById('saveAddressBtn').textContent = '保存地址';
+        document.getElementById('setAsDefault').checked = false;
+        isEditing = false;
+        currentEditingAddress = null;
+
+        const province = document.getElementById('province');
+        const city = document.getElementById('city');
+        const district = document.getElementById('district');
+        if (province) province.selectedIndex = 0;
+        if (city) {
+            city.innerHTML = '<option value="">选择城市</option>';
+            city.disabled = true;
+        }
+        if (district) {
+            district.innerHTML = '<option value="">选择区县</option>';
+            district.disabled = true;
+        }
+
+        // 重新设置按钮
+        setTimeout(setupSaveButton, 100);
+    }
+
+    // 显示编辑模态框
+    function showEditModal() {
+        document.getElementById('modalTitle').textContent = '编辑收货地址';
+        document.getElementById('saveAddressBtn').textContent = '更新地址';
+        isEditing = true;
+
+        const modal = new bootstrap.Modal(document.getElementById('addressModal'));
+        modal.show();
+
+        // 确保按钮可用
+        setTimeout(setupSaveButton, 200);
+    }
+
+    // 显示消息提示
+    function showMessage(message, type) {
+        const existingAlert = document.querySelector('.custom-alert');
+        if (existingAlert) existingAlert.remove();
+
+        const alert = document.createElement('div');
+        alert.className = `custom-alert alert alert-${type === 'error' ? 'danger' : 'success'} alert-dismissible fade show`;
+        alert.innerHTML = `
+            <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alert);
+
+        setTimeout(() => {
+            if (alert.parentNode) alert.parentNode.removeChild(alert);
+        }, 4000);
+    }
+
+    // 强制启用保存按钮
+    function forceEnableSaveButton() {
+        const saveBtn = document.getElementById('saveAddressBtn');
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.style.pointerEvents = 'auto';
+            saveBtn.style.cursor = 'pointer';
+            saveBtn.style.opacity = '1';
+        }
+    }
+</script>
+</body>
+</html>

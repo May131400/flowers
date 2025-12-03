@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统设置 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/settings.css}" rel="stylesheet">
+
+</head>
+<body>
+<!-- 侧边栏 -->
+<div class="sidebar">
+    <div class="logo">
+        <h3><i class="fas fa-flower"></i> 梦幻花坊</h3>
+        <small>管理员系统</small>
+    </div>
+
+    <!-- 修复侧边栏链接 - 使用正确的路径 -->
+    <nav class="nav flex-column mt-4">
+        <a class="nav-link" href="/admin/dashboard">
+            <i class="fas fa-tachometer-alt"></i>仪表盘
+        </a>
+        <a class="nav-link" href="/admin/users">
+            <i class="fas fa-users"></i>用户管理
+        </a>
+        <a class="nav-link" href="/admin/flowers">
+            <i class="fas fa-rose"></i>鲜花管理
+        </a>
+        <a class="nav-link" href="/admin/orders">
+            <i class="fas fa-shopping-cart"></i>订单管理
+        </a>
+        <a class="nav-link active" href="/admin/settings">
+            <i class="fas fa-cog"></i>系统设置
+        </a>
+    </nav>
+
+    <div class="user-info">
+        <img th:src="${admin?.avatar ?: '/images/default-avatar.jpg'}" class="user-avatar" alt="管理员头像">
+        <h6 th:text="${admin?.username ?: '管理员'}">管理员</h6>
+        <small>系统管理员</small>
+        <div class="mt-3">
+            <a href="/logout" class="btn btn-outline-light btn-sm">
+                <i class="fas fa-sign-out-alt me-1"></i>退出登录
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 主内容区 -->
+<div class="main-content">
+    <!-- 顶部导航 -->
+    <nav class="navbar navbar-expand-lg navbar-custom rounded">
+        <div class="container-fluid">
+            <h4 class="mb-0">
+                <i class="fas fa-cog me-2"></i>系统设置
+            </h4>
+            <div class="d-flex align-items-center">
+                <span class="me-3">运行状态: <strong class="text-success">正常</strong></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 设置内容 -->
+    <div class="card">
+        <div class="card-body">
+            <ul class="nav nav-tabs" id="settingsTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="basic-tab" data-bs-toggle="tab" data-bs-target="#basic" type="button" role="tab">
+                        <i class="fas fa-store me-2"></i>基本设置
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment" type="button" role="tab">
+                        <i class="fas fa-credit-card me-2"></i>支付设置
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="notification-tab" data-bs-toggle="tab" data-bs-target="#notification" type="button" role="tab">
+                        <i class="fas fa-bell me-2"></i>通知设置
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="backup-tab" data-bs-toggle="tab" data-bs-target="#backup" type="button" role="tab">
+                        <i class="fas fa-database me-2"></i>数据备份
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs" type="button" role="tab">
+                        <i class="fas fa-clipboard-list me-2"></i>系统日志
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="settingsTabContent">
+                <!-- 基本设置 -->
+                <div class="tab-pane fade show active" id="basic" role="tabpanel">
+                    <div class="setting-section">
+                        <div class="setting-header">
+                            <i class="fas fa-store"></i>
+                            <h5 class="mb-0">店铺基本信息</h5>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">店铺名称</label>
+                                <input type="text" class="form-control" value="梦幻花坊" id="shopName">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">联系电话</label>
+                                <input type="text" class="form-control" value="400-888-9999" id="shopPhone">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">客服邮箱</label>
+                                <input type="email" class="form-control" value="service@dreamflower.com" id="shopEmail">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">营业时间</label>
+                                <input type="text" class="form-control" value="08:00 - 22:00" id="businessHours">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">店铺地址</label>
+                            <textarea class="form-control" rows="3" id="shopAddress">北京市朝阳区xxx街道xxx号</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">店铺描述</label>
+                            <textarea class="form-control" rows="3" id="shopDescription">专业提供各类鲜花、花束、花篮定制服务，为您传递美好情感。</textarea>
+                        </div>
+
+                        <div class="setting-header mt-4">
+                            <i class="fas fa-shipping-fast"></i>
+                            <h5 class="mb-0">配送设置</h5>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">配送范围 (公里)</label>
+                                <input type="number" class="form-control" value="10" id="deliveryRange">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">配送费用</label>
+                                <input type="number" class="form-control" value="0" id="deliveryFee">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">免费配送门槛</label>
+                                <input type="number" class="form-control" value="199" id="freeDeliveryThreshold">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">配送时间 (小时)</label>
+                                <input type="number" class="form-control" value="2" id="deliveryTime">
+                            </div>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-primary" onclick="saveBasicSettings()" id="saveBasicBtn">
+                                <i class="fas fa-save me-2"></i>保存设置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 支付设置 -->
+                <div class="tab-pane fade" id="payment" role="tabpanel">
+                    <div class="setting-section">
+                        <div class="setting-header">
+                            <i class="fas fa-credit-card"></i>
+                            <h5 class="mb-0">支付方式配置</h5>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">微信支付</div>
+                                <div class="setting-desc">支持用户使用微信扫码支付</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="wechatPay" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">支付宝</div>
+                                <div class="setting-desc">支持用户使用支付宝支付</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="alipay" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">银行卡支付</div>
+                                <div class="setting-desc">支持用户使用银行卡支付</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="bankCard">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">货到付款</div>
+                                <div class="setting-desc">支持用户收货时现金支付</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="cod">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-primary" onclick="savePaymentSettings()" id="savePaymentBtn">
+                                <i class="fas fa-save me-2"></i>保存设置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 通知设置 -->
+                <div class="tab-pane fade" id="notification" role="tabpanel">
+                    <div class="setting-section">
+                        <div class="setting-header">
+                            <i class="fas fa-bell"></i>
+                            <h5 class="mb-0">实时通知设置</h5>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">新订单提醒</div>
+                                <div class="setting-desc">用户下单时实时推送系统通知</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="newOrderNotify" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">支付成功通知</div>
+                                <div class="setting-desc">用户支付成功时发送实时通知</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="paymentSuccessNotify" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">发货提醒</div>
+                                <div class="setting-desc">订单发货时通知相关人员</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="shippingNotify" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">库存预警</div>
+                                <div class="setting-desc">商品库存不足时发送预警通知</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="stockAlertNotify" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">声音提醒</div>
+                                <div class="setting-desc">收到通知时播放提示音</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="soundAlert" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="alert alert-info mt-4">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>实时通知功能说明：</strong>当用户下单或完成支付时，系统会立即在商家端弹出通知，并可根据设置播放提示音。
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-primary" onclick="saveNotificationSettings()" id="saveNotificationBtn">
+                                <i class="fas fa-save me-2"></i>保存设置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据备份 -->
+                <div class="tab-pane fade" id="backup" role="tabpanel">
+                    <div class="setting-section">
+                        <div class="setting-header">
+                            <i class="fas fa-database"></i>
+                            <h5 class="mb-0">数据备份与恢复</h5>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-download fa-2x text-primary mb-3"></i>
+                                        <h5>立即备份</h5>
+                                        <p class="text-muted">创建当前系统的完整数据备份</p>
+                                        <button class="btn btn-primary" onclick="createBackup()" id="createBackupBtn">
+                                            <i class="fas fa-database me-2"></i>创建备份
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-upload fa-2x text-success mb-3"></i>
+                                        <h5>恢复数据</h5>
+                                        <p class="text-muted">从备份文件恢复系统数据</p>
+                                        <button class="btn btn-success" onclick="showRestoreModal()" id="restoreBackupBtn">
+                                            <i class="fas fa-undo me-2"></i>恢复数据
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="setting-header">
+                            <i class="fas fa-history"></i>
+                            <h5 class="mb-0">备份历史</h5>
+                        </div>
+
+                        <div id="backupList">
+                            <!-- 备份列表将通过JavaScript动态加载 -->
+                        </div>
+
+                        <div class="setting-header mt-4">
+                            <i class="fas fa-clock"></i>
+                            <h5 class="mb-0">自动备份设置</h5>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">备份频率</label>
+                                <select class="form-select" id="backupFrequency">
+                                    <option value="daily">每天</option>
+                                    <option value="weekly" selected>每周</option>
+                                    <option value="monthly">每月</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">备份时间</label>
+                                <input type="time" class="form-control" value="02:00" id="backupTime">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">保留备份数量</label>
+                            <input type="number" class="form-control" value="30" id="backupRetention">
+                            <div class="form-text">系统将自动删除超过此数量的旧备份</div>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-primary" onclick="saveBackupSettings()" id="saveBackupBtn">
+                                <i class="fas fa-save me-2"></i>保存设置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统日志 -->
+                <div class="tab-pane fade" id="logs" role="tabpanel">
+                    <div class="setting-section">
+                        <div class="setting-header">
+                            <i class="fas fa-clipboard-list"></i>
+                            <h5 class="mb-0">系统日志</h5>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">日志级别</label>
+                                <select class="form-select" id="logLevel">
+                                    <option value="all">全部</option>
+                                    <option value="info" selected>信息</option>
+                                    <option value="warning">警告</option>
+                                    <option value="error">错误</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">时间范围</label>
+                                <select class="form-select" id="logTimeRange">
+                                    <option value="1">最近1小时</option>
+                                    <option value="24" selected>最近24小时</option>
+                                    <option value="168">最近7天</option>
+                                    <option value="720">最近30天</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">&nbsp;</label>
+                                <button class="btn btn-outline-secondary w-100" onclick="refreshLogs()" id="refreshLogsBtn">
+                                    <i class="fas fa-refresh me-2"></i>刷新日志
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="log-list" id="logList">
+                            <!-- 日志将通过JavaScript动态加载 -->
+                        </div>
+
+                        <div class="text-center mt-3">
+                            <button class="btn btn-outline-primary" onclick="loadMoreLogs()" id="loadMoreLogsBtn">
+                                <i class="fas fa-arrow-down me-2"></i>加载更多
+                            </button>
+                            <button class="btn btn-outline-danger ms-2" onclick="clearLogs()" id="clearLogsBtn">
+                                <i class="fas fa-trash me-2"></i>清空日志
+                            </button>
+                            <button class="btn btn-outline-success ms-2" onclick="exportLogs()" id="exportLogsBtn">
+                                <i class="fas fa-download me-2"></i>导出日志
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 恢复备份模态框 -->
+<div class="modal fade" id="restoreModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">恢复数据</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>请选择要恢复的备份文件：</p>
+                <div id="restoreBackupList">
+                    <!-- 备份文件列表将通过JavaScript动态加载 -->
+                </div>
+                <div class="mt-3">
+                    <label for="backupFile" class="form-label">或上传备份文件：</label>
+                    <input type="file" class="form-control" id="backupFile" accept=".sql,.zip,.bak">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="confirmRestore()">确认恢复</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    // 全局变量
+    let currentBackupFile = null;
+    let currentLogPage = 1;
+    const logsPerPage = 10;
+
+    // 页面加载时初始化设置
+    document.addEventListener('DOMContentLoaded', function() {
+        // 加载所有设置
+        loadAllSettings();
+
+        // 加载备份列表
+        loadBackupList();
+
+        // 加载日志
+        refreshLogs();
+
+        console.log('系统设置页面已加载');
+    });
+
+    // 加载所有设置
+    async function loadAllSettings() {
+        console.log('开始加载设置...');
+
+        try {
+            // 加载基本设置
+            console.log('请求基本设置...');
+            const basicResponse = await fetch('/admin/settings/basic');
+            console.log('基本设置响应状态:', basicResponse.status);
+
+            if (basicResponse.ok) {
+                const basicSettings = await basicResponse.json();
+                console.log('基本设置数据:', basicSettings);
+                if (basicSettings.success) {
+                    populateBasicSettings(basicSettings.data);
+                }
+            } else {
+                console.error('基本设置请求失败:', basicResponse.status);
+            }
+
+            // 同样的调试信息添加到其他设置加载...
+
+        } catch (error) {
+            console.error('加载设置失败:', error);
+            showMessage('加载设置失败，请刷新页面重试', 'error');
+        }
+    }
+
+    // 填充基本设置
+    function populateBasicSettings(settings) {
+        if (!settings) return;
+
+        document.getElementById('shopName').value = settings.shopName || '梦幻花坊';
+        document.getElementById('shopPhone').value = settings.shopPhone || '400-888-9999';
+        document.getElementById('shopEmail').value = settings.shopEmail || 'service@dreamflower.com';
+        document.getElementById('businessHours').value = settings.businessHours || '08:00 - 22:00';
+        document.getElementById('shopAddress').value = settings.shopAddress || '北京市朝阳区xxx街道xxx号';
+        document.getElementById('shopDescription').value = settings.shopDescription || '专业提供各类鲜花、花束、花篮定制服务，为您传递美好情感。';
+        document.getElementById('deliveryRange').value = settings.deliveryRange || 10;
+        document.getElementById('deliveryFee').value = settings.deliveryFee || 0;
+        document.getElementById('freeDeliveryThreshold').value = settings.freeDeliveryThreshold || 199;
+        document.getElementById('deliveryTime').value = settings.deliveryTime || 2;
+    }
+
+    // 填充支付设置
+    function populatePaymentSettings(settings) {
+        if (!settings) return;
+
+        document.getElementById('wechatPay').checked = settings.wechatPay || false;
+        document.getElementById('alipay').checked = settings.alipay || false;
+        document.getElementById('bankCard').checked = settings.bankCard || false;
+        document.getElementById('cod').checked = settings.cod || false;
+        document.getElementById('wechatMerchantId').value = settings.wechatMerchantId || '';
+        document.getElementById('alipayMerchantId').value = settings.alipayMerchantId || '';
+        document.getElementById('paymentCallback').value = settings.paymentCallback || '';
+    }
+
+    // 填充通知设置
+    function populateNotificationSettings(settings) {
+        if (!settings) return;
+
+        document.getElementById('newOrderNotify').checked = settings.newOrderNotify || false;
+        document.getElementById('paymentSuccessNotify').checked = settings.paymentSuccessNotify || false;
+        document.getElementById('shippingNotify').checked = settings.shippingNotify || false;
+        document.getElementById('stockAlertNotify').checked = settings.stockAlertNotify || false;
+        document.getElementById('smtpServer').value = settings.smtpServer || '';
+        document.getElementById('smtpPort').value = settings.smtpPort || 465;
+        document.getElementById('smtpEmail').value = settings.smtpEmail || '';
+        // 密码字段不预填充
+    }
+
+    // 填充备份设置
+    function populateBackupSettings(settings) {
+        if (!settings) return;
+
+        document.getElementById('backupFrequency').value = settings.backupFrequency || 'weekly';
+        document.getElementById('backupTime').value = settings.backupTime || '02:00';
+        document.getElementById('backupRetention').value = settings.backupRetention || 30;
+    }
+
+    // 保存基本设置
+    async function saveBasicSettings() {
+        const saveBtn = document.getElementById('saveBasicBtn');
+        const originalText = saveBtn.innerHTML;
+
+        try {
+            setButtonLoading(saveBtn, true);
+
+            const settings = {
+                shopName: document.getElementById('shopName').value,
+                shopPhone: document.getElementById('shopPhone').value,
+                shopEmail: document.getElementById('shopEmail').value,
+                businessHours: document.getElementById('businessHours').value,
+                shopAddress: document.getElementById('shopAddress').value,
+                shopDescription: document.getElementById('shopDescription').value,
+                deliveryRange: parseInt(document.getElementById('deliveryRange').value),
+                deliveryFee: parseFloat(document.getElementById('deliveryFee').value),
+                freeDeliveryThreshold: parseFloat(document.getElementById('freeDeliveryThreshold').value),
+                deliveryTime: parseInt(document.getElementById('deliveryTime').value)
+            };
+
+            // 验证必填字段
+            if (!settings.shopName || !settings.shopPhone || !settings.shopEmail) {
+                showMessage('请填写所有必填字段', 'error');
+                return;
+            }
+
+            // 修复：添加 await 关键字
+            const response = await fetch('/admin/settings/basic', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(settings)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('基本设置保存成功', 'success');
+            } else {
+                showMessage('保存失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('保存失败，请重试', 'error');
+        } finally {
+            setButtonLoading(saveBtn, false, originalText);
+        }
+    }
+
+    // 保存支付设置
+    async function savePaymentSettings() {
+        const saveBtn = document.getElementById('savePaymentBtn');
+        const originalText = saveBtn.innerHTML;
+
+        try {
+            setButtonLoading(saveBtn, true);
+
+            const settings = {
+                wechatPay: document.getElementById('wechatPay').checked,
+                alipay: document.getElementById('alipay').checked,
+                bankCard: document.getElementById('bankCard').checked,
+                cod: document.getElementById('cod').checked,
+                wechatMerchantId: document.getElementById('wechatMerchantId').value,
+                alipayMerchantId: document.getElementById('alipayMerchantId').value,
+                paymentCallback: document.getElementById('paymentCallback').value
+            };
+
+            const response = await fetch('/admin/settings/payment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(settings)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('支付设置保存成功', 'success');
+            } else {
+                showMessage('保存失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('保存失败，请重试', 'error');
+        } finally {
+            setButtonLoading(saveBtn, false, originalText);
+        }
+    }
+
+    // 保存通知设置
+    async function saveNotificationSettings() {
+        const saveBtn = document.getElementById('saveNotificationBtn');
+        const originalText = saveBtn.innerHTML;
+
+        try {
+            setButtonLoading(saveBtn, true);
+
+            const settings = {
+                newOrderNotify: document.getElementById('newOrderNotify').checked,
+                paymentSuccessNotify: document.getElementById('paymentSuccessNotify').checked,
+                shippingNotify: document.getElementById('shippingNotify').checked,
+                stockAlertNotify: document.getElementById('stockAlertNotify').checked,
+                smtpServer: document.getElementById('smtpServer').value,
+                smtpPort: parseInt(document.getElementById('smtpPort').value),
+                smtpEmail: document.getElementById('smtpEmail').value,
+                smtpPassword: document.getElementById('smtpPassword').value
+            };
+
+            // 验证SMTP设置
+            if (!settings.smtpServer || !settings.smtpPort || !settings.smtpEmail) {
+                showMessage('请填写完整的SMTP设置', 'error');
+                return;
+            }
+
+            const response = await fetch('/admin/settings/notification', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(settings)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('通知设置保存成功', 'success');
+            } else {
+                showMessage('保存失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('保存失败，请重试', 'error');
+        } finally {
+            setButtonLoading(saveBtn, false, originalText);
+        }
+    }
+
+    // 保存备份设置
+    async function saveBackupSettings() {
+        const saveBtn = document.getElementById('saveBackupBtn');
+        const originalText = saveBtn.innerHTML;
+
+        try {
+            setButtonLoading(saveBtn, true);
+
+            const settings = {
+                backupFrequency: document.getElementById('backupFrequency').value,
+                backupTime: document.getElementById('backupTime').value,
+                backupRetention: parseInt(document.getElementById('backupRetention').value)
+            };
+
+            const response = await fetch('/admin/settings/backup', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(settings)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('备份设置保存成功', 'success');
+            } else {
+                showMessage('保存失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('保存失败，请重试', 'error');
+        } finally {
+            setButtonLoading(saveBtn, false, originalText);
+        }
+    }
+
+    // 创建备份
+    async function createBackup() {
+        const createBtn = document.getElementById('createBackupBtn');
+        const originalText = createBtn.innerHTML;
+
+        if (!confirm('确定要创建系统数据备份吗？')) {
+            return;
+        }
+
+        try {
+            setButtonLoading(createBtn, true);
+
+            const response = await fetch('/admin/backup/create', {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('备份创建成功', 'success');
+                // 重新加载备份列表
+                loadBackupList();
+            } else {
+                showMessage('备份失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('备份失败，请重试', 'error');
+        } finally {
+            setButtonLoading(createBtn, false, originalText);
+        }
+    }
+
+    // 加载备份列表
+    async function loadBackupList() {
+        try {
+            const response = await fetch('/admin/backup/list');
+            const data = await response.json();
+
+            if (data.success) {
+                displayBackupList(data.backups);
+            } else {
+                showMessage('加载备份列表失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('加载备份列表失败，请重试', 'error');
+        }
+    }
+
+    // 显示备份列表
+    function displayBackupList(backups) {
+        const backupList = document.getElementById('backupList');
+
+        if (!backups || backups.length === 0) {
+            backupList.innerHTML = '<p class="text-muted text-center">暂无备份记录</p>';
+            return;
+        }
+
+        let html = '';
+        backups.forEach(backup => {
+            html += `
+                <div class="backup-item">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6>${backup.name}</h6>
+                            <small class="text-muted">${backup.createdAt} | 大小: ${backup.size}</small>
+                        </div>
+                        <div>
+                            <button class="btn btn-sm btn-outline-primary me-2" onclick="downloadBackup('${backup.id}')">
+                                <i class="fas fa-download me-1"></i>下载
+                            </button>
+                            <button class="btn btn-sm btn-outline-success me-2" onclick="prepareRestore('${backup.id}')">
+                                <i class="fas fa-undo me-1"></i>恢复
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteBackup('${backup.id}')">
+                                <i class="fas fa-trash me-1"></i>删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        backupList.innerHTML = html;
+    }
+
+    // 下载备份
+    function downloadBackup(backupId) {
+        window.open(`/admin/backup/download/${backupId}`, '_blank');
+    }
+
+    // 准备恢复备份
+    function prepareRestore(backupId) {
+        currentBackupFile = backupId;
+        showRestoreModal();
+    }
+
+    // 显示恢复备份模态框
+    function showRestoreModal() {
+        // 加载备份列表到模态框
+        loadRestoreBackupList();
+
+        const restoreModal = new bootstrap.Modal(document.getElementById('restoreModal'));
+        restoreModal.show();
+    }
+
+    // 加载恢复备份列表
+    async function loadRestoreBackupList() {
+        try {
+            const response = await fetch('/admin/backup/list');
+            const data = await response.json();
+
+            if (data.success) {
+                displayRestoreBackupList(data.backups);
+            } else {
+                showMessage('加载备份列表失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('加载备份列表失败，请重试', 'error');
+        }
+    }
+
+    // 显示恢复备份列表
+    function displayRestoreBackupList(backups) {
+        const restoreBackupList = document.getElementById('restoreBackupList');
+
+        if (!backups || backups.length === 0) {
+            restoreBackupList.innerHTML = '<p class="text-muted text-center">暂无备份记录</p>';
+            return;
+        }
+
+        let html = '';
+        backups.forEach(backup => {
+            const isChecked = backup.id === currentBackupFile ? 'checked' : '';
+            html += `
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="restoreBackup" value="${backup.id}" ${isChecked}>
+                    <label class="form-check-label">
+                        ${backup.name} (${backup.createdAt}, ${backup.size})
+                    </label>
+                </div>
+            `;
+        });
+
+        restoreBackupList.innerHTML = html;
+    }
+
+    // 确认恢复备份
+    async function confirmRestore() {
+        const fileInput = document.getElementById('backupFile');
+        const selectedBackup = document.querySelector('input[name="restoreBackup"]:checked');
+
+        let backupId = null;
+
+        if (selectedBackup) {
+            backupId = selectedBackup.value;
+        } else if (fileInput.files.length > 0) {
+            // 处理上传的文件
+            const file = fileInput.files[0];
+            if (!confirm(`确定要上传并恢复备份文件 "${file.name}" 吗？此操作将覆盖当前数据且不可撤销！`)) {
+                return;
+            }
+
+            // 这里应该实现文件上传逻辑
+            showMessage('文件上传功能暂未实现', 'warning');
+            return;
+        } else {
+            showMessage('请选择要恢复的备份文件', 'error');
+            return;
+        }
+
+        if (!backupId) {
+            showMessage('请选择要恢复的备份', 'error');
+            return;
+        }
+
+        if (!confirm('确定要从此备份恢复数据吗？此操作将覆盖当前数据且不可撤销！')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/admin/backup/restore/${backupId}`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('数据恢复成功', 'success');
+                // 关闭模态框
+                const restoreModal = bootstrap.Modal.getInstance(document.getElementById('restoreModal'));
+                restoreModal.hide();
+
+                // 重新加载页面
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showMessage('恢复失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('恢复失败，请重试', 'error');
+        }
+    }
+
+    // 删除备份
+    async function deleteBackup(backupId) {
+        if (!confirm('确定要删除此备份文件吗？此操作不可撤销！')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/admin/backup/delete/${backupId}`, {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('备份删除成功', 'success');
+                // 重新加载备份列表
+                loadBackupList();
+            } else {
+                showMessage('删除失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('删除失败，请重试', 'error');
+        }
+    }
+
+    // 刷新日志
+    async function refreshLogs() {
+        const refreshBtn = document.getElementById('refreshLogsBtn');
+        const originalText = refreshBtn.innerHTML;
+
+        try {
+            setButtonLoading(refreshBtn, true);
+
+            const level = document.getElementById('logLevel').value;
+            const timeRange = document.getElementById('logTimeRange').value;
+
+            currentLogPage = 1;
+
+            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`);
+            const data = await response.json();
+
+            if (data.success) {
+                updateLogDisplay(data.logs);
+                showMessage('日志已刷新', 'success');
+            } else {
+                showMessage('加载日志失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('刷新失败，请重试', 'error');
+        } finally {
+            setButtonLoading(refreshBtn, false, originalText);
+        }
+    }
+
+    // 加载更多日志
+    async function loadMoreLogs() {
+        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
+        const originalText = loadMoreBtn.innerHTML;
+
+        try {
+            setButtonLoading(loadMoreBtn, true);
+
+            const level = document.getElementById('logLevel').value;
+            const timeRange = document.getElementById('logTimeRange').value;
+
+            currentLogPage++;
+
+            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`);
+            const data = await response.json();
+
+            if (data.success) {
+                appendLogDisplay(data.logs);
+                if (data.logs.length < logsPerPage) {
+                    loadMoreBtn.disabled = true;
+                    loadMoreBtn.innerHTML = '<i class="fas fa-check me-2"></i>已加载全部';
+                }
+            } else {
+                showMessage('加载更多日志失败: ' + data.message, 'error');
+                currentLogPage--;
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('加载失败，请重试', 'error');
+            currentLogPage--;
+        } finally {
+            setButtonLoading(loadMoreBtn, false, originalText);
+        }
+    }
+
+    // 更新日志显示
+    function updateLogDisplay(logs) {
+        const logList = document.getElementById('logList');
+        logList.innerHTML = '';
+
+        if (!logs || logs.length === 0) {
+            logList.innerHTML = '<p class="text-muted text-center">暂无日志记录</p>';
+            return;
+        }
+
+        appendLogDisplay(logs);
+
+        // 重置加载更多按钮
+        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.innerHTML = '<i class="fas fa-arrow-down me-2"></i>加载更多';
+    }
+
+    // 追加日志显示
+    function appendLogDisplay(logs) {
+        const logList = document.getElementById('logList');
+
+        logs.forEach(log => {
+            const logItem = document.createElement('div');
+            logItem.className = `log-item log-${log.level}`;
+            logItem.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>[${log.level.toUpperCase()}]</strong>
+                    <small>${log.timestamp}</small>
+                </div>
+                <div>${log.message}</div>
+            `;
+            logList.appendChild(logItem);
+        });
+    }
+
+    // 清空日志
+    async function clearLogs() {
+        if (!confirm('确定要清空所有系统日志吗？此操作不可撤销！')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/admin/logs/clear', {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('日志已清空', 'success');
+                refreshLogs();
+            } else {
+                showMessage('清空日志失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('清空失败，请重试', 'error');
+        }
+    }
+
+    // 导出日志
+    function exportLogs() {
+        const level = document.getElementById('logLevel').value;
+        const timeRange = document.getElementById('logTimeRange').value;
+
+        window.open(`/admin/logs/export?level=${level}&hours=${timeRange}`, '_blank');
+    }
+
+    // 设置按钮加载状态
+    function setButtonLoading(button, isLoading, originalText = null) {
+        if (isLoading) {
+            button.disabled = true;
+            button.classList.add('loading');
+            button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        } else {
+            button.disabled = false;
+            button.classList.remove('loading');
+            if (originalText) {
+                button.innerHTML = originalText;
+            }
+        }
+    }
+
+    // 显示消息
+    function showMessage(message, type) {
+        // 移除现有的消息
+        const existingAlerts = document.querySelectorAll('.alert-dismissible');
+        existingAlerts.forEach(alert => alert.remove());
+
+        const alertClass = type === 'error' ? 'danger' : (type === 'warning' ? 'warning' : 'success');
+        const iconClass = type === 'error' ? 'fa-exclamation-circle' : (type === 'warning' ? 'fa-exclamation-triangle' : 'fa-check-circle');
+
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${alertClass} alert-dismissible fade show`;
+        alert.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+        `;
+        alert.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(alert);
+
+        // 自动移除消息
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.parentNode.removeChild(alert);
+            }
+        }, 5000);
+    }
+</script>
+</body>
+</html>

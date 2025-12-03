@@ -1,0 +1,749 @@
+package com.flower.shop.controller;
+
+import com.flower.shop.dto.AddressDTO;
+import com.flower.shop.entity.*;
+import com.flower.shop.repository.FlowerRepository;
+import com.flower.shop.service.*;
+import com.flower.shop.dto.ReservationRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpSession;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Controller
+@RequestMapping("/flower")
+public class FlowerController {
+
+    private static final Logger logger = LoggerFactory.getLogger(FlowerController.class);
+
+    @Autowired
+    private FlowerService flowerService;
+
+    @Autowired
+    private FavoriteService favoriteService;
+
+    @Autowired
+    private CommentService commentService;
+
+    @Autowired
+    private ReservationService reservationService;
+
+    @Autowired
+    private AddressService addressService;
+
+    @Autowired
+    private OrderService orderService;
+
+
+    /**
+     * 鲜花列表页面
+     */
+    @GetMapping("/list")
+    public String flowerList(@RequestParam(required = false) String category,
+                             @RequestParam(required = false) String keyword,
+                             @RequestParam(defaultValue = "1") int page,
+                             @RequestParam(defaultValue = "12") int size,
+                             Model model) {
+
+        // 参数验证和清理
+        page = Math.max(1, page);
+        size = Math.max(1, Math.min(size, 50));
+
+        String cleanCategory = cleanString(category);
+        String cleanKeyword = cleanString(keyword);
+
+        // 创建分页请求
+        int springPage = Math.max(0, page - 1);
+        Pageable pageable = PageRequest.of(springPage, size, Sort.by("id").descending());
+
+        Page<Flower> flowerPage;
+        String searchType = "all";
+
+        try {
+            if (cleanCategory != null && !cleanCategory.isEmpty()) {
+                // 使用用户端方法：只查询在售和售罄状态的鲜花
+                flowerPage = flowerService.getAvailableFlowersByCategory(cleanCategory, pageable);
+                searchType = "category";
+                model.addAttribute("currentCategory", cleanCategory);
+            } else if (cleanKeyword != null && !cleanKeyword.isEmpty()) {
+                // 使用用户端方法：只查询在售和售罄状态的鲜花
+                flowerPage = flowerService.searchAvailableFlowers(cleanKeyword, pageable);
+                searchType = "search";
+                model.addAttribute("currentKeyword", cleanKeyword);
+            } else {
+                // 使用用户端方法：只查询在售和售罄状态的鲜花
+                flowerPage = flowerService.getAvailableFlowers(pageable);
+                searchType = "all";
+            }
+        } catch (Exception e) {
+            logger.error("查询鲜花列表失败", e);
+            flowerPage = Page.empty(pageable);
+            model.addAttribute("error", "查询失败，请稍后重试");
+        }
+
+        // 设置模型属性
+        setupPaginationModel(model, flowerPage, page, size, searchType);
+        return "flower-list";
+    }
+
+    /**
+     * 鲜花详情页面
+     */
+    @GetMapping("/detail/{id}")
+    public String flowerDetail(@PathVariable Long id, HttpSession session, Model model) {
+        try {
+            Optional<Flower> flowerOptional = flowerService.getFlowerById(id);
+            if (!flowerOptional.isPresent()) {
+                return "redirect:/flower/list";
+            }
+            Flower flower = flowerOptional.get();
+
+            User user = (User) session.getAttribute("user");
+            setupCommentModel(model, id, user);
+            setupFavoriteModel(model, id, user);
+
+            // 添加评论统计数据
+            Long totalCommentCount = commentService.getTotalCommentCount(id);
+            Double averageRating = commentService.getAverageRating(id);
+
+            model.addAttribute("totalCommentCount", totalCommentCount);
+            model.addAttribute("averageRating", averageRating != null ? averageRating : 0.0);
+
+            model.addAttribute("flower", flower);
+            model.addAttribute("currentUser", user);
+
+            // 添加消息支持
+            if (model.containsAttribute("success")) {
+                model.addAttribute("successMessage", model.getAttribute("success"));
+            }
+            if (model.containsAttribute("error")) {
+                model.addAttribute("errorMessage", model.getAttribute("error"));
+            }
+
+            logger.info("鲜花详情加载成功: id={}, 评论数={}, 平均分={}", id, totalCommentCount, averageRating);
+
+            return "flower-detail";
+        } catch (Exception e) {
+            logger.error("加载鲜花详情失败: id={}", id, e);
+            return "redirect:/flower/list";
+        }
+    }
+
+    /**
+     * 添加/取消收藏
+     */
+    @PostMapping("/favorite/{flowerId}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> toggleFavorite(@PathVariable Long flowerId,
+                                                              HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            User user = getUserFromSession(session);
+            if (user == null) {
+                return createErrorResponse("请先登录");
+            }
+
+            Optional<Flower> flowerOptional = flowerService.getFlowerById(flowerId);
+            if (!flowerOptional.isPresent()) {
+                return createErrorResponse("鲜花不存在");
+            }
+
+            boolean newStatus = favoriteService.toggleFavorite(user, flowerOptional.get());
+            result.put("success", true);
+            result.put("isFavorite", newStatus);
+            result.put("message", newStatus ? "收藏成功！" : "已取消收藏");
+
+        } catch (Exception e) {
+            logger.error("收藏操作异常", e);
+            result.put("success", false);
+            result.put("message", "操作失败，请重试");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 预订鲜花
+     */
+    @PostMapping("/reserve")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> reserveFlower(@RequestBody ReservationRequest request,
+                                                             HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            User user = getUserFromSession(session);
+            if (user == null) {
+                return createErrorResponse("请先登录");
+            }
+
+            // 验证鲜花是否存在
+            Optional<Flower> flowerOptional = flowerService.getFlowerById(request.getFlowerId());
+            if (!flowerOptional.isPresent()) {
+                return createErrorResponse("鲜花不存在");
+            }
+
+            Flower flower = flowerOptional.get();
+
+            // 验证库存 - 修复：使用 getStockQuantity()
+            if (flower.getStock() <= 0) {
+                return createErrorResponse("该鲜花已售罄");
+            }
+
+            if (request.getQuantity() > flower.getStock()) {
+                return createErrorResponse("库存不足，当前库存: " + flower.getStock());
+            }
+
+            // 验证预订日期
+            if (request.getReservationDate() == null) {
+                return createErrorResponse("请选择配送日期");
+            }
+
+            LocalDate reservationDate = request.getReservationDate();
+            LocalDate tomorrow = LocalDate.now().plusDays(1);
+            if (reservationDate.isBefore(tomorrow)) {
+                return createErrorResponse("配送日期必须从明天开始");
+            }
+
+            // 验证配送时间
+            if (request.getReservationTime() == null || request.getReservationTime().trim().isEmpty()) {
+                return createErrorResponse("请选择配送时间段");
+            }
+
+            // 验证地址信息
+            if (request.getRecipientName() == null || request.getRecipientName().trim().isEmpty()) {
+                return createErrorResponse("请输入收货人姓名");
+            }
+            if (request.getRecipientPhone() == null || !request.getRecipientPhone().matches("^1[3-9]\\d{9}$")) {
+                return createErrorResponse("请输入有效的手机号码");
+            }
+            if (request.getProvince() == null || request.getProvince().trim().isEmpty()) {
+                return createErrorResponse("请选择省份");
+            }
+            if (request.getCity() == null || request.getCity().trim().isEmpty()) {
+                return createErrorResponse("请选择城市");
+            }
+            if (request.getDetailAddress() == null || request.getDetailAddress().trim().isEmpty()) {
+                return createErrorResponse("请输入详细地址");
+            }
+
+            // 生成完整地址
+            String fullAddress = generateFullAddress(request.getProvince(), request.getCity(),
+                    request.getDistrict(), request.getDetailAddress());
+
+            // 创建订单
+            Order order = createOrderForReservation(user, request, flower);
+
+            // 创建预订记录并关联订单
+            Reservation reservation = new Reservation();
+            reservation.setUserId(user.getId());
+            reservation.setFlowerId(flower.getId());
+            reservation.setFlowerName(flower.getName());
+            reservation.setQuantity(request.getQuantity());
+            reservation.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+            reservation.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(request.getQuantity())));
+            reservation.setReservationDate(reservationDate);
+            reservation.setReservationTime(request.getReservationTime());
+            reservation.setNote(request.getNote());
+            reservation.setStatus("pending");
+
+            // 设置 orderId
+            reservation.setOrderId(order.getId());
+
+            // 设置地址信息
+            reservation.setRecipientName(request.getRecipientName());
+            reservation.setRecipientPhone(request.getRecipientPhone());
+            reservation.setProvince(request.getProvince());
+            reservation.setCity(request.getCity());
+            reservation.setDistrict(request.getDistrict());
+            reservation.setDetailAddress(request.getDetailAddress());
+            reservation.setFullAddress(fullAddress);
+            reservation.setCreatedTime(LocalDateTime.now());
+
+            // 保存预订记录
+            Reservation savedReservation = reservationService.saveReservation(reservation);
+
+            result.put("success", true);
+            result.put("message", "预订成功！我们将在指定时间为您配送。");
+            result.put("reservationId", savedReservation.getId());
+            result.put("orderId", order.getId());
+
+            logger.info("鲜花预订成功: 用户={}, 鲜花={}, 数量={}, 日期={}, 订单ID={}",
+                    user.getUsername(), flower.getName(), request.getQuantity(),
+                    request.getReservationDate(), order.getId());
+
+        } catch (RuntimeException e) {
+            logger.warn("预订操作失败: {}", e.getMessage());
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        } catch (Exception e) {
+            logger.error("预订操作异常", e);
+            result.put("success", false);
+            result.put("message", "预订失败，请重试");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 为预订创建订单
+     */
+    private Order createOrderForReservation(User user, ReservationRequest request, Flower flower) {
+        try {
+            Order order = new Order();
+            order.setOrderNumber(generateOrderNumber());
+            order.setUserId(user.getId());
+            order.setTotalAmount(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(request.getQuantity())));
+            order.setStatus("待支付");
+            order.setPaymentStatus("未支付");
+
+            // 生成完整地址
+            String fullAddress = generateFullAddress(request.getProvince(), request.getCity(),
+                    request.getDistrict(), request.getDetailAddress());
+
+            order.setShippingAddress(fullAddress);
+            order.setRecipientName(request.getRecipientName());
+            order.setRecipientPhone(request.getRecipientPhone());
+
+            // 设置预订信息到订单备注
+            String note = String.format("预订订单 - %s %s | 预订ID: RES%s",
+                    request.getReservationDate(),
+                    request.getReservationTime(),
+                    System.currentTimeMillis());
+            order.setNote(note);
+
+            // 设置预订单ID
+            String preorderId = "RES" + System.currentTimeMillis();
+            order.setPreorderId(preorderId);
+
+            // 设置配送时间
+            order.setDeliveryTime(request.getReservationDate() + " " + request.getReservationTime());
+
+            logger.info("创建预订订单: 用户ID={}, 订单号={}, 预订单ID={}",
+                    user.getId(), order.getOrderNumber(), preorderId);
+
+            // 保存订单
+            Order savedOrder = orderService.saveOrder(order);
+
+            // 创建订单项 - 修复：使用 getImageUrl()
+            OrderItem orderItem = new OrderItem();
+            orderItem.setOrderId(savedOrder.getId());
+            orderItem.setFlowerId(flower.getId());
+            orderItem.setFlowerName(flower.getName());
+            orderItem.setFlowerImage(flower.getImageUrl());
+            orderItem.setQuantity(request.getQuantity());
+            orderItem.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+            orderItem.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(request.getQuantity())));
+
+            orderService.saveOrderItem(orderItem);
+
+            logger.info("预订订单创建成功: 订单ID={}, 订单号={}", savedOrder.getId(), savedOrder.getOrderNumber());
+
+            return savedOrder;
+
+        } catch (Exception e) {
+            logger.error("创建预订订单失败: {}", e.getMessage(), e);
+            throw new RuntimeException("创建订单失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 生成订单号
+     */
+    private String generateOrderNumber() {
+        return "ORD" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    }
+
+    /**
+     * 生成完整地址
+     */
+    private String generateFullAddress(String province, String city, String district, String detailAddress) {
+        StringBuilder address = new StringBuilder();
+        address.append(province).append(" ");
+        address.append(city).append(" ");
+        if (district != null && !district.isEmpty()) {
+            address.append(district).append(" ");
+        }
+        address.append(detailAddress);
+        return address.toString();
+    }
+
+    /**
+     * 获取可预订的时间段
+     */
+    @GetMapping("/available-times")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getAvailableTimes(@RequestParam String date) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            LocalDate reservationDate = LocalDate.parse(date);
+            List<String> availableTimes = Arrays.asList(
+                    "09:00-11:00", "11:00-13:00", "13:00-15:00",
+                    "15:00-17:00", "17:00-19:00"
+            );
+
+            result.put("success", true);
+            result.put("availableTimes", availableTimes);
+
+        } catch (Exception e) {
+            logger.error("获取可预订时间段失败", e);
+            result.put("success", false);
+            result.put("message", "获取时间段失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 我的收藏页面
+     */
+    @GetMapping("/favorites")
+    public String favoritesPage(HttpSession session, Model model) {
+        User user = getUserFromSession(session);
+        if (user == null) {
+            return "redirect:/user/login";
+        }
+
+        try {
+            List<Flower> favorites = favoriteService.getUserFavorites(user.getId());
+
+            // 添加调试信息到模型（正式环境可以移除）
+            model.addAttribute("debugInfo", "用户ID: " + user.getId() + ", 收藏数量: " +
+                    (favorites != null ? favorites.size() : 0));
+
+            model.addAttribute("favorites", favorites != null ? favorites : new ArrayList<>());
+            model.addAttribute("hasFavorites", favorites != null && !favorites.isEmpty());
+
+            logger.info("收藏页面加载完成 - 用户: {}, 收藏数量: {}",
+                    user.getUsername(), favorites != null ? favorites.size() : 0);
+
+        } catch (Exception e) {
+            logger.error("加载收藏列表失败", e);
+            model.addAttribute("error", "加载收藏列表失败");
+            model.addAttribute("favorites", new ArrayList<>());
+            model.addAttribute("hasFavorites", false);
+        }
+
+        return "favorites";
+    }
+
+    /**
+     * 获取鲜花详情数据
+     */
+    @GetMapping("/detail-data/{id}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getFlowerDetailData(@PathVariable Long id) {
+        try {
+            Optional<Flower> flowerOpt = flowerService.findById(id);
+            if (!flowerOpt.isPresent()) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "商品不存在");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            Flower flower = flowerOpt.get();
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("flower", flower);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "获取商品详情失败");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 检查鲜花是否存在
+     */
+    @GetMapping("/check-exists/{id}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> checkFlowerExists(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("exists", flowerService.existsById(id));
+        response.put("success", true);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * 获取评论统计数据
+     */
+    @GetMapping("/comment-stats/{flowerId}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCommentStats(@PathVariable Long flowerId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            Long totalCount = commentService.getTotalCommentCount(flowerId);
+            Double averageRating = commentService.getAverageRating(flowerId);
+
+            result.put("success", true);
+            result.put("totalCommentCount", totalCount);
+            result.put("averageRating", averageRating);
+
+        } catch (Exception e) {
+            logger.error("获取评论统计失败: flowerId={}", flowerId, e);
+            result.put("success", false);
+            result.put("message", "获取统计信息失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 获取用户地址列表
+     */
+    @GetMapping("/user-addresses")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getUserAddresses(HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            User user = getUserFromSession(session);
+            if (user == null) {
+                return createErrorResponse("请先登录");
+            }
+
+            List<Address> addresses = addressService.getUserAddresses(user.getId());
+            List<AddressDTO> addressDTOs = addresses.stream()
+                    .map(AddressDTO::new)
+                    .collect(Collectors.toList());
+
+            result.put("success", true);
+            result.put("addresses", addressDTOs);
+
+        } catch (Exception e) {
+            logger.error("获取用户地址失败", e);
+            result.put("success", false);
+            result.put("message", "获取地址失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 获取省份列表
+     */
+    @GetMapping("/provinces")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getProvinces() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            List<String> provinces = Arrays.asList(
+                    "北京市", "天津市", "河北省", "山西省", "内蒙古自治区",
+                    "辽宁省", "吉林省", "黑龙江省", "上海市", "江苏省",
+                    "浙江省", "安徽省", "福建省", "江西省", "山东省",
+                    "河南省", "湖北省", "湖南省", "广东省", "广西壮族自治区",
+                    "海南省", "重庆市", "四川省", "贵州省", "云南省",
+                    "西藏自治区", "陕西省", "甘肃省", "青海省", "宁夏回族自治区",
+                    "新疆维吾尔自治区", "台湾省", "香港特别行政区", "澳门特别行政区"
+            );
+
+            result.put("success", true);
+            result.put("provinces", provinces);
+
+        } catch (Exception e) {
+            logger.error("获取省份列表失败", e);
+            result.put("success", false);
+            result.put("message", "获取省份列表失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 根据省份获取城市列表
+     */
+    @GetMapping("/cities/{province}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCities(@PathVariable String province) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            List<String> cities = getCitiesByProvince(province);
+            result.put("success", true);
+            result.put("cities", cities);
+
+        } catch (Exception e) {
+            logger.error("获取城市列表失败: province={}", province, e);
+            result.put("success", false);
+            result.put("message", "获取城市列表失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 根据城市获取区县列表
+     */
+    @GetMapping("/districts/{city}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getDistricts(@PathVariable String city) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            List<String> districts = getDistrictsByCity(city);
+            result.put("success", true);
+            result.put("districts", districts);
+
+        } catch (Exception e) {
+            logger.error("获取区县列表失败: city={}", city, e);
+            result.put("success", false);
+            result.put("message", "获取区县列表失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 设置分页模型属性
+     */
+    private void setupPaginationModel(Model model, Page<Flower> flowerPage, int currentPage, int pageSize, String searchType) {
+        int totalPages = Math.max(1, flowerPage.getTotalPages());
+        long totalItems = flowerPage.getTotalElements();
+
+        // 计算显示的页码范围
+        int startPage = Math.max(1, currentPage - 2);
+        int endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4 && startPage > 1) {
+            startPage = Math.max(1, endPage - 4);
+        }
+
+        model.addAttribute("flowers", flowerPage.getContent());
+        model.addAttribute("categories", flowerService.getAllCategories());
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalItems", totalItems);
+        model.addAttribute("pageSize", pageSize);
+        model.addAttribute("startPage", startPage);
+        model.addAttribute("endPage", endPage);
+        model.addAttribute("searchType", searchType);
+        model.addAttribute("hasResults", !flowerPage.getContent().isEmpty());
+
+        // 添加调试信息
+        logger.info("鲜花列表查询结果 - 总记录数: {}, 当前页: {}, 每页大小: {}, 总页数: {}",
+                totalItems, currentPage, pageSize, totalPages);
+    }
+
+    /**
+     * 设置评论模型属性
+     */
+    private void setupCommentModel(Model model, Long flowerId, User user) {
+        List<Comment> comments = commentService.getCommentsByFlowerId(flowerId);
+        model.addAttribute("comments", comments);
+
+        logger.info("设置评论模型: flowerId={}, 总评论数={}", flowerId, comments.size());
+    }
+
+    /**
+     * 设置收藏模型属性
+     */
+    private void setupFavoriteModel(Model model, Long flowerId, User user) {
+        boolean isFavorite = false;
+        if (user != null) {
+            // 直接查询收藏记录
+            Optional<Flower> flowerOptional = flowerService.getFlowerById(flowerId);
+            if (flowerOptional.isPresent()) {
+                // 使用 FavoriteService 检查收藏状态
+                isFavorite = favoriteService.isFavorite(user, flowerOptional.get());
+            }
+        }
+        model.addAttribute("isFavorite", isFavorite);
+
+        // 调试日志
+        logger.info("收藏状态 - 用户: {}, 鲜花: {}, 已收藏: {}",
+                user != null ? user.getId() : "未登录", flowerId, isFavorite);
+    }
+
+    /**
+     * 从session获取用户
+     */
+    private User getUserFromSession(HttpSession session) {
+        return (User) session.getAttribute("user");
+    }
+
+    /**
+     * 创建错误响应
+     */
+    private ResponseEntity<Map<String, Object>> createErrorResponse(String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", message);
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    /**
+     * 清理字符串
+     */
+    private String cleanString(String input) {
+        return input != null ? input.trim() : null;
+    }
+
+    // 辅助方法 - 城市数据
+    private List<String> getCitiesByProvince(String province) {
+        Map<String, List<String>> cityMap = new HashMap<>();
+
+        cityMap.put("北京市", Arrays.asList("北京市"));
+        cityMap.put("上海市", Arrays.asList("上海市"));
+        cityMap.put("天津市", Arrays.asList("天津市"));
+        cityMap.put("重庆市", Arrays.asList("重庆市"));
+
+        cityMap.put("广东省", Arrays.asList("广州市", "深圳市", "珠海市", "汕头市", "佛山市",
+                "韶关市", "湛江市", "肇庆市", "江门市", "茂名市", "惠州市", "梅州市",
+                "汕尾市", "河源市", "阳江市", "清远市", "东莞市", "中山市", "潮州市", "揭阳市", "云浮市"));
+
+        cityMap.put("浙江省", Arrays.asList("杭州市", "宁波市", "温州市", "嘉兴市", "湖州市",
+                "绍兴市", "金华市", "衢州市", "舟山市", "台州市", "丽水市"));
+
+        cityMap.put("江苏省", Arrays.asList("南京市", "无锡市", "徐州市", "常州市", "苏州市",
+                "南通市", "连云港市", "淮安市", "盐城市", "扬州市", "镇江市", "泰州市", "宿迁市"));
+
+        return cityMap.getOrDefault(province, new ArrayList<>());
+    }
+
+    // 辅助方法 - 区县数据
+    private List<String> getDistrictsByCity(String city) {
+        Map<String, List<String>> districtMap = new HashMap<>();
+
+        districtMap.put("北京市", Arrays.asList("东城区", "西城区", "朝阳区", "丰台区", "石景山区",
+                "海淀区", "门头沟区", "房山区", "通州区", "顺义区", "昌平区", "大兴区", "怀柔区",
+                "平谷区", "密云区", "延庆区"));
+
+        districtMap.put("上海市", Arrays.asList("黄浦区", "徐汇区", "长宁区", "静安区", "普陀区",
+                "虹口区", "杨浦区", "闵行区", "宝山区", "嘉定区", "浦东新区", "金山区", "松江区",
+                "青浦区", "奉贤区", "崇明区"));
+
+        districtMap.put("广州市", Arrays.asList("荔湾区", "越秀区", "海珠区", "天河区", "白云区",
+                "黄埔区", "番禺区", "花都区", "南沙区", "从化区", "增城区"));
+
+        districtMap.put("深圳市", Arrays.asList("罗湖区", "福田区", "南山区", "宝安区", "龙岗区",
+                "盐田区", "龙华区", "坪山区", "光明区", "大鹏新区"));
+
+        districtMap.put("杭州市", Arrays.asList("上城区", "下城区", "江干区", "拱墅区", "西湖区",
+                "滨江区", "萧山区", "余杭区", "富阳区", "临安区", "桐庐县", "淳安县", "建德市"));
+
+        return districtMap.getOrDefault(city, new ArrayList<>());
+    }
+}

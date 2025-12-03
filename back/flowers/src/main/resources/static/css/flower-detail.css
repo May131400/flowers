@@ -1,0 +1,763 @@
+/* flower-detail.css鲜花详情页css样式 - 修复版 */
+:root {
+    --primary-color: #e91e63;
+    --secondary-color: #ad1457;
+    --success-color: #28a745;
+    --warning-color: #ffc107;
+    --text-dark: #2c3e50;
+    --text-light: #6c757d;
+    --bg-light: #f8f9fa;
+    --border-color: #e9ecef;
+    --border-radius: 12px;
+    --shadow-light: 0 2px 8px rgba(0, 0, 0, 0.06);
+    --transition: all 0.3s ease;
+}
+
+body {
+    background-color: #f8f9fa;
+    padding-top: 76px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* 消息提示样式 */
+.message-toast {
+    position: fixed;
+    top: 100px;
+    right: 20px;
+    z-index: 9999;
+    min-width: 300px;
+    max-width: 500px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    border: none;
+    animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.message-toast.fade-out {
+    animation: slideOutRight 0.3s ease-in forwards;
+}
+
+@keyframes slideOutRight {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+/* 商品详情区域 */
+.detail-container {
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+
+/* 商品图片区域 - 修复：居中且缩小 */
+.product-image-container {
+    position: relative;
+    padding: 20px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafafa;
+}
+
+.product-image {
+    width: 100%;
+    max-width: 400px;
+    height: 320px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* 收藏按钮样式 */
+.favorite-btn {
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    background: rgba(255, 255, 255, 0.95);
+    border: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-light);
+    transition: var(--transition);
+    z-index: 10;
+    font-size: 1.3rem;
+}
+
+.favorite-btn:not(.active) {
+    color: #999;
+}
+
+.favorite-btn.active {
+    color: #e91e63;
+}
+
+.favorite-btn:hover {
+    transform: scale(1.1);
+    background: white;
+}
+
+/* 商品信息 */
+.product-info {
+    padding: 24px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 商品标题区域 */
+.product-header {
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 15px;
+}
+
+.product-title {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+    line-height: 1.3;
+}
+
+.product-meta {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.product-category {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.stock-info {
+    font-size: 0.85rem;
+    color: var(--text-light);
+}
+
+.stock-badge {
+    font-size: 0.8rem;
+    padding: 4px 8px;
+}
+
+/* 价格和评分区域 - 修复：正确显示 */
+.price-rating-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: var(--border-radius);
+}
+
+.product-price {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.rating-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rating-stars {
+    display: flex;
+    gap: 2px;
+    color: var(--warning-color);
+    font-size: 0.9rem;
+}
+
+.rating-text {
+    font-size: 0.85rem;
+    color: var(--text-light);
+    white-space: nowrap;
+}
+
+/* 商品描述部分 - 修复：展开折叠按钮 */
+.description-section {
+    margin-bottom: 24px;
+    flex: 1;
+}
+
+.description-label {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 12px;
+    display: block;
+}
+
+.product-description {
+    background: #f8f9fa;
+    border-radius: var(--border-radius);
+    position: relative;
+    overflow: hidden;
+}
+
+.description-content {
+    padding: 16px;
+    line-height: 1.6;
+    color: var(--text-dark);
+    font-size: 0.9rem;
+    max-height: 84px;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+}
+
+.product-description.expanded .description-content {
+    max-height: none;
+}
+
+/* 修复：展开折叠按钮位置 */
+.toggle-description {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.9);
+    border: none;
+    border-top: 1px solid var(--border-color);
+    color: var(--primary-color);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+    position: relative;
+    z-index: 2;
+}
+
+.toggle-description:hover {
+    background: white;
+    color: var(--secondary-color);
+}
+
+.toggle-description i {
+    transition: transform 0.3s ease;
+    font-size: 0.75rem;
+}
+
+.product-description.expanded .toggle-description i {
+    transform: rotate(180deg);
+}
+
+/* 购买操作区域 */
+.purchase-section {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: var(--border-radius);
+    margin-top: auto;
+}
+
+.quantity-selector {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.quantity-label {
+    font-weight: 600;
+    color: var(--text-dark);
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.quantity-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-color);
+    background: white;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--transition);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.quantity-btn:hover {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.quantity-input {
+    width: 50px;
+    height: 32px;
+    text-align: center;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text-dark);
+}
+
+/* 操作按钮 */
+.action-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.btn-action {
+    padding: 12px 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: var(--transition);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.btn-cart {
+    background: var(--primary-color);
+    color: white;
+    grid-column: 1 / -1;
+}
+
+.btn-cart:hover {
+    background: var(--secondary-color);
+    transform: translateY(-1px);
+}
+
+.btn-buy {
+    background: var(--success-color);
+    color: white;
+}
+
+.btn-buy:hover {
+    background: #218838;
+    transform: translateY(-1px);
+}
+
+.btn-reserve {
+    background: var(--warning-color);
+    color: #212529;
+}
+
+.btn-reserve:hover {
+    background: #e0a800;
+    transform: translateY(-1px);
+}
+
+/* 服务保障 */
+.service-section-full {
+    display: flex;
+    justify-content: space-between;
+    padding: 16px;
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    margin: 15px 0;
+}
+
+.service-item-full {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    color: var(--text-dark);
+    transition: var(--transition);
+    flex: 1;
+    text-align: center;
+}
+
+.service-item-full:hover {
+    color: var(--primary-color);
+}
+
+.service-item-full i {
+    font-size: 1.4rem;
+    color: var(--primary-color);
+    margin-bottom: 2px;
+}
+
+.service-item-full span {
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+/* 评论区 - 保持原有样式不变 */
+.comments-section {
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    padding: 20px;
+    margin-top: 1.5rem;
+}
+
+.section-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+}
+
+.comment-form-card {
+    background: var(--bg-light);
+    border-radius: var(--border-radius);
+    padding: 18px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border-color);
+}
+
+.rating-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.rating-stars {
+    display: flex;
+    gap: 3px;
+}
+
+.rating-stars i {
+    cursor: pointer;
+    color: #ddd;
+    transition: var(--transition);
+    font-size: 1.1rem;
+}
+
+.rating-stars i:hover {
+    color: var(--warning-color);
+    transform: scale(1.15);
+}
+
+.rating-stars i.fas {
+    color: var(--warning-color);
+}
+
+.comment-item {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 15px;
+    margin-bottom: 10px;
+    transition: var(--transition);
+    box-shadow: var(--shadow-light);
+}
+
+.comment-item:hover {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.user-name {
+    font-weight: 600;
+    color: var(--text-dark);
+    font-size: 0.9rem;
+}
+
+.comment-time {
+    color: var(--text-light);
+    font-size: 0.75rem;
+}
+
+.comment-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.comment-content {
+    line-height: 1.5;
+    color: var(--text-dark);
+    margin-bottom: 10px;
+    padding: 8px;
+    background: var(--bg-light);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: var(--transition);
+    font-size: 0.85rem;
+}
+
+.comment-content:hover {
+    background: #e9ecef;
+}
+
+.replies {
+    margin-top: 10px;
+    padding-left: 15px;
+    position: relative;
+}
+
+.replies::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--primary-color) 0%, transparent 100%);
+    opacity: 0.3;
+}
+
+.reply-item {
+    background: var(--bg-light);
+    padding: 10px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    position: relative;
+    border: 1px solid var(--border-color);
+    transition: var(--transition);
+}
+
+.reply-item:hover {
+    border-color: var(--primary-color);
+    transform: translateX(4px);
+}
+
+.reply-item::before {
+    content: '';
+    position: absolute;
+    left: -15px;
+    top: 14px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    opacity: 0.5;
+}
+
+.reply-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 5px;
+}
+
+.reply-content {
+    line-height: 1.4;
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: var(--transition);
+    font-size: 0.8rem;
+}
+
+.reply-content:hover {
+    color: var(--primary-color);
+}
+
+.reply-form {
+    margin-top: 10px;
+    padding: 10px;
+    background: white;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    body {
+        padding-top: 66px;
+    }
+
+    .message-toast {
+        top: 80px;
+        right: 10px;
+        left: 10px;
+        min-width: auto;
+        max-width: none;
+    }
+
+    .product-image {
+        height: 280px;
+        max-width: 100%;
+    }
+
+    .product-info {
+        padding: 20px;
+    }
+
+    .product-title {
+        font-size: 1.4rem;
+    }
+
+    .price-rating-section {
+        flex-direction: column;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .product-price {
+        font-size: 1.6rem;
+    }
+
+    .action-buttons {
+        grid-template-columns: 1fr;
+    }
+
+    .service-section-full {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .service-item-full {
+        flex: 0 0 calc(50% - 10px);
+    }
+}
+
+@media (max-width: 576px) {
+    .product-info {
+        padding: 16px;
+    }
+
+    .comments-section {
+        padding: 15px;
+    }
+
+    .comment-form-card {
+        padding: 15px;
+    }
+
+    .product-image {
+        height: 240px;
+    }
+
+    .service-item-full {
+        flex: 0 0 100%;
+    }
+}
+
+/* 网格布局优化 */
+.detail-container .row {
+    margin: 0;
+    align-items: stretch;
+}
+
+.detail-container .row > .col-lg-5,
+.detail-container .row > .col-lg-7 {
+    padding: 0;
+    display: flex;
+}
+
+/* 预订模态框样式 */
+.required::after {
+    content: " *";
+    color: #dc3545;
+}
+
+.reservation-info {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-left: 4px solid var(--primary-color);
+}
+
+.address-item {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.address-item:hover {
+    border-color: #007bff;
+    background-color: #f8f9fa;
+}
+
+.address-item.selected {
+    border-color: #007bff;
+    background-color: #e7f3ff;
+}
+
+.address-text {
+    color: #666;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.quantity-controls-inline {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+}
+
+.quantity-btn-sm {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #ddd;
+    background: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+
+.quantity-input-sm {
+    width: 50px;
+    height: 28px;
+    border: 1px solid #ddd;
+    text-align: center;
+    margin: 0 5px;
+    font-size: 14px;
+}
+
+.quantity-btn-sm:hover {
+    background: #f8f9fa;
+}

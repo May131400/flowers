@@ -1,0 +1,576 @@
+:root {
+    --primary-color: #e91e63;
+    --secondary-color: #ad1457;
+    --text-dark: #2c3e50;
+    --text-light: #6c757d;
+    --bg-light: #f8f9fa;
+    --border-color: #e9ecef;
+    --border-radius: 12px;
+    --shadow-light: 0 2px 10px rgba(0, 0, 0, 0.1);
+    --bio-bg: #f8f9fa;
+    --bio-border: #e9ecef;
+}
+
+body {
+    background-color: #f8f9fa;
+    padding-top: 76px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.profile-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+/* 上半部分：左右布局 */
+.profile-top-section {
+    display: flex;
+    gap: 25px;
+    margin-bottom: 30px;
+    align-items: flex-start;
+}
+
+/* 左侧用户信息卡片 */
+.user-info-card {
+    flex: 1;
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    padding: 30px;
+    text-align: center;
+    border: 1px solid var(--border-color);
+    min-width: 0;
+}
+
+.user-avatar {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    margin: 0 auto 20px;
+    cursor: pointer;
+    overflow: hidden;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: 4px solid white;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.user-avatar:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+}
+
+.avatar-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.user-avatar:hover .avatar-overlay {
+    opacity: 1;
+}
+
+.avatar-overlay i {
+    color: white;
+    font-size: 1.5rem;
+}
+
+.user-name {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: var(--text-dark);
+    word-wrap: break-word;
+}
+
+.user-role {
+    color: var(--primary-color);
+    font-weight: 500;
+    margin-bottom: 25px;
+}
+
+/* 个人简介区域 */
+.user-bio-section {
+    background: var(--bio-bg);
+    border-radius: 12px;
+    padding: 0;
+    margin: 25px 0;
+    border: 1px solid var(--bio-border);
+}
+
+.bio-header {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #667eea0d 0%, #764ba20d 100%);
+    border-bottom: 1px solid var(--bio-border);
+}
+
+.bio-icon {
+    color: var(--primary-color);
+    font-size: 1rem;
+    margin-right: 10px;
+}
+
+.bio-title {
+    font-weight: 600;
+    color: var(--text-dark);
+    font-size: 1rem;
+}
+
+.bio-content-wrapper {
+    position: relative;
+    padding: 0;
+}
+
+.bio-content {
+    padding: 20px;
+    min-height: 120px;
+    max-height: 160px;
+    overflow-y: auto;
+    line-height: 1.6;
+    font-size: 0.95rem;
+    color: var(--text-light);
+    position: relative;
+}
+
+.bio-content.has-content {
+    color: var(--text-dark);
+}
+
+.bio-content.no-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-light);
+    font-style: italic;
+}
+
+.bio-placeholder {
+    display: flex;
+    align-items: center;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.bio-scroll-indicator {
+    position: absolute;
+    bottom: 10px;
+    right: 15px;
+    color: var(--primary-color);
+    font-size: 0.8rem;
+    opacity: 0.7;
+    animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+    0%, 20%, 50%, 80%, 100% {
+        transform: translateY(0);
+    }
+    40% {
+        transform: translateY(-5px);
+    }
+    60% {
+        transform: translateY(-3px);
+    }
+}
+
+.bio-stats {
+    padding: 12px 20px;
+    border-top: 1px solid var(--bio-border);
+    background: white;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--text-light);
+}
+
+.bio-length {
+    font-weight: 600;
+    color: var(--primary-color);
+    margin-right: 4px;
+}
+
+.avatar-upload-hint {
+    margin-top: 20px;
+    font-size: 0.75rem;
+    color: var(--text-light);
+    line-height: 1.4;
+}
+
+/* 右侧基本信息卡片 */
+.basic-info-card {
+    flex: 1;
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    padding: 30px;
+    border: 1px solid var(--border-color);
+    min-width: 0;
+}
+
+.card-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--bg-light);
+}
+
+.card-header i {
+    color: var(--primary-color);
+    margin-right: 10px;
+    font-size: 1.2rem;
+}
+
+.card-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin: 0;
+}
+
+.info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--bg-light);
+    min-height: 50px;
+}
+
+.info-item:last-child {
+    border-bottom: none;
+}
+
+.info-label {
+    font-weight: 500;
+    color: var(--text-dark);
+    min-width: 80px;
+    flex-shrink: 0;
+}
+
+.info-value {
+    color: var(--text-light);
+    text-align: right;
+    flex: 1;
+    margin-left: 15px;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 25px;
+    flex-wrap: wrap;
+}
+
+.btn-edit {
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    flex: 1;
+    min-width: 120px;
+}
+
+.btn-edit:hover {
+    background: var(--secondary-color);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(233, 30, 99, 0.3);
+}
+
+.btn-outline-primary {
+    flex: 1;
+    min-width: 120px;
+}
+
+/* 模态框中的个人简介输入区域 */
+.bio-input-container {
+    position: relative;
+}
+
+.bio-textarea {
+    resize: vertical;
+    min-height: 120px;
+    border-radius: 8px;
+    border: 2px solid var(--border-color);
+    padding: 15px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    transition: all 0.3s ease;
+}
+
+.bio-textarea:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.2rem rgba(233, 30, 99, 0.1);
+}
+
+.bio-input-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.bio-tips {
+    font-size: 0.8rem;
+    color: var(--text-light);
+    display: flex;
+    align-items: center;
+}
+
+.bio-tips i {
+    color: #ffc107;
+}
+
+.bio-char-count {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-light);
+    transition: all 0.3s ease;
+}
+
+.bio-char-count.warning {
+    color: #ff9800;
+}
+
+.bio-char-count.near-limit {
+    color: #f44336;
+    font-weight: 600;
+}
+
+/* 个人简介滚动条样式 */
+.bio-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.bio-content::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.bio-content::-webkit-scrollbar-thumb {
+    background: var(--primary-color);
+    border-radius: 3px;
+    opacity: 0.5;
+}
+
+.bio-content::-webkit-scrollbar-thumb:hover {
+    opacity: 0.8;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .profile-top-section {
+        flex-direction: column;
+    }
+
+    .user-info-card,
+    .basic-info-card {
+        width: 100%;
+    }
+
+    .quick-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .action-buttons {
+        flex-direction: column;
+    }
+
+    .info-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .info-value {
+        text-align: left;
+        margin-left: 0;
+        margin-top: 5px;
+    }
+
+    .user-bio-section {
+        margin: 20px 0;
+    }
+
+    .bio-content {
+        min-height: 100px;
+        max-height: 140px;
+        padding: 15px;
+    }
+
+    .bio-header {
+        padding: 12px 16px;
+    }
+
+    .bio-input-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .bio-stats {
+        padding: 10px 16px;
+    }
+}
+
+@media (max-width: 576px) {
+    .profile-container {
+        padding: 15px;
+    }
+
+    .user-info-card,
+    .basic-info-card,
+    .quick-actions-section {
+        padding: 20px;
+    }
+
+    .user-avatar {
+        width: 100px;
+        height: 100px;
+    }
+
+    .card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .card-header i {
+        margin-right: 0;
+    }
+
+    .user-bio-section {
+        margin: 15px 0;
+    }
+
+    .bio-content {
+        min-height: 80px;
+        max-height: 120px;
+        padding: 12px;
+        font-size: 0.9rem;
+    }
+
+    .bio-header {
+        padding: 10px 12px;
+    }
+
+    .bio-title {
+        font-size: 0.9rem;
+    }
+}
+
+.custom-alert {
+    position: fixed;
+    top: 100px;
+    right: 20px;
+    z-index: 9999;
+    min-width: 300px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+/* 模态框样式优化 */
+.modal-content {
+    border-radius: var(--border-radius);
+    border: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--border-color);
+    padding: 20px 25px;
+}
+
+.modal-body {
+    padding: 25px;
+}
+
+.modal-footer {
+    border-top: 1px solid var(--border-color);
+    padding: 20px 25px;
+}
+
+.form-text {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 5px;
+}
+
+/* 下半部分：快速入口 */
+.quick-actions-section {
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    padding: 30px;
+    border: 1px solid var(--border-color);
+}
+
+.quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.quick-action-card {
+    background: var(--bg-light);
+    border-radius: 8px;
+    padding: 25px 20px;
+    text-align: center;
+    transition: all 0.3s ease;
+    border: 1px solid transparent;
+}
+
+.quick-action-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border-color: var(--primary-color);
+}
+
+.action-icon {
+    width: 50px;
+    height: 50px;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 15px;
+    color: white;
+    font-size: 1.2rem;
+}
+
+.action-title {
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+}
+
+.action-description {
+    color: var(--text-light);
+    font-size: 0.85rem;
+    line-height: 1.4;
+}

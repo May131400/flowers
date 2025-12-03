@@ -1,0 +1,481 @@
+package com.flower.shop.service;
+
+import com.flower.shop.dto.ReservationRequest;
+import com.flower.shop.entity.*;
+import com.flower.shop.repository.ReservationRepository;
+import com.flower.shop.repository.FlowerRepository;
+import com.flower.shop.repository.OrderRepository;
+import com.flower.shop.repository.OrderItemRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+@Transactional
+public class ReservationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ReservationService.class);
+
+    @Autowired
+    private ReservationRepository reservationRepository;
+
+    @Autowired
+    private FlowerRepository flowerRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
+
+    /**
+     * 创建预订记录 - 修复预订ID生成
+     */
+    public Reservation createReservation(ReservationRequest request) {
+        Reservation reservation = new Reservation();
+
+        // 生成预订ID（在创建时生成）
+        String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
+
+        // 设置其他字段
+        reservation.setUserId(request.getUserId());
+        reservation.setFlowerId(request.getFlowerId());
+        reservation.setFlowerName(request.getFlowerName());
+        reservation.setQuantity(request.getQuantity());
+        reservation.setUnitPrice(request.getUnitPrice());
+        reservation.setTotalPrice(request.getTotalPrice());
+        reservation.setRecipientName(request.getRecipientName());
+        reservation.setRecipientPhone(request.getRecipientPhone());
+        reservation.setProvince(request.getProvince());
+        reservation.setCity(request.getCity());
+        reservation.setDistrict(request.getDistrict());
+        reservation.setDetailAddress(request.getDetailAddress());
+        reservation.setFullAddress(request.getFullAddress());
+        reservation.setReservationDate(request.getReservationDate());
+        reservation.setReservationTime(request.getReservationTime());
+        reservation.setStatus("pending");
+
+        // 设置备注包含预订ID
+        String note = "预订ID: " + reservationId;
+        if (request.getNote() != null && !request.getNote().isEmpty()) {
+            note = request.getNote() + " | " + note;
+        }
+        reservation.setNote(note);
+
+        Reservation savedReservation = reservationRepository.save(reservation);
+        logger.info("创建预订记录成功 - 预订ID: {}, 用户ID: {}, 鲜花: {}, 数量: {}",
+                reservationId, request.getUserId(), request.getFlowerName(), request.getQuantity());
+
+        return savedReservation;
+    }
+
+    /**
+     * 从预订创建订单 - 修复预订ID传递
+     */
+    public Order createOrderFromReservation(Reservation reservation) {
+        Order order = new Order();
+        order.setOrderNumber(generateOrderNumber());
+        order.setUserId(reservation.getUserId());
+        order.setTotalAmount(reservation.getTotalPrice());
+        order.setStatus("待支付");
+        order.setPaymentStatus("未支付");
+        order.setShippingAddress(reservation.getFullAddress());
+        order.setRecipientName(reservation.getRecipientName());
+        order.setRecipientPhone(reservation.getRecipientPhone());
+
+        // ✅ 修复：从预订备注中提取预订ID
+        String reservationId = extractReservationIdFromNote(reservation);
+        if (reservationId == null) {
+            reservationId = "RES" + reservation.getId();
+        }
+
+        String reservationInfo = String.format("预订订单 - %s %s | 预订ID: %s",
+                reservation.getReservationDate(),
+                reservation.getReservationTime(),
+                reservationId);
+        order.setNote(reservationInfo);
+
+        // ✅ 修复：设置预订单ID
+        order.setPreorderId(reservationId);
+
+        Order savedOrder = orderRepository.save(order);
+
+        // 创建订单项
+        OrderItem orderItem = new OrderItem(
+                savedOrder.getId(),
+                reservation.getFlowerId(),
+                reservation.getFlowerName(),
+                getFlowerImage(reservation.getFlowerId()),
+                reservation.getQuantity(),
+                reservation.getUnitPrice()
+        );
+        orderItemRepository.save(orderItem);
+
+        // 更新预订记录的订单ID
+        reservation.setOrderId(savedOrder.getId());
+        reservationRepository.save(reservation);
+
+        logger.info("从预订创建订单成功 - 订单ID: {}, 预订ID: {}", savedOrder.getId(), reservationId);
+
+        return savedOrder;
+    }
+
+    /**
+     * 获取鲜花图片
+     */
+    private String getFlowerImage(Long flowerId) {
+        Optional<Flower> flower = flowerRepository.findById(flowerId);
+        return flower.map(Flower::getImageUrl).orElse("");
+    }
+
+    /**
+     * 生成订单号
+     */
+    private String generateOrderNumber() {
+        return "RES" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    }
+
+    /**
+     * 根据用户ID获取预订列表
+     */
+    public List<Reservation> getUserReservations(Long userId) {
+        return reservationRepository.findByUserIdOrderByCreatedTimeDesc(userId);
+    }
+
+    /**
+     * 根据ID获取预订
+     */
+    public Optional<Reservation> getReservationById(Long id) {
+        return reservationRepository.findById(id);
+    }
+
+    /**
+     * 取消预订
+     */
+    @Transactional
+    public void cancelReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        if (!"pending".equals(reservation.getStatus())) {
+            throw new RuntimeException("只能取消待确认的预订");
+        }
+
+        // 恢复库存
+        Flower flower = flowerRepository.findById(reservation.getFlowerId())
+                .orElseThrow(() -> new RuntimeException("鲜花不存在"));
+        flower.setStock(flower.getStock() + reservation.getQuantity());
+        flowerRepository.save(flower);
+
+        // 更新预订状态
+        reservation.setStatus("cancelled");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已取消");
+            orderRepository.save(order);
+        }
+
+        logger.info("取消预订成功 - 预订ID: {}, 恢复库存: {}", reservationId, reservation.getQuantity());
+    }
+
+    /**
+     * 完成预订（配送完成）
+     */
+    @Transactional
+    public void completeReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        reservation.setStatus("completed");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已完成");
+            orderRepository.save(order);
+        }
+
+        logger.info("完成预订配送 - 预订ID: {}", reservationId);
+    }
+
+    /**
+     * 检查日期库存
+     */
+    public boolean checkDateAvailability(Long flowerId, LocalDate date, Integer quantity) {
+        // 获取该鲜花当天的总预订量
+        Integer totalReserved = reservationRepository.sumReservedQuantityByFlowerAndDate(flowerId, date);
+
+        // 获取鲜花总库存
+        Flower flower = flowerRepository.findById(flowerId)
+                .orElseThrow(() -> new RuntimeException("鲜花不存在"));
+
+        // 检查剩余库存
+        long availableStock = flower.getStock() - (totalReserved != null ? totalReserved : 0);
+        return availableStock >= quantity;
+    }
+
+    /**
+     * 获取鲜花的可用预订日期
+     */
+    public List<LocalDate> getAvailableDates(Long flowerId, Integer quantity) {
+        List<LocalDate> availableDates = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+
+        for (int i = 1; i <= 7; i++) {
+            LocalDate date = today.plusDays(i);
+            if (checkDateAvailability(flowerId, date, quantity)) {
+                availableDates.add(date);
+            }
+        }
+
+        return availableDates;
+    }
+
+    /**
+     * 获取用户预订统计
+     */
+    public Map<String, Long> getUserReservationStats(Long userId) {
+        Map<String, Long> stats = new HashMap<>();
+
+        List<Reservation> allReservations = reservationRepository.findByUserIdOrderByCreatedTimeDesc(userId);
+
+        long totalCount = allReservations.size();
+        long pendingCount = allReservations.stream()
+                .filter(r -> "pending".equals(r.getStatus()))
+                .count();
+        long confirmedCount = allReservations.stream()
+                .filter(r -> "confirmed".equals(r.getStatus()))
+                .count();
+        long completedCount = allReservations.stream()
+                .filter(r -> "completed".equals(r.getStatus()))
+                .count();
+        long cancelledCount = allReservations.stream()
+                .filter(r -> "cancelled".equals(r.getStatus()))
+                .count();
+
+        stats.put("total", totalCount);
+        stats.put("pending", pendingCount);
+        stats.put("confirmed", confirmedCount);
+        stats.put("completed", completedCount);
+        stats.put("cancelled", cancelledCount);
+
+        return stats;
+    }
+
+    /**
+     * 确认预订（管理员操作）
+     */
+    @Transactional
+    public void confirmReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        if (!"pending".equals(reservation.getStatus())) {
+            throw new RuntimeException("只能确认待处理的预订");
+        }
+
+        reservation.setStatus("confirmed");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已支付");
+            orderRepository.save(order);
+        }
+
+        logger.info("确认预订成功 - 预订ID: {}", reservationId);
+    }
+
+    /**
+     * 获取今天需要处理的预订
+     */
+    public List<Reservation> getTodayReservations() {
+        return reservationRepository.findTodayReservations(LocalDate.now());
+    }
+
+    /**
+     * 获取即将到期的预订（未来3天内）
+     */
+    public List<Reservation> getUpcomingReservations() {
+        LocalDate today = LocalDate.now();
+        LocalDate threeDaysLater = today.plusDays(3);
+
+        return reservationRepository.findByReservationDateBetweenAndStatus(
+                today, threeDaysLater, "confirmed");
+    }
+
+    /**
+     * 修复预订记录的预订ID - 为null的记录生成新的预订ID
+     */
+    @Transactional
+    public void fixNullReservationIds() {
+        List<Reservation> allReservations = reservationRepository.findAll();
+        int fixedCount = 0;
+
+        for (Reservation reservation : allReservations) {
+            boolean needsFix = false;
+            String currentNote = reservation.getNote();
+            String newNote = currentNote;
+            String reservationId = null; // ✅ 修复：在循环内声明 reservationId
+
+            // 检查备注中是否包含预订ID
+            if (currentNote == null || !currentNote.contains("预订ID:")) {
+                needsFix = true;
+                reservationId = "RES" + reservation.getId() + System.currentTimeMillis();
+                if (currentNote == null) {
+                    newNote = "预订ID: " + reservationId;
+                } else {
+                    newNote = currentNote + " | 预订ID: " + reservationId;
+                }
+            } else if (currentNote.contains("预订ID: null")) {
+                needsFix = true;
+                reservationId = "RES" + reservation.getId() + System.currentTimeMillis();
+                newNote = currentNote.replace("预订ID: null", "预订ID: " + reservationId);
+            }
+
+            if (needsFix) {
+                reservation.setNote(newNote);
+                reservationRepository.save(reservation);
+                fixedCount++;
+
+                // 同时更新关联订单的备注
+                if (reservation.getOrderId() != null && reservationId != null) { // ✅ 修复：检查 reservationId 不为null
+                    Order order = orderRepository.findById(reservation.getOrderId()).orElse(null);
+                    if (order != null && order.getNote() != null && order.getNote().contains("预订ID: null")) {
+                        String orderNewNote = order.getNote().replace("预订ID: null", "预订ID: " + reservationId);
+                        order.setNote(orderNewNote);
+                        orderRepository.save(order);
+                    }
+                }
+            }
+        }
+
+        logger.info("修复了 {} 条预订记录的预订ID", fixedCount);
+    }
+
+    /**
+     * 从预订备注中提取预订ID
+     */
+    public String extractReservationIdFromNote(Reservation reservation) {
+        if (reservation.getNote() == null) {
+            return null;
+        }
+
+        String note = reservation.getNote();
+        if (note.contains("预订ID: ")) {
+            String[] parts = note.split("预订ID: ");
+            if (parts.length > 1) {
+                String reservationIdPart = parts[1].trim();
+                // 提取直到下一个分隔符或结束
+                if (reservationIdPart.contains(" | ")) {
+                    return reservationIdPart.split(" \\| ")[0];
+                }
+                return reservationIdPart;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 获取预订的显示ID（从备注中提取或生成）
+     */
+    public String getDisplayReservationId(Reservation reservation) {
+        String reservationId = extractReservationIdFromNote(reservation);
+        if (reservationId != null && !reservationId.equals("null")) {
+            return reservationId;
+        }
+        // 如果没有找到，生成一个基于ID的
+        return "RES" + reservation.getId();
+    }
+
+    /**
+     * 根据订单ID获取预订记录
+     */
+    public List<Reservation> getReservationsByOrderId(Long orderId) {
+        return reservationRepository.findByOrderId(orderId);
+    }
+
+    /**
+     * 创建预订记录（从购物车）
+     */
+    @Transactional
+    public void createReservationFromCart(Order order, List<CartItem> cartItems, String note) {
+        try {
+            logger.info("从购物车创建预订记录 - 订单ID: {}, 商品数量: {}", order.getId(), cartItems.size());
+
+            for (CartItem cartItem : cartItems) {
+                Flower flower = flowerRepository.findById(cartItem.getFlowerId())
+                        .orElseThrow(() -> new RuntimeException("商品不存在: " + cartItem.getFlowerId()));
+
+                Reservation reservation = new Reservation();
+                reservation.setUserId(order.getUserId());
+                reservation.setOrderId(order.getId());
+                reservation.setFlowerId(cartItem.getFlowerId());
+                reservation.setFlowerName(cartItem.getFlowerName());
+                reservation.setQuantity(cartItem.getQuantity());
+                reservation.setUnitPrice(cartItem.getUnitPrice());
+                reservation.setTotalPrice(cartItem.getTotalPrice());
+                reservation.setRecipientName(order.getRecipientName());
+                reservation.setRecipientPhone(order.getRecipientPhone());
+                reservation.setFullAddress(order.getShippingAddress());
+                reservation.setReservationDate(LocalDate.now().plusDays(1)); // 默认明天
+                reservation.setReservationTime("11:00-13:00"); // 默认时间段
+                reservation.setStatus("pending");
+
+                // 生成预订ID并设置到备注中
+                String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
+                String reservationNote = note + " | 预订ID: " + reservationId;
+                reservation.setNote(reservationNote);
+
+                Reservation savedReservation = reservationRepository.save(reservation);
+                logger.info("创建预订记录成功 - 预订ID: {}, 订单ID: {}, 商品: {}",
+                        reservationId, order.getId(), cartItem.getFlowerName());
+            }
+
+        } catch (Exception e) {
+            logger.error("从购物车创建预订记录失败: {}", e.getMessage(), e);
+            throw new RuntimeException("创建预订记录失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 直接保存预订实体对象
+     */
+    public Reservation saveReservation(Reservation reservation) {
+        // 生成预订ID并设置到备注中
+        String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
+
+        String currentNote = reservation.getNote();
+        String newNote = currentNote;
+
+        if (currentNote == null || !currentNote.contains("预订ID:")) {
+            if (currentNote == null) {
+                newNote = "预订ID: " + reservationId;
+            } else {
+                newNote = currentNote + " | 预订ID: " + reservationId;
+            }
+        }
+        reservation.setNote(newNote);
+
+        Reservation savedReservation = reservationRepository.save(reservation);
+        logger.info("保存预订记录成功 - 预订ID: {}, 用户ID: {}, 鲜花: {}, 数量: {}",
+                reservationId, reservation.getUserId(), reservation.getFlowerName(), reservation.getQuantity());
+
+        return savedReservation;
+    }
+}

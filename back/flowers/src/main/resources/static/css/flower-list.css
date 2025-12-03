@@ -1,0 +1,499 @@
+/* flower-list.css - 用户端-鲜花列表界面css样式 */
+
+body::before {
+    content: 'flower-list.css 已加载';
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: #28a745;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    z-index: 9999;
+}
+
+:root {
+    --primary-color: #e91e63;
+    --primary-dark: #c2185b;
+    --primary-light: #f8bbd9;
+    --secondary-color: #4caf50;
+    --accent-color: #ff9800;
+    --text-dark: #2c3e50;
+    --text-light: #7f8c8d;
+    --bg-light: #f8f9fa;
+    --border-color: #e9ecef;
+    --shadow-light: 0 2px 8px rgba(0, 0, 0, 0.08);
+    --shadow-medium: 0 4px 16px rgba(0, 0, 0, 0.12);
+    --gradient-primary: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+}
+
+/* 基础重置 */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #f8f9fa 100%);
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    padding-top: 76px;
+    line-height: 1.5;
+    color: var(--text-dark);
+    margin: 0;
+}
+
+/* 导航栏 */
+.navbar {
+    background: var(--gradient-primary);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+    padding: 12px 0;
+    transition: all 0.3s ease;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.navbar-brand i {
+    font-size: 1.5rem;
+}
+
+.nav-link {
+    font-weight: 500;
+    padding: 8px 16px !important;
+    border-radius: 6px;
+    margin: 0 2px;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+}
+
+.nav-link:hover, .nav-link.active {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* 搜索框 */
+.search-form .input-group {
+    border-radius: 25px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.search-input-nav {
+    border: none;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.9);
+    width: 200px;
+}
+
+.search-input-nav:focus {
+    box-shadow: none;
+    background: white;
+}
+
+.search-form .btn {
+    background: white;
+    border: none;
+    padding: 0 16px;
+    color: var(--primary-color);
+}
+
+/* 轮播图 */
+.carousel-container {
+    margin-top: 0;
+    overflow: hidden;
+}
+
+.carousel-item {
+    height: 280px;
+    position: relative;
+}
+
+.carousel-item img {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    filter: brightness(0.9);
+}
+
+.carousel-caption {
+    background: linear-gradient(135deg, rgba(233, 30, 99, 0.9), rgba(173, 20, 87, 0.9));
+    border-radius: 10px;
+    padding: 15px 20px;
+    bottom: 50%;
+    transform: translateY(50%);
+    text-align: center;
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.carousel-caption h3 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.carousel-caption p {
+    font-size: 0.9rem;
+    margin-bottom: 0;
+    opacity: 0.95;
+}
+
+/* 主容器 */
+.main-wrapper {
+    padding: 0;
+}
+
+.main-container {
+    background: white;
+    border-radius: 0;
+    min-height: calc(100vh - 76px);
+}
+
+/* 侧边栏 */
+.sidebar {
+    background: linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+    border-right: 1px solid var(--border-color);
+    padding: 20px 0 !important;
+    min-height: calc(100vh - 76px);
+    position: sticky;
+    top: 76px;
+}
+
+.category-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+}
+
+.category-item {
+    margin-bottom: 2px;
+    width: 100%;
+}
+
+.category-link {
+    display: flex;
+    align-items: center;
+    padding: 12px 20px;
+    color: var(--text-dark);
+    text-decoration: none;
+    transition: all 0.3s ease;
+    font-weight: 500;
+    border-left: 3px solid transparent;
+}
+
+.category-link:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+    border-left-color: var(--primary-color);
+}
+
+.category-link.active {
+    background: var(--gradient-primary);
+    color: white;
+    border-left-color: var(--primary-color);
+}
+
+.category-link i {
+    margin-right: 10px;
+    width: 16px;
+    text-align: center;
+}
+
+/* 内容区域 */
+.content-wrapper {
+    padding: 0;
+}
+
+.content-area {
+    padding: 20px;
+    background: #f8f9fa;
+    min-height: calc(100vh - 76px);
+}
+
+/* 鲜花网格 */
+.flowers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 0;
+    width: 100%;
+}
+
+/* 鲜花卡片 */
+.flower-card {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--shadow-light);
+    height: 100%;
+}
+
+.flower-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-medium);
+    border-color: var(--primary-color);
+}
+
+.card-img-container {
+    height: 140px;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.card-img-top {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.flower-card:hover .card-img-top {
+    transform: scale(1.05);
+}
+
+.card-body {
+    padding: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.card-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    line-height: 1.3;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.4em;
+}
+
+.card-description {
+    font-size: 0.8rem;
+    color: var(--text-light);
+    line-height: 1.4;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+}
+
+.card-price {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    margin-top: auto;
+}
+
+.price-unit {
+    font-size: 0.75rem;
+    color: var(--text-light);
+    font-weight: 400;
+}
+
+.card-footer {
+    background: #f8f9fa;
+    border-top: 1px solid var(--border-color);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.stock-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stock-badge {
+    font-size: 0.7rem;
+    padding: 4px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+}
+
+/* 首页购物车按钮样式 */
+.add-to-cart-btn {
+    padding: 0.4rem 0.8rem;
+    border-radius: 0.375rem;
+    transition: all 0.3s ease;
+    font-size: 0.875rem;
+    border: 1px solid #0d6efd;
+    background: transparent;
+    color: #0d6efd;
+}
+
+.add-to-cart-btn:hover:not(:disabled) {
+    background-color: #0d6efd;
+    color: white;
+    transform: scale(1.05);
+}
+
+.add-to-cart-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    border-color: #6c757d;
+    color: #6c757d;
+}
+
+/* 提示信息样式 */
+.custom-alert {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    min-width: 300px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 分页 */
+.pagination-container {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+    text-align: center;
+}
+
+.page-info {
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+    color: var(--text-light);
+}
+
+.pagination {
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 0;
+}
+
+.page-link {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: var(--text-dark);
+    font-size: 0.85rem;
+    min-width: 36px;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.page-link:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.page-item.active .page-link {
+    background: var(--gradient-primary);
+    border-color: var(--primary-color);
+    color: white;
+}
+
+/* 响应式设计 */
+@media (max-width: 1200px) {
+    .flowers-grid {
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 14px;
+    }
+}
+
+@media (max-width: 992px) {
+    .sidebar {
+        position: static;
+        min-height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        padding: 15px 0 !important;
+    }
+
+    .flowers-grid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px;
+    }
+
+    .carousel-item {
+        height: 240px;
+    }
+}
+
+@media (max-width: 768px) {
+    body {
+        padding-top: 66px;
+    }
+
+    .content-area {
+        padding: 15px;
+    }
+
+    .flowers-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+    }
+
+    .card-img-container {
+        height: 120px;
+    }
+
+    .card-body {
+        padding: 10px;
+    }
+
+    .carousel-item {
+        height: 200px;
+    }
+
+    .carousel-caption h3 {
+        font-size: 1.3rem;
+    }
+
+    .carousel-caption p {
+        font-size: 0.8rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .flowers-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+
+    .search-input-nav {
+        width: 150px;
+    }
+
+    .carousel-item {
+        height: 180px;
+    }
+
+    .carousel-caption {
+        padding: 10px 15px;
+    }
+
+    .carousel-caption h3 {
+        font-size: 1.1rem;
+    }
+}

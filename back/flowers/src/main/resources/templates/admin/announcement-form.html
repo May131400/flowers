@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${announcement.id != null} ? '编辑公告' : '发布公告'">发布公告 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
+    <link th:href="@{/css/announcement.css}" rel="stylesheet">
+    <style>
+        .announcement-form-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-section {
+            margin-bottom: 20px;
+        }
+
+        .form-section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #e91e63;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .form-actions {
+            border-top: 2px solid #f0f0f0;
+            padding-top: 20px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, #e91e63, #ad1457);
+            border: none;
+            padding: 10px 30px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            color: white;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(233, 30, 99, 0.3);
+            color: white;
+        }
+
+        .cancel-btn {
+            background: #6c757d;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            margin-right: 15px;
+            color: white;
+        }
+
+        .cancel-btn:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            color: white;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .form-control, .form-select {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #e91e63;
+            box-shadow: 0 0 0 2px rgba(233, 30, 99, 0.1);
+        }
+
+        textarea.form-control {
+            min-height: 150px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+<!-- 统一侧边栏 -->
+<div class="admin-sidebar">
+    <div class="admin-logo">
+        <h3><i class="fas fa-flower"></i> 梦幻花坊</h3>
+        <small>管理员系统</small>
+    </div>
+
+    <nav class="nav flex-column mt-4">
+        <a class="admin-nav-link" href="/admin/dashboard">
+            <i class="fas fa-tachometer-alt"></i>仪表盘
+        </a>
+        <a class="admin-nav-link" href="/admin/users">
+            <i class="fas fa-users"></i>用户管理
+        </a>
+        <a class="admin-nav-link" href="/admin/flowers">
+            <i class="fas fa-rose"></i>鲜花管理
+        </a>
+        <a class="admin-nav-link" href="/admin/orders">
+            <i class="fas fa-shopping-cart"></i>订单管理
+        </a>
+        <a class="admin-nav-link active" href="/admin/announcements">
+            <i class="fas fa-bullhorn"></i>公告管理
+        </a>
+        <a class="admin-nav-link" href="/admin/settings">
+            <i class="fas fa-cog"></i>系统设置
+        </a>
+    </nav>
+</div>
+
+<!-- 统一主内容区 -->
+<div class="admin-main-content">
+    <!-- 统一顶部导航 -->
+    <nav class="admin-navbar">
+        <div class="admin-navbar-left">
+            <h4 class="mb-0">
+                <i class="fas fa-bullhorn me-2"></i>
+                <span th:text="${announcement.id != null} ? '编辑公告' : '发布公告'">发布公告</span>
+            </h4>
+        </div>
+        <div class="admin-navbar-right">
+            <!-- 用户信息区域 -->
+            <div class="admin-user-info-top">
+                <img th:src="${(admin != null && admin.avatar != null && admin.avatar != '') ? admin.avatar : '/images/default-avatar.jpg'}"
+                     class="admin-user-avatar-top" alt="管理员头像"
+                     onerror="this.src='/images/default-avatar.jpg'">
+                <div class="admin-user-details">
+                    <div class="admin-user-name" th:text="${(admin != null) ? admin.username : '管理员'}">管理员</div>
+                    <div class="admin-user-role">系统管理员</div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="d-flex align-items-center gap-2">
+                <a href="/flower/list" class="admin-btn-outline">
+                    <i class="fas fa-store me-1"></i>前往店铺
+                </a>
+                <a href="/logout" class="admin-btn-outline">
+                    <i class="fas fa-sign-out-alt me-1"></i>退出
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 内容区域 -->
+    <div class="container-fluid">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-xl-8">
+                <!-- 返回按钮 -->
+                <div class="mb-4">
+                    <a href="/admin/announcements" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>返回公告列表
+                    </a>
+                </div>
+
+                <!-- 公告表单 -->
+                <div class="card announcement-form-card">
+                    <div class="card-body p-4">
+                        <form id="announcementForm">
+                            <!-- 隐藏字段存储公告ID -->
+                            <input type="hidden" id="announcementId" th:value="${announcement.id}" />
+
+                            <!-- 基本信息 -->
+                            <div class="form-section">
+                                <h5 class="form-section-title">基本信息</h5>
+                                <div class="row">
+                                    <div class="col-md-8">
+                                        <div class="mb-3">
+                                            <label class="form-label">公告标题 <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="title"
+                                                   th:value="${announcement.title}"
+                                                   placeholder="请输入公告标题" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="mb-3">
+                                            <label class="form-label">优先级</label>
+                                            <select class="form-select" name="priority">
+                                                <option value="0" th:selected="${announcement.priority == 0}">低</option>
+                                                <option value="1" th:selected="${announcement.priority == 1}">中</option>
+                                                <option value="2" th:selected="${announcement.priority == 2}">高</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">公告状态</label>
+                                    <select class="form-select" name="status">
+                                        <option value="草稿" th:selected="${announcement.status == '草稿'}">草稿</option>
+                                        <option value="已发布" th:selected="${announcement.status == '已发布' or announcement.status == null}">已发布</option>
+                                        <option value="已归档" th:selected="${announcement.status == '已归档'}">已归档</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 公告内容 -->
+                            <div class="form-section">
+                                <h5 class="form-section-title">公告内容</h5>
+                                <div class="mb-3">
+                                    <label class="form-label">公告内容 <span class="text-danger">*</span></label>
+                                    <textarea class="form-control" name="content"
+                                              th:text="${announcement.content}"
+                                              placeholder="请输入公告内容..." required></textarea>
+                                </div>
+                            </div>
+
+                            <!-- 操作按钮 - 只保留取消和确定 -->
+                            <div class="form-actions">
+                                <button type="button" class="btn cancel-btn" onclick="cancelForm()">
+                                    <i class="fas fa-times me-2"></i>取消
+                                </button>
+                                <button type="submit" class="btn submit-btn">
+                                    <i class="fas fa-check me-2"></i>
+                                    <span id="submitBtnText" th:text="${announcement.id != null} ? '确定更新' : '确定发布'">确定发布</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 获取公告ID（用于判断是新建还是编辑）
+    function getAnnouncementId() {
+        const idInput = document.getElementById('announcementId');
+        if (idInput && idInput.value) {
+            return idInput.value;
+        }
+        return null;
+    }
+
+    const announcementId = getAnnouncementId();
+    const isEdit = announcementId !== null && announcementId !== '';
+
+    console.log('公告ID:', announcementId);
+    console.log('是否为编辑:', isEdit);
+
+    // 表单提交处理
+    document.getElementById('announcementForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        // 重新获取公告ID，确保是最新的
+        const currentAnnouncementId = getAnnouncementId();
+        const currentIsEdit = currentAnnouncementId !== null && currentAnnouncementId !== '';
+
+        console.log('提交时公告ID:', currentAnnouncementId);
+        console.log('提交时是否为编辑:', currentIsEdit);
+
+        // 表单验证
+        const title = document.querySelector('input[name="title"]').value.trim();
+        const content = document.querySelector('textarea[name="content"]').value.trim();
+
+        if (!title) {
+            alert('请输入公告标题');
+            document.querySelector('input[name="title"]').focus();
+            return;
+        }
+
+        if (!content) {
+            alert('请输入公告内容');
+            document.querySelector('textarea[name="content"]').focus();
+            return;
+        }
+
+        const formData = new FormData(this);
+        const announcementData = {
+            title: formData.get('title'),
+            content: formData.get('content'),
+            priority: parseInt(formData.get('priority')),
+            status: formData.get('status')
+        };
+
+        console.log('提交数据:', announcementData);
+
+        const url = currentIsEdit ? '/admin/announcements/' + currentAnnouncementId : '/admin/announcements';
+        const method = currentIsEdit ? 'PUT' : 'POST';
+
+        console.log('请求URL:', url);
+        console.log('请求方法:', method);
+
+        // 显示加载状态
+        const submitBtn = document.querySelector('.submit-btn');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        submitBtn.disabled = true;
+
+        fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(announcementData)
+        })
+            .then(response => {
+                console.log('响应状态:', response.status);
+                if (!response.ok) {
+                    throw new Error('网络请求失败，状态码: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('响应数据:', data);
+                if (data.success) {
+                    alert(data.message);
+                    window.location.href = '/admin/announcements';
+                } else {
+                    throw new Error(data.message || '操作失败');
+                }
+            })
+            .catch(error => {
+                console.error('操作失败:', error);
+                alert('操作失败: ' + error.message);
+            })
+            .finally(() => {
+                // 恢复按钮状态
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            });
+    });
+
+    // 取消操作
+    function cancelForm() {
+        if (confirm('确定要取消吗？未保存的内容将会丢失。')) {
+            window.location.href = '/admin/announcements';
+        }
+    }
+
+    // 页面加载完成后的操作
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('公告表单页面加载完成');
+        console.log('当前公告ID:', announcementId);
+        console.log('是否为编辑模式:', isEdit);
+
+        // 更新按钮文字
+        const submitBtnText = document.getElementById('submitBtnText');
+        if (submitBtnText && isEdit) {
+            submitBtnText.textContent = '确定更新';
+        }
+
+        // 自动聚焦到标题输入框
+        const titleInput = document.querySelector('input[name="title"]');
+        if (titleInput && !titleInput.value) {
+            titleInput.focus();
+        }
+    });
+</script>
+</body>
+</html>

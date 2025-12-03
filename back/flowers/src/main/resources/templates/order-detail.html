@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单详情 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="/css/order-detail.css" rel="stylesheet">
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #e91e63, #ad1457);">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/flower/list}">
+            <i class="fas fa-flower"></i> 梦幻花坊
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link" th:href="@{/order/list}">
+                <i class="fas fa-arrow-left me-1"></i>返回订单列表
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="order-detail-container">
+        <div class="order-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h2 class="mb-2"><i class="fas fa-file-invoice me-2"></i>订单详情</h2>
+                    <p class="mb-0">订单号：<span th:text="${order.orderNumber}"></span></p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <span class="order-status" th:class="'status-' + ${#strings.toLowerCase(order.status)}"
+                          th:text="${order.status}"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="order-content">
+            <!-- 预订单标识 -->
+            <div th:if="${order.note != null and order.note.contains('预订订单')}" class="preorder-badge">
+                <i class="fas fa-calendar-check me-2"></i>预订单 - 已安排配送
+                <span class="ms-2">
+                    预订ID:
+                    <span th:if="${order.preorderId != null and order.preorderId != 'null'}"
+                          th:text="${order.preorderId}"></span>
+                    <span th:if="${(order.preorderId == null or order.preorderId == 'null') and reservations != null and !reservations.empty}"
+                          th:text="${reservationService.getDisplayReservationId(reservations[0])}"></span>
+                    <span th:if="${(order.preorderId == null or order.preorderId == 'null') and (reservations == null or reservations.empty)}"
+                          th:text="'RES' + ${order.id}"></span>
+                </span>
+            </div>
+
+            <!-- 预订单配送时间信息 -->
+            <div th:if="${order.note != null and order.note.contains('预订订单')}" class="preorder-delivery-section">
+                <h5 class="mb-3"><i class="fas fa-truck-clock me-2"></i>配送时间安排</h5>
+
+                <div class="delivery-time-display">
+                    <div class="delivery-time-title">
+                        <i class="fas fa-clock me-1"></i>须在以下时间段内送达
+                    </div>
+                    <div class="delivery-time-value">
+                        <span th:text="${#strings.replace(order.note, '预订订单 - ', '')}"></span>
+                    </div>
+                    <p class="delivery-time-note">
+                        我们将在您指定的时间段内准时配送，确保鲜花新鲜送达
+                    </p>
+                </div>
+
+                <div class="preorder-guarantee">
+                    <p class="guarantee-text">
+                        <i class="fas fa-shield-alt me-2"></i>
+                        准时送达保障：如超时送达，我们将提供补偿优惠券
+                    </p>
+                </div>
+            </div>
+
+            <!-- 订单商品信息 -->
+            <div class="info-section">
+                <h5><i class="fas fa-box me-2"></i>商品信息</h5>
+                <div th:each="item : ${order.orderItems}">
+                    <div class="order-item">
+                        <img th:src="${item.flowerImage ?: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=100&h=80&fit=crop'}"
+                             th:alt="${item.flowerName}" class="order-item-img">
+                        <div class="flex-grow-1">
+                            <h6 th:text="${item.flowerName}" class="mb-2"></h6>
+                            <div class="row text-muted">
+                                <div class="col-md-4">
+                                    <small>单价：¥<span th:text="${#numbers.formatDecimal(item.unitPrice, 1, 2)}"></span></small>
+                                </div>
+                                <div class="col-md-4">
+                                    <small>数量：<span th:text="${item.quantity}"></span> 件</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <small>小计：¥<span
+                                            th:text="${#numbers.formatDecimal(item.totalPrice, 1, 2)}"></span></small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 收货信息 -->
+            <div class="info-section">
+                <h5><i class="fas fa-truck me-2"></i>收货信息</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>收货人：</strong> <span th:text="${order.recipientName}"></span></p>
+                        <p><strong>联系电话：</strong> <span th:text="${order.recipientPhone}"></span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>收货地址：</strong></p>
+                        <p class="text-muted" th:text="${order.shippingAddress}"></p>
+                    </div>
+                </div>
+                <!-- 普通订单备注 -->
+                <div th:if="${order.note != null and !order.note.contains('预订订单')}" class="mt-2">
+                    <p><strong>订单备注：</strong></p>
+                    <p class="text-muted" th:text="${order.note}"></p>
+                </div>
+            </div>
+
+            <!-- 预订单温馨提示 -->
+            <div th:if="${order.note != null and order.note.contains('预订订单')}" class="preorder-tips">
+                <h6><i class="fas fa-lightbulb me-2"></i>预订单温馨提示</h6>
+                <div class="tips-grid">
+                    <div class="tip-item">
+                        <div class="tip-icon">
+                            <i class="fas fa-phone"></i>
+                        </div>
+                        <div class="tip-content">
+                            <div class="tip-title">保持电话畅通</div>
+                            <p class="tip-desc">配送员将在送达前30分钟联系您，请确保电话畅通</p>
+                        </div>
+                    </div>
+                    <div class="tip-item">
+                        <div class="tip-icon">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="tip-content">
+                            <div class="tip-title">时间调整</div>
+                            <p class="tip-desc">如需修改配送时间，请提前3小时联系客服处理</p>
+                        </div>
+                    </div>
+                    <div class="tip-item">
+                        <div class="tip-icon">
+                            <i class="fas fa-flower"></i>
+                        </div>
+                        <div class="tip-content">
+                            <div class="tip-title">鲜花养护</div>
+                            <p class="tip-desc">收到鲜花后请及时拆封，按养护说明进行处理</p>
+                        </div>
+                    </div>
+                    <div class="tip-item">
+                        <div class="tip-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="tip-content">
+                            <div class="tip-title">验收确认</div>
+                            <p class="tip-desc">收到商品请及时检查，如有问题24小时内联系客服</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 订单信息 -->
+            <div class="info-section">
+                <h5><i class="fas fa-info-circle me-2"></i>订单信息</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>订单状态：</strong>
+                            <span class="order-status" th:class="'status-' + ${#strings.toLowerCase(order.status)}"
+                                  th:text="${order.status}"></span>
+                        </p>
+                        <p><strong>支付方式：</strong> <span th:text="${order.paymentMethod ?: '未支付'}"></span></p>
+                        <p><strong>支付状态：</strong> <span th:text="${order.paymentStatus}"></span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>创建时间：</strong> <span
+                                th:text="${#temporals.format(order.createdTime, 'yyyy-MM-dd HH:mm:ss')}"></span></p>
+                        <p><strong>更新时间：</strong> <span
+                                th:text="${#temporals.format(order.updatedTime, 'yyyy-MM-dd HH:mm:ss')}"></span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 已评价展示 -->
+            <div th:if="${order.reviews != null and !order.reviews.isEmpty()}" class="info-section">
+                <h5><i class="fas fa-star me-2"></i>我的评价</h5>
+                <div th:each="review : ${order.reviews}">
+                    <div class="review-item">
+                        <div class="review-header">
+                            <div class="review-rating">
+                                <div class="star-rating">
+                                    <span th:each="i : ${#numbers.sequence(1, 5)}">
+                                        <i th:class="${i <= review.rating} ? 'fas fa-star star active' : 'far fa-star star'"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <small class="review-time" th:text="${#temporals.format(review.createdTime, 'yyyy-MM-dd HH:mm')}"></small>
+                        </div>
+                        <p class="review-content" th:text="${review.content}"></p>
+                        <!-- 评价图片 -->
+                        <div th:if="${review.images != null and !review.images.isEmpty()}" class="review-images">
+                            <div class="d-flex flex-wrap gap-2">
+                                <img th:each="image : ${review.images}"
+                                     th:src="${image}"
+                                     class="review-image"
+                                     alt="评价图片"
+                                     onclick="openImageModal(this.src)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 价格汇总 -->
+            <div class="price-summary">
+                <h5 class="mb-3">价格汇总</h5>
+                <div class="price-rows">
+                    <div class="price-row">
+                        <span>商品总价：</span>
+                        <span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span>
+                    </div>
+                    <div class="price-row">
+                        <span>运费：</span>
+                        <span>¥0.00</span>
+                    </div>
+                    <div class="price-row">
+                        <span>优惠：</span>
+                        <span>-¥0.00</span>
+                    </div>
+                    <div class="price-row">
+                        <span>实付金额：</span>
+                        <span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="action-buttons text-center">
+                <!-- 预订单特殊逻辑 -->
+                <div th:if="${order.note != null and order.note.contains('预订订单')}">
+                    <div th:if="${order.status == '待支付' or order.status == 'PENDING'}">
+                        <button class="btn btn-primary me-2" th:onclick="'payOrder(' + ${order.id} + ')'">
+                            <i class="fas fa-credit-card me-2"></i>立即支付
+                        </button>
+                        <button class="btn btn-outline-secondary" th:onclick="'cancelOrder(' + ${order.id} + ')'">
+                            <i class="fas fa-times me-2"></i>取消订单
+                        </button>
+                    </div>
+                    <div th:if="${order.status == '已支付' or order.status == 'PAID'}">
+                        <button class="btn btn-outline-primary me-2" onclick="contactService()">
+                            <i class="fas fa-headset me-2"></i>联系客服
+                        </button>
+                        <span class="text-muted">预订单将在配送时间开始后自动发货</span>
+                    </div>
+                    <div th:if="${order.status == '已发货' or order.status == 'SHIPPED'}">
+                        <!-- 修复：使用服务端检查是否可以确认收货 -->
+                        <div th:if="${canConfirmReceipt}">
+                            <button class="btn btn-success me-2" th:onclick="'confirmReceipt(' + ${order.id} + ')'">
+                                <i class="fas fa-check me-2"></i>确认收货
+                            </button>
+                        </div>
+                        <div th:unless="${canConfirmReceipt}">
+                            <span class="text-warning">
+                                <i class="fas fa-clock me-2"></i>还未到配送时间，暂时无法确认收货
+                            </span>
+                        </div>
+                        <button class="btn btn-outline-primary me-2" onclick="contactService()">
+                            <i class="fas fa-headset me-2"></i>联系客服
+                        </button>
+                    </div>
+                    <div th:if="${order.status == '已完成' or order.status == 'COMPLETED'}">
+                        <button class="btn btn-outline-primary me-2" th:onclick="'reorder(' + ${order.id} + ')'">
+                            <i class="fas fa-redo me-2"></i>再来一单
+                        </button>
+
+                        <!-- 修复评价按钮逻辑 -->
+                        <div th:if="${reviews == null or reviews.isEmpty()}">
+                            <button class="btn btn-outline-info me-2" onclick="checkAndShowReview()">
+                                <i class="fas fa-star me-2"></i>评价商品
+                            </button>
+                        </div>
+                        <div th:if="${reviews != null and !reviews.isEmpty()}">
+                            <span class="text-success">
+                                <i class="fas fa-check-circle me-2"></i>已评价
+                            </span>
+                        </div>
+                    </div>
+                    <div th:if="${order.status == '已取消' or order.status == 'CANCELLED'}">
+                        <button class="btn btn-outline-primary me-2" th:onclick="'reorder(' + ${order.id} + ')'">
+                            <i class="fas fa-redo me-2"></i>再来一单
+                        </button>
+                        <button class="btn btn-outline-secondary" th:onclick="'deleteOrder(' + ${order.id} + ')'">
+                            <i class="fas fa-trash me-2"></i>删除订单
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 普通订单逻辑 -->
+                <div th:unless="${order.note != null and order.note.contains('预订订单')}">
+                    <div th:if="${order.status == '待支付' or order.status == 'PENDING'}">
+                        <button class="btn btn-primary me-2" th:onclick="'payOrder(' + ${order.id} + ')'">
+                            <i class="fas fa-credit-card me-2"></i>立即支付
+                        </button>
+                        <button class="btn btn-outline-secondary" th:onclick="'cancelOrder(' + ${order.id} + ')'">
+                            <i class="fas fa-times me-2"></i>取消订单
+                        </button>
+                    </div>
+                    <div th:if="${order.status == '已支付' or order.status == 'PAID'}">
+                        <span class="text-muted">订单处理中，请等待发货</span>
+                    </div>
+                    <div th:if="${order.status == '已发货' or order.status == 'SHIPPED'}">
+                        <button class="btn btn-success me-2" th:onclick="'confirmReceipt(' + ${order.id} + ')'">
+                            <i class="fas fa-check me-2"></i>确认收货
+                        </button>
+                        <button class="btn btn-outline-primary me-2" onclick="contactService()">
+                            <i class="fas fa-headset me-2"></i>联系客服
+                        </button>
+                    </div>
+                    <div th:if="${order.status == '已完成' or order.status == 'COMPLETED'}">
+                        <button class="btn btn-outline-primary me-2" th:onclick="'reorder(' + ${order.id} + ')'">
+                            <i class="fas fa-redo me-2"></i>再来一单
+                        </button>
+                        <button class="btn btn-outline-info me-2" onclick="addReview()">
+                            <i class="fas fa-star me-2"></i>评价商品
+                        </button>
+                    </div>
+                    <div th:if="${order.status == '已取消' or order.status == 'CANCELLED'}">
+                        <button class="btn btn-outline-primary me-2" th:onclick="'reorder(' + ${order.id} + ')'">
+                            <i class="fas fa-redo me-2"></i>再来一单
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="deleteOrder()">
+                            <i class="fas fa-trash me-2"></i>删除订单
+                        </button>
+                    </div>
+                </div>
+
+                <a th:href="@{/order/list}" class="btn btn-outline-secondary">
+                    <i class="fas fa-list me-2"></i>返回订单列表
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 评价商品模态框 -->
+<div class="modal fade review-modal" id="reviewModal" tabindex="-1" aria-labelledby="reviewModalLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="reviewModalLabel">
+                    <i class="fas fa-star me-2"></i>订单评价 - 订单号: <span th:text="${order.orderNumber}"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- 添加说明提示 -->
+                <div class="alert alert-info mb-4">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>评价说明：</strong>请对本次订单体验进行整体评价，您的反馈对我们非常重要！
+                </div>
+
+                <!-- 隐藏的订单ID -->
+                <input type="hidden" id="currentOrderId" th:value="${order.id}">
+
+                <!-- 整体评价区域 -->
+                <div class="overall-review-section">
+                    <h6 class="section-title">订单整体评价</h6>
+
+                    <!-- 统一星级评分 -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">整体评分 <span class="text-danger">*</span></label>
+                        <div class="star-rating mb-2" id="overallRating">
+                            <span class="star" data-rating="1"><i class="far fa-star"></i></span>
+                            <span class="star" data-rating="2"><i class="far fa-star"></i></span>
+                            <span class="star" data-rating="3"><i class="far fa-star"></i></span>
+                            <span class="star" data-rating="4"><i class="far fa-star"></i></span>
+                            <span class="star" data-rating="5"><i class="far fa-star"></i></span>
+                        </div>
+                        <input type="hidden" id="overallRatingValue" value="0">
+                        <div class="rating-hint text-muted small">请点击星星进行整体评分</div>
+                    </div>
+
+                    <!-- 统一评价内容 -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">评价内容 <span class="text-danger">*</span></label>
+                        <textarea id="reviewContent" class="form-control" rows="4"
+                                  placeholder="请分享您对这次购物的整体感受，您的评价对其他用户很有帮助..."
+                                  maxlength="500"></textarea>
+                        <div class="text-muted small mt-1">
+                            <span class="char-count">0</span>/500 字
+                        </div>
+                    </div>
+
+                    <!-- 统一图片上传 -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">上传图片（可选，最多5张）</label>
+                        <div class="image-preview-container mb-3">
+                            <div class="preview-slots d-flex gap-2 flex-wrap" id="previewSlots">
+                                <!-- 动态生成5个图片槽 -->
+                            </div>
+                        </div>
+                        <input type="file" id="imageUpload" class="d-none" accept="image/*" multiple>
+                    </div>
+                </div>
+
+                <!-- 订单商品列表 -->
+                <div class="order-items-review">
+                    <h6 class="section-title">订单商品</h6>
+                    <div class="items-list">
+                        <!-- 修改：为每个商品项添加 data-flower-id 属性 -->
+                        <div th:each="item : ${order.orderItems}" class="item-row" th:attr="data-flower-id=${item.flowerId}">
+                            <img th:src="${item.flowerImage}" th:alt="${item.flowerName}"
+                                 class="item-image">
+                            <div class="item-info">
+                                <div class="item-name" th:text="${item.flowerName}"></div>
+                                <div class="item-meta">
+                                    数量：<span th:text="${item.quantity}"></span> 件
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 评价预览 -->
+                <div class="review-preview">
+                    <h6 class="section-title">评价预览</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="star-rating" id="preview-rating">
+                            <span><i class="far fa-star"></i></span>
+                            <span><i class="far fa-star"></i></span>
+                            <span><i class="far fa-star"></i></span>
+                            <span><i class="far fa-star"></i></span>
+                            <span><i class="far fa-star"></i></span>
+                        </div>
+                        <span class="ms-2" id="preview-rating-text">暂无评分</span>
+                    </div>
+                    <p id="preview-content" class="text-muted">暂无评价内容</p>
+                    <div id="preview-images" class="preview-images mt-2"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitReview()">提交评价</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 图片查看模态框 -->
+<div class="modal fade" id="imageModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">查看图片</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <!-- 图片显示区域 -->
+                <div class="image-container mb-3">
+                    <img id="modalImage" src="" alt="查看图片" class="img-fluid rounded">
+                </div>
+
+                <!-- 页数码放在图片下方 -->
+                <div class="image-counter-container">
+                    <span class="image-counter" id="imageCounter">1/1</span>
+                </div>
+
+                <!-- 导航按钮 -->
+                <button class="btn-nav btn-prev position-absolute top-50 start-0 translate-middle-y" onclick="prevImage()">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <button class="btn-nav btn-next position-absolute top-50 end-0 translate-middle-y" onclick="nextImage()">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 存储上传的图片和评分数据
+    let uploadedImages = [];
+    let overallRating = 0;
+    let currentImageIndex = 0;
+    let currentImages = [];
+
+    // 页面初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        initReviewPage();
+        initImageModal();
+    });
+
+    // 初始化页面功能
+    function initReviewPage() {
+        initStarRating();
+        initImageUpload();
+        initCharCount();
+    }
+
+    // 初始化图片查看模态框
+    function initImageModal() {
+        const imageModal = document.getElementById('imageModal');
+        if (imageModal) {
+            const prevBtn = imageModal.querySelector('.btn-prev');
+            const nextBtn = imageModal.querySelector('.btn-next');
+
+            if (prevBtn) prevBtn.onclick = prevImage;
+            if (nextBtn) nextBtn.onclick = nextImage;
+        }
+    }
+
+    // 图片查看功能
+    function openImageModal(imageSrc) {
+        currentImages = [];
+        const reviewImages = document.querySelectorAll('.review-image');
+        reviewImages.forEach(img => {
+            currentImages.push(img.src);
+        });
+
+        currentImageIndex = currentImages.indexOf(imageSrc);
+        if (currentImageIndex === -1) {
+            currentImageIndex = 0;
+            currentImages = [imageSrc];
+        }
+
+        updateImageModal();
+
+        const imageModal = new bootstrap.Modal(document.getElementById('imageModal'));
+        imageModal.show();
+    }
+
+    // 更新图片模态框
+    function updateImageModal() {
+        const modalImage = document.getElementById('modalImage');
+        const imageCounter = document.getElementById('imageCounter');
+
+        if (currentImages.length > 0 && currentImageIndex >= 0 && currentImageIndex < currentImages.length) {
+            modalImage.src = currentImages[currentImageIndex];
+            imageCounter.textContent = `${currentImageIndex + 1}/${currentImages.length}`;
+
+            const prevBtn = document.querySelector('.btn-prev');
+            const nextBtn = document.querySelector('.btn-next');
+            if (prevBtn) prevBtn.style.display = currentImages.length > 1 ? 'flex' : 'none';
+            if (nextBtn) nextBtn.style.display = currentImages.length > 1 ? 'flex' : 'none';
+        }
+    }
+
+    // 上一张图片
+    function prevImage() {
+        if (currentImages.length > 1) {
+            currentImageIndex = (currentImageIndex - 1 + currentImages.length) % currentImages.length;
+            updateImageModal();
+        }
+    }
+
+    // 下一张图片
+    function nextImage() {
+        if (currentImages.length > 1) {
+            currentImageIndex = (currentImageIndex + 1) % currentImages.length;
+            updateImageModal();
+        }
+    }
+
+    // 初始化星级评分
+    function initStarRating() {
+        const ratingContainer = document.getElementById('overallRating');
+        const stars = ratingContainer.querySelectorAll('.star');
+
+        stars.forEach(star => {
+            star.addEventListener('click', function() {
+                const rating = parseInt(this.getAttribute('data-rating'));
+                updateOverallRating(stars, rating);
+            });
+
+            star.addEventListener('mouseover', function() {
+                const hoverRating = parseInt(this.getAttribute('data-rating'));
+                updateStarHover(stars, hoverRating);
+            });
+
+            star.addEventListener('mouseout', function() {
+                updateStarHover(stars, overallRating);
+            });
+        });
+    }
+
+    // 更新整体评分
+    function updateOverallRating(stars, rating) {
+        stars.forEach((s, index) => {
+            if (index < rating) {
+                s.querySelector('i').className = 'fas fa-star';
+                s.classList.add('active');
+            } else {
+                s.querySelector('i').className = 'far fa-star';
+                s.classList.remove('active');
+            }
+        });
+
+        overallRating = rating;
+        document.getElementById('overallRatingValue').value = rating;
+        updateReviewPreview();
+    }
+
+    // 更新星级悬停效果
+    function updateStarHover(stars, rating) {
+        stars.forEach((s, index) => {
+            if (index < rating) {
+                s.querySelector('i').className = 'fas fa-star';
+            } else {
+                s.querySelector('i').className = 'far fa-star';
+            }
+        });
+    }
+
+    // 初始化图片上传
+    function initImageUpload() {
+        const previewSlots = document.getElementById('previewSlots');
+        previewSlots.innerHTML = '';
+
+        for (let i = 0; i < 5; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'preview-slot empty';
+            slot.setAttribute('data-slot', i + 1);
+            slot.innerHTML = `
+                <i class="fas fa-plus"></i>
+                <span>添加图片</span>
+            `;
+            slot.onclick = function() {
+                triggerImageUpload();
+            };
+            previewSlots.appendChild(slot);
+        }
+    }
+
+    // 触发图片上传
+    function triggerImageUpload() {
+        const fileInput = document.getElementById('imageUpload');
+        if (fileInput) {
+            fileInput.onchange = function() {
+                handleImageUpload(this);
+            };
+            fileInput.click();
+        }
+    }
+
+    // 处理图片上传
+    function handleImageUpload(input) {
+        const files = Array.from(input.files);
+
+        if (uploadedImages.length + files.length > 5) {
+            alert('最多只能上传5张图片');
+            input.value = '';
+            return;
+        }
+
+        files.forEach(file => {
+            if (!file.type.startsWith('image/')) {
+                alert('请上传图片文件 (JPG, PNG等)');
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('图片大小不能超过5MB');
+                return;
+            }
+
+            uploadedImages.push(file);
+        });
+
+        updateImagePreview();
+        input.value = '';
+    }
+
+    // 更新图片预览
+    function updateImagePreview() {
+        const previewSlots = document.getElementById('previewSlots');
+        const slots = previewSlots.querySelectorAll('.preview-slot');
+
+        slots.forEach((slot, index) => {
+            slot.innerHTML = '';
+
+            if (index < uploadedImages.length) {
+                const file = uploadedImages[index];
+                const url = URL.createObjectURL(file);
+
+                slot.className = 'preview-slot filled';
+                slot.innerHTML = `
+                    <img src="${url}" alt="预览图片">
+                    <div class="remove-btn" onclick="removeImage(${index})">
+                        <i class="fas fa-times"></i>
+                    </div>
+                `;
+                slot.onclick = null;
+            } else {
+                slot.className = 'preview-slot empty';
+                slot.innerHTML = `
+                    <i class="fas fa-plus"></i>
+                    <span>添加图片</span>
+                `;
+                slot.onclick = function() {
+                    triggerImageUpload();
+                };
+            }
+        });
+
+        updateReviewPreview();
+    }
+
+    // 移除图片
+    function removeImage(index) {
+        uploadedImages.splice(index, 1);
+        updateImagePreview();
+    }
+
+    // 初始化字符计数
+    function initCharCount() {
+        const textarea = document.getElementById('reviewContent');
+        const charCount = textarea.parentElement.querySelector('.char-count');
+
+        if (charCount) {
+            charCount.textContent = textarea.value.length;
+
+            textarea.addEventListener('input', function() {
+                charCount.textContent = this.value.length;
+                updateReviewPreview();
+            });
+        }
+    }
+
+    // 更新评价预览
+    function updateReviewPreview() {
+        const previewRating = document.getElementById('preview-rating');
+        const previewRatingText = document.getElementById('preview-rating-text');
+
+        const stars = previewRating.querySelectorAll('span i');
+        stars.forEach((star, index) => {
+            star.className = index < overallRating ? 'fas fa-star' : 'far fa-star';
+        });
+
+        previewRatingText.textContent = overallRating > 0 ? `${overallRating}.0 分` : '暂无评分';
+
+        const previewContent = document.getElementById('preview-content');
+        const textarea = document.getElementById('reviewContent');
+        if (textarea && textarea.value.trim()) {
+            previewContent.textContent = textarea.value.substring(0, 50) + (textarea.value.length > 50 ? '...' : '');
+        } else {
+            previewContent.textContent = '暂无评价内容';
+        }
+
+        const previewImages = document.getElementById('preview-images');
+        previewImages.innerHTML = '';
+
+        uploadedImages.forEach((file, index) => {
+            const url = URL.createObjectURL(file);
+            const img = document.createElement('img');
+            img.src = url;
+            img.className = 'preview-image';
+            img.alt = `预览图片 ${index + 1}`;
+            previewImages.appendChild(img);
+        });
+    }
+
+    // 提交评价 - 修复版本
+    async function submitReview() {
+        const currentOrderId = document.getElementById('currentOrderId')?.value;
+        if (!currentOrderId) {
+            alert('订单信息错误，无法提交评价');
+            return;
+        }
+
+        const rating = parseInt(document.getElementById('overallRatingValue').value);
+        const content = document.getElementById('reviewContent').value.trim();
+
+        if (rating === 0) {
+            alert('请选择整体评分');
+            return;
+        }
+
+        if (!content) {
+            alert('请填写评价内容');
+            return;
+        }
+
+        // 修复：正确获取订单商品信息
+        const orderItems = [];
+        document.querySelectorAll('.order-items-review .item-row').forEach(item => {
+            const itemName = item.querySelector('.item-name').textContent;
+            const flowerId = item.getAttribute('data-flower-id');
+
+            if (flowerId) {
+                orderItems.push({
+                    flowerId: parseInt(flowerId),
+                    flowerName: itemName,
+                    rating: rating, // 使用整体评分
+                    content: content, // 使用整体评价内容
+                    images: [] // 图片将在后端统一处理
+                });
+            }
+        });
+
+        // 调试日志
+        console.log('评价数据:', {
+            orderId: parseInt(currentOrderId),
+            items: orderItems
+        });
+
+        if (orderItems.length === 0) {
+            alert('未找到商品信息，无法提交评价');
+            return;
+        }
+
+        // 构建正确的评价数据结构
+        const reviewData = {
+            orderId: parseInt(currentOrderId),
+            items: orderItems
+        };
+
+        const formData = new FormData();
+        formData.append('request', new Blob([JSON.stringify(reviewData)], {
+            type: 'application/json'
+        }));
+
+        // 添加图片
+        uploadedImages.forEach(file => {
+            if (file instanceof File) {
+                formData.append('images', file);
+            }
+        });
+
+        // 提交逻辑
+        const submitBtn = document.querySelector('#reviewModal .btn-primary');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>提交中...';
+        submitBtn.disabled = true;
+
+        try {
+            const response = await fetch('/review/submit', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                alert('评价提交成功！感谢您的反馈。');
+                const reviewModal = bootstrap.Modal.getInstance(document.getElementById('reviewModal'));
+                if (reviewModal) {
+                    reviewModal.hide();
+                }
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            } else {
+                alert(data.message || '评价提交失败，请稍后重试');
+            }
+        } catch (error) {
+            console.error('评价提交错误:', error);
+            alert('评价提交失败，请稍后重试');
+        } finally {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    }
+
+    // 检查并显示评价模态框 - 优化重复评价逻辑
+    function checkAndShowReview() {
+        const currentOrderId = document.getElementById('currentOrderId')?.value;
+
+        // 先检查是否已经评价过
+        const hasReviews = document.querySelector('.review-item') !== null;
+        if (hasReviews) {
+            alert('您已经评价过该订单，请勿重复提交评价');
+            return;
+        }
+
+        // 如果没有评价记录，正常显示评价模态框
+        const reviewModal = new bootstrap.Modal(document.getElementById('reviewModal'));
+        reviewModal.show();
+    }
+
+    // 评价商品 - 统一入口
+    function addReview() {
+        checkAndShowReview();
+    }
+
+    // 支付订单
+    function payOrder(orderId) {
+        window.location.href = '/order/checkout?orderId=' + orderId + '&type=existing';
+    }
+
+    // 取消订单
+    function cancelOrder(orderId) {
+        if (confirm('确定要取消这个订单吗？取消后库存将恢复。')) {
+            fetch('/order/cancel', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({orderId: orderId})
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        window.location.reload();
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('取消订单失败: ' + error.message);
+                });
+        }
+    }
+
+    // 确认收货
+    function confirmReceipt(orderId) {
+        if (confirm('确认收到商品了吗？')) {
+            fetch('/order/complete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({orderId: orderId})
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        window.location.reload();
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('确认收货失败: ' + error.message);
+                });
+        }
+    }
+
+    // 再来一单功能
+    function reorder(orderId) {
+        if (confirm('确定要再次购买这个订单的商品吗？')) {
+            fetch('/order/reorder/' + orderId, {method: 'POST'})
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        window.location.href = '/cart';
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('再来一单失败: ' + error.message);
+                });
+        }
+    }
+
+    // 删除订单
+    function deleteOrder(orderId) {
+        if (confirm('确定要删除这个订单吗？此操作不可恢复！')) {
+            fetch('/order/delete/' + orderId, {method: 'POST'})
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        window.location.href = '/order/list';
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('删除订单失败: ' + error.message);
+                });
+        }
+    }
+
+    // 联系客服
+    function contactService() {
+        alert('正在为您连接客服...');
+    }
+
+    // 模态框事件监听
+    document.addEventListener('DOMContentLoaded', function() {
+        const reviewModal = document.getElementById('reviewModal');
+        if (reviewModal) {
+            reviewModal.addEventListener('show.bs.modal', function() {
+                setTimeout(initReviewPage, 100);
+            });
+
+            reviewModal.addEventListener('hidden.bs.modal', function() {
+                uploadedImages = [];
+                overallRating = 0;
+                document.getElementById('overallRatingValue').value = '0';
+                document.getElementById('reviewContent').value = '';
+
+                const charCount = document.querySelector('.char-count');
+                if (charCount) charCount.textContent = '0';
+
+                const stars = document.querySelectorAll('#overallRating .star');
+                stars.forEach(star => {
+                    star.querySelector('i').className = 'far fa-star';
+                    star.classList.remove('active');
+                });
+
+                initImageUpload();
+                updateReviewPreview();
+            });
+        }
+    });
+</script>
+</body>
+</html>

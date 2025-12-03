@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
+    <link th:href="@{/css/user-management.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 统一侧边栏 -->
+<div class="admin-sidebar">
+    <div class="admin-logo">
+        <h3><i class="fas fa-flower"></i> 梦幻花坊</h3>
+        <small>管理员系统</small>
+    </div>
+
+    <nav class="nav flex-column mt-4">
+        <a class="admin-nav-link" href="/admin/dashboard">
+            <i class="fas fa-tachometer-alt"></i>仪表盘
+        </a>
+        <a class="admin-nav-link active" href="/admin/users">
+            <i class="fas fa-users"></i>用户管理
+        </a>
+        <a class="admin-nav-link" href="/admin/flowers">
+            <i class="fas fa-seedling"></i>鲜花管理
+        </a>
+        <a class="admin-nav-link" href="/admin/orders">
+            <i class="fas fa-shopping-cart"></i>订单管理
+        </a>
+        <a class="admin-nav-link" href="/admin/announcements">
+            <i class="fas fa-bullhorn"></i>公告管理
+        </a>
+        <a class="admin-nav-link" href="/admin/settings">
+            <i class="fas fa-cog"></i>系统设置
+        </a>
+    </nav>
+</div>
+
+<!-- 统一主内容区 -->
+<div class="admin-main-content">
+    <!-- 统一顶部导航 -->
+    <nav class="admin-navbar">
+        <div class="admin-navbar-left">
+            <h4 class="mb-0">
+                <i class="fas fa-users me-2"></i>用户管理
+            </h4>
+        </div>
+        <div class="admin-navbar-right">
+            <!-- 操作按钮 -->
+            <div class="d-flex align-items-center gap-2">
+                <a href="/flower/list" class="admin-btn-outline">
+                    <i class="fas fa-store me-1"></i>前往店铺
+                </a>
+                <a href="/logout" class="admin-btn-outline">
+                    <i class="fas fa-sign-out-alt me-1"></i>退出
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 统计信息 -->
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h3 id="totalUsers" class="card-title">0</h3>
+                            <p class="card-text">总用户数</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-users fa-2x text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h3 id="todayRegistrations" class="card-title">0</h3>
+                            <p class="card-text">今日注册</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-user-plus fa-2x text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h3 id="adminUsers" class="card-title">0</h3>
+                            <p class="card-text">管理员</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-user-shield fa-2x text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h3 id="activeUsers" class="card-title">0</h3>
+                            <p class="card-text">启用用户</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-user-check fa-2x text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 用户列表 -->
+    <div class="card">
+        <div class="card-body">
+            <div class="table-header d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">用户列表</h5>
+                <div class="d-flex gap-2">
+                    <!-- 筛选下拉按钮 -->
+                    <div class="dropdown">
+                        <button class="admin-btn-outline dropdown-toggle" type="button" id="filterDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-filter me-2"></i>筛选
+                        </button>
+                        <div class="dropdown-menu filter-dropdown p-3" aria-labelledby="filterDropdown">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="searchFilter" class="form-label">搜索</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="searchFilter" placeholder="用户名或邮箱...">
+                                        <button class="btn btn-outline-primary" type="button" id="searchBtn">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <label for="roleFilter" class="form-label">角色</label>
+                                    <select class="form-select" id="roleFilter">
+                                        <option value="">所有角色</option>
+                                        <option value="admin">管理员</option>
+                                        <option value="user">普通用户</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label for="statusFilter" class="form-label">状态</label>
+                                    <select class="form-select" id="statusFilter">
+                                        <option value="">所有状态</option>
+                                        <option value="active">启用</option>
+                                        <option value="disabled">禁用</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-primary flex-fill" id="applyFiltersBtn">
+                                            <i class="fas fa-check me-2"></i>确定
+                                        </button>
+                                        <button class="btn btn-outline-secondary" id="resetFiltersBtn">
+                                            <i class="fas fa-refresh"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="admin-btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                        <i class="fas fa-plus me-2"></i>添加用户
+                    </button>
+                </div>
+            </div>
+
+            <!-- 消息提示容器 -->
+            <div id="alertContainer"></div>
+
+            <div class="table-responsive">
+                <table id="usersTable" class="table table-hover table-sm">
+                    <thead>
+                    <tr>
+                        <th width="60">ID</th>
+                        <th width="140">账号</th>
+                        <th width="120">密码</th>
+                        <th width="180">邮箱</th>
+                        <th width="120">电话</th>
+                        <th width="90">角色</th>
+                        <th width="140">注册时间</th>
+                        <th width="90">状态</th>
+                        <th width="160">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <!-- 数据将通过JS动态加载 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页控件 -->
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <div class="text-muted small">
+                    显示第 <span id="startRecord">1</span> 到 <span id="endRecord">5</span> 条，共 <span id="totalRecords">0</span> 条记录
+                </div>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0" id="paginationContainer">
+                        <!-- 分页按钮将通过JS动态生成 -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加用户模态框 -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addUserModalLabel">添加用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addUserForm" enctype="multipart/form-data">
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <!-- 头像上传区域 -->
+                            <div class="avatar-upload-section">
+                                <div class="avatar-preview-container">
+                                    <img id="avatarPreview" src="/images/default-avatar.jpg"
+                                         class="avatar-preview" alt="头像预览"
+                                         onerror="this.src='/images/default-avatar.jpg'">
+                                </div>
+                                <div class="avatar-upload-controls">
+                                    <div class="mb-3">
+                                        <label for="avatarInput" class="form-label">上传头像</label>
+                                        <input type="file" class="form-control" id="avatarInput"
+                                               name="avatar" accept="image/*">
+                                    </div>
+                                    <div class="d-flex gap-2 mt-2">
+                                        <button type="button" class="btn btn-outline-primary" id="clearAvatarBtn">
+                                            <i class="fas fa-user-circle me-2"></i>使用默认头像
+                                        </button>
+                                    </div>
+                                    <small class="form-text text-muted d-block mt-2">
+                                        支持 JPG、PNG 格式，大小不超过 2MB。选择图片后会自动预览。
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="username" class="form-label">用户名 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="username" name="username" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="password" class="form-label">密码 <span class="text-danger">*</span></label>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="email" class="form-label">邮箱</label>
+                                <input type="email" class="form-control" id="email" name="email">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">手机号 <span class="text-danger">*</span></label>
+                                <input type="tel" class="form-control" id="phone" name="phone" pattern="[0-9]{11}" required>
+                                <div class="form-text">请输入11位手机号码</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="province" class="form-label">省份</label>
+                                <select class="form-select" id="province" name="province">
+                                    <option value="">请选择省份</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="city" class="form-label">城市</label>
+                                <select class="form-select" id="city" name="city">
+                                    <option value="">请选择城市</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="district" class="form-label">区县</label>
+                                <select class="form-select" id="district" name="district">
+                                    <option value="">请选择区县</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="detailAddress" class="form-label">详细地址</label>
+                        <textarea class="form-control" id="detailAddress" name="detailAddress" rows="2" placeholder="请输入详细地址（街道、门牌号等）"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="role" class="form-label">角色 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="role" name="role" required>
+                                    <option value="user">普通用户</option>
+                                    <option value="admin">管理员</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="status" class="form-label">状态 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="status" name="status" required>
+                                    <option value="active">启用</option>
+                                    <option value="disabled">禁用</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="saveUserBtn">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑用户模态框 -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editUserModalLabel">编辑用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editUserForm">
+                    <input type="hidden" id="editUserId" name="id">
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <!-- 头像上传区域 -->
+                            <div class="avatar-upload-section">
+                                <div class="avatar-preview-container">
+                                    <img id="editAvatarPreview" src="/images/default-avatar.jpg"
+                                         class="avatar-preview" alt="头像预览"
+                                         onerror="this.src='/images/default-avatar.jpg'">
+                                </div>
+                                <div class="avatar-upload-controls">
+                                    <div class="mb-3">
+                                        <label for="editAvatarInput" class="form-label">上传头像</label>
+                                        <input type="file" class="form-control" id="editAvatarInput"
+                                               name="avatar" accept="image/*">
+                                    </div>
+                                    <div class="d-flex gap-2 mt-2">
+                                        <button type="button" class="btn btn-outline-secondary" id="useDefaultAvatarBtn">
+                                            <i class="fas fa-user-circle me-2"></i>使用默认头像
+                                        </button>
+                                    </div>
+                                    <small class="form-text text-muted d-block mt-2">
+                                        支持 JPG、PNG 格式，大小不超过 2MB。选择新图片后会替换当前头像。
+                                    </small>
+                                    <input type="hidden" id="originalAvatar" name="originalAvatar">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editUsername" class="form-label">用户名 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="editUsername" name="username" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPassword" class="form-label">密码 <small class="text-muted">(留空则不修改)</small></label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="editPassword" name="password" placeholder="如需修改密码请输入新密码">
+                                    <button class="btn btn-outline-secondary" type="button" id="toggleEditPassword">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editEmail" class="form-label">邮箱</label>
+                                <input type="email" class="form-control" id="editEmail" name="email">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPhone" class="form-label">手机号 <span class="text-danger">*</span></label>
+                                <input type="tel" class="form-control" id="editPhone" name="phone" pattern="[0-9]{11}" required>
+                                <div class="form-text">请输入11位手机号码</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editProvince" class="form-label">省份</label>
+                                <select class="form-select" id="editProvince" name="province">
+                                    <option value="">请选择省份</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editCity" class="form-label">城市</label>
+                                <select class="form-select" id="editCity" name="city">
+                                    <option value="">请选择城市</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editDistrict" class="form-label">区县</label>
+                                <select class="form-select" id="editDistrict" name="district">
+                                    <option value="">请选择区县</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editDetailAddress" class="form-label">详细地址</label>
+                        <textarea class="form-control" id="editDetailAddress" name="detailAddress" rows="2" placeholder="请输入详细地址（街道、门牌号等）"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editRole" class="form-label">角色 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="editRole" name="role" required>
+                                    <option value="user">普通用户</option>
+                                    <option value="admin">管理员</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editStatus" class="form-label">状态 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="editStatus" name="status" required>
+                                    <option value="active">启用</option>
+                                    <option value="disabled">禁用</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="updateUserBtn">保存更改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 查看用户详情模态框 -->
+<div class="modal fade" id="viewUserModal" tabindex="-1" aria-labelledby="viewUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewUserModalLabel">
+                    <i class="fas fa-user-circle me-2"></i>用户详情
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- 用户头像和信息区域 -->
+                <div class="user-profile-section">
+                    <img id="viewAvatar" src="/images/default-avatar.jpg" class="rounded-circle" alt="用户头像"
+                         onerror="this.src='/images/default-avatar.jpg'">
+                    <h4 id="viewUsername" class="mb-3"></h4>
+                    <div class="user-badges">
+                        <div id="viewRole"></div>
+                        <div id="viewStatus"></div>
+                    </div>
+                </div>
+
+                <!-- 基本信息区域 -->
+                <div class="user-info-section">
+                    <div class="info-section-title">
+                        <i class="fas fa-info-circle"></i>基本信息
+                    </div>
+
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">用户ID</div>
+                            <div id="viewUserId" class="info-value"></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">账号</div>
+                            <div id="viewAccount" class="info-value"></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">注册时间</div>
+                            <div id="viewCreatedTime" class="info-value"></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">邮箱</div>
+                            <div id="viewEmail" class="info-value"></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">手机号</div>
+                            <div id="viewPhone" class="info-value"></div>
+                        </div>
+
+                        <!-- 合并省市区为一行 -->
+                        <div class="info-item full-width">
+                            <div class="info-label">所在地区</div>
+                            <div id="viewRegion" class="info-value"></div>
+                        </div>
+
+                        <div class="info-item full-width">
+                            <div class="info-label">详细地址</div>
+                            <div id="viewDetailAddress" class="info-value"></div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-label">密码</div>
+                            <div class="info-value">
+                                <div class="password-field-view">
+                                    <span id="viewPassword" class="password-mask">••••••</span>
+                                    <button class="btn btn-sm btn-outline-primary" id="viewPasswordToggle">
+                                        <i class="fas fa-eye me-1"></i>查看
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">最后更新</div>
+                            <div id="viewUpdatedTime" class="info-value"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>关闭
+                </button>
+                <button type="button" class="btn btn-primary" id="editFromViewBtn">
+                    <i class="fas fa-edit me-1"></i>编辑用户
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script th:src="@{/js/user-management.js}"></script>
+</body>
+</html>

@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${flower.name} + ' - 梦幻花坊'">鲜花详情</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <link th:href="@{/css/flower-detail.css}" rel="stylesheet">
+
+</head>
+<body>
+<!-- 导航栏 -->
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<!-- 消息提示 -->
+<div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show message-toast" role="alert">
+    <i class="fas fa-check-circle me-2 alert-icon"></i>
+    <span th:text="${successMessage}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+<div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show message-toast" role="alert">
+    <i class="fas fa-exclamation-circle me-2 alert-icon"></i>
+    <span th:text="${errorMessage}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+
+<!-- 商品详情 -->
+<div class="container">
+    <div class="detail-container">
+        <div class="row g-0">
+            <!-- 商品图片 - 缩小并左移 -->
+            <div class="col-lg-5">
+                <div class="product-image-container">
+                    <div class="position-relative">
+                        <img th:src="${flower.imageUrl ?: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=500&h=400&fit=crop'}"
+                             th:alt="${flower.name}" class="product-image">
+                        <button class="favorite-btn"
+                                th:attr="data-flower-id=${flower.id}"
+                                th:classappend="${isFavorite} ? 'active' : ''"
+                                onclick="toggleFavorite(this)">
+                            <i th:class="${isFavorite} ? 'fas fa-heart' : 'far fa-heart'"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 商品信息 - 右侧空间更大 -->
+            <div class="col-lg-7">
+                <div class="product-info">
+                    <!-- 商品标题和分类 -->
+                    <div class="product-header">
+                        <div class="product-title-section">
+                            <h1 class="product-title" th:text="${flower.name}"></h1>
+                            <p class="product-category">
+                                <i class="fas fa-tag me-2"></i>
+                                <span th:text="${flower.category}"></span>系列
+                                <span class="stock-text" th:text="'(库存 ' + ${flower.stock} + ' 件)'"></span>
+                            </p>
+                        </div>
+                        <div class="stock-badge-container">
+                            <span th:if="${flower.stock > 0}" class="badge bg-success stock-badge">
+                                <i class="fas fa-check me-1"></i>有货
+                            </span>
+                            <span th:if="${flower.stock <= 0}" class="badge bg-danger stock-badge">
+                                <i class="fas fa-times me-1"></i>缺货
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 价格和评分 -->
+                    <div class="price-section">
+                        <div class="product-price" th:text="'¥' + ${flower.price}"></div>
+                        <div class="rating-badge">
+                            <div class="stars" id="averageRatingStars">
+                                <i th:each="i : ${#numbers.sequence(1, 5)}"
+                                   th:class="${(i <= averageRating) ? 'fas fa-star' : (i <= averageRating + 0.5 and i > averageRating) ? 'fas fa-star-half-alt' : 'far fa-star'}"></i>
+                            </div>
+                            <span id="ratingText" th:text="|${averageRating} (${totalCommentCount}条评价)|"></span>
+                        </div>
+                    </div>
+
+                    <!-- 商品描述部分 - 确保有足够空间 -->
+                    <div class="description-section">
+                        <span class="description-label">商品描述</span>
+                        <div class="product-description" id="productDescription">
+                            <div class="description-content" id="descriptionContent">
+                                <span th:text="${flower.description}">阳光活力的白日美，代表忠诚和爱慕深秋绽放。清冷傲霜，新的姿态万千，色彩丰富，花型多样，是秋季的代表花卉之一。菊花不仅具有观赏价值，还有药用价值，可以泡茶饮用，具有清热解毒的功效。</span>
+                            </div>
+                            <button class="toggle-description" id="toggleDescription" onclick="toggleDescription()">
+                                <span>展开</span>
+                                <i class="fas fa-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 购买操作 -->
+                    <div class="purchase-section">
+                        <div class="quantity-selector">
+                            <label class="quantity-label">购买数量：</label>
+                            <div class="quantity-controls">
+                                <button class="quantity-btn" onclick="changeQuantity(-1)">-</button>
+                                <input type="number" class="quantity-input" id="quantity" value="1" min="1"
+                                       th:attr="max=${flower.stock}" onchange="validateQuantity()">
+                                <button class="quantity-btn" onclick="changeQuantity(1)">+</button>
+                            </div>
+                        </div>
+
+                        <div class="action-buttons">
+                            <button class="btn-action btn-cart"
+                                    th:disabled="${flower.stock <= 0}"
+                                    th:attr="data-flower-id=${flower.id}"
+                                    onclick="addToCart(this)">
+                                <i class="fas fa-shopping-cart"></i>
+                                加入购物车
+                            </button>
+                            <button class="btn-action btn-buy"
+                                    th:disabled="${flower.stock <= 0}"
+                                    th:attr="data-flower-id=${flower.id}"
+                                    onclick="buyNow(this)">
+                                <i class="fas fa-bolt"></i>
+                                立即购买
+                            </button>
+                            <button class="btn-action btn-reserve"
+                                    th:disabled="${flower.stock <= 0}"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#reservationModal">
+                                <i class="fas fa-calendar-check"></i>
+                                预订鲜花
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 服务保障 -->
+    <div class="service-section-full">
+        <div class="service-item-full">
+            <i class="fas fa-shipping-fast"></i>
+            <span>24小时内发货</span>
+        </div>
+        <div class="service-item-full">
+            <i class="fas fa-shield-alt"></i>
+            <span>正品保障</span>
+        </div>
+        <div class="service-item-full">
+            <i class="fas fa-undo"></i>
+            <span>7天退换</span>
+        </div>
+        <div class="service-item-full">
+            <i class="fas fa-truck"></i>
+            <span>快速配送</span>
+        </div>
+        <div class="service-item-full">
+            <i class="fas fa-headset"></i>
+            <span>客服支持</span>
+        </div>
+    </div>
+
+    <!-- 评论区 -->
+    <div class="comments-section">
+        <h4 class="section-title">
+            <i class="fas fa-comments me-2"></i>用户评价
+            <span class="badge bg-primary ms-2 comment-count-badge" id="totalCommentCount"
+                  th:text="${totalCommentCount}">0</span>
+        </h4>
+
+        <!-- 评论表单 -->
+        <div class="comment-form-card">
+            <h6 class="mb-3">分享您的感受</h6>
+            <form id="commentForm" method="post">
+                <input type="hidden" name="flowerId" th:value="${flower.id}">
+                <div class="rating-input">
+                    <span>评分：</span>
+                    <div class="rating-stars">
+                        <i class="far fa-star" data-rating="1" onclick="setRating(1)"></i>
+                        <i class="far fa-star" data-rating="2" onclick="setRating(2)"></i>
+                        <i class="far fa-star" data-rating="3" onclick="setRating(3)"></i>
+                        <i class="far fa-star" data-rating="4" onclick="setRating(4)"></i>
+                        <i class="far fa-star" data-rating="5" onclick="setRating(5)"></i>
+                    </div>
+                    <span class="rating-text text-muted">请选择评分</span>
+                    <input type="hidden" id="rating" name="rating" value="0">
+                </div>
+                <div class="mb-3">
+                    <textarea class="form-control" name="content" rows="3"
+                              placeholder="写下您对这款鲜花的评价..." maxlength="500"></textarea>
+                    <div class="form-text text-end">
+                        <span id="charCount">0</span>/500
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary" th:disabled="${session.user == null}"
+                        onclick="submitComment()">
+                    <i class="fas fa-paper-plane me-2"></i>
+                    <span th:text="${session.user != null ? '发表评价' : '请先登录'}"></span>
+                </button>
+            </form>
+        </div>
+
+        <!-- 评论列表 -->
+        <div class="comments-list" id="commentsListContainer">
+            <div th:if="${comments == null || comments.isEmpty()}" class="text-center py-5" id="noCommentsMessage">
+                <i class="fas fa-comment-slash text-muted fa-3x mb-3"></i>
+                <p class="text-muted">暂无评价，快来发表第一条评价吧！</p>
+            </div>
+
+            <!-- 主评论 -->
+            <div class="comment-item" th:each="comment : ${comments}" th:if="${comment.parentId == null}"
+                 th:attr="data-comment-id=${comment.id}" data-comment-type="parent">
+                <div class="comment-header">
+                    <div class="user-info">
+                        <span class="user-name" th:text="${comment.userName}"></span>
+                        <span class="comment-time"
+                              th:text="${comment.createTime != null ? T(java.time.format.DateTimeFormatter).ofPattern('yyyy-MM-dd HH:mm').format(comment.createTime) : ''}"></span>
+                    </div>
+                    <div class="comment-actions">
+                        <div th:if="${comment.rating > 0}" class="rating-display">
+                            <div class="stars">
+                                <i th:each="i : ${#numbers.sequence(1, 5)}"
+                                   th:class="${i <= comment.rating} ? 'fas fa-star text-warning' : 'far fa-star text-muted'"></i>
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button th:if="${session.user != null && session.user.id == comment.userId}"
+                                    class="btn btn-sm btn-outline-danger delete-btn"
+                                    th:attr="data-comment-id=${comment.id}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-success like-btn"
+                                    th:attr="data-comment-id=${comment.id}">
+                                <i class="fas fa-thumbs-up"></i>
+                                <span class="like-count"
+                                      th:text="${comment.likeCount != null ? comment.likeCount : 0}"></span>
+                            </button>
+                            <button class="btn btn-sm btn-outline-warning dislike-btn"
+                                    th:attr="data-comment-id=${comment.id}">
+                                <i class="fas fa-thumbs-down"></i>
+                                <span class="dislike-count"
+                                      th:text="${comment.dislikeCount != null ? comment.dislikeCount : 0}"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="comment-content"
+                     th:attr="data-comment-id=${comment.id}, data-user-name=${comment.userName}, data-user-id=${comment.userId}, data-parent-id=${comment.id}"
+                     onclick="showReplyForm(this)">
+                    <span th:text="${comment.content}"></span>
+                </div>
+
+                <!-- 主评论的回复表单 -->
+                <div class="reply-form" th:id="'reply-form-' + ${comment.id}" style="display: none;">
+                    <form class="reply-form-element" th:attr="data-parent-id=${comment.id}">
+                        <input type="hidden" name="flowerId" th:value="${flower.id}">
+                        <input type="hidden" name="parentId" th:value="${comment.id}">
+                        <input type="hidden" name="replyToUserId" th:value="${comment.userId}">
+                        <input type="hidden" name="replyToUserName" th:value="${comment.userName}">
+                        <div class="input-group">
+                            <input type="text" class="form-control reply-input"
+                                   th:attr="placeholder='回复 @' + ${comment.userName}"
+                                   th:id="'reply-content-' + ${comment.id}" name="content" required>
+                            <button type="button" class="btn btn-primary"
+                                    th:attr="onclick='submitReply(' + ${comment.id} + ')'">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                            <button type="button" class="btn btn-secondary cancel-reply-btn"
+                                    th:attr="data-comment-id=${comment.id}">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 回复列表 -->
+                <div class="replies" th:id="'replies-' + ${comment.id}">
+                    <!-- 子评论 -->
+                    <div class="reply-item" th:each="reply : ${comments}"
+                         th:if="${reply.parentId == comment.id}"
+                         th:attr="data-comment-id=${reply.id}" data-comment-type="child">
+                        <div class="reply-header">
+                            <div class="user-info">
+                                <span class="user-name" th:text="${reply.userName}"></span>
+                                <span class="text-muted">回复</span>
+                                <span class="text-primary" th:text="'@' + ${reply.replyToUserName}"></span>
+                                <span class="comment-time"
+                                      th:text="${reply.createTime != null ? T(java.time.format.DateTimeFormatter).ofPattern('yyyy-MM-dd HH:mm').format(reply.createTime) : ''}"></span>
+                            </div>
+                            <div class="comment-actions">
+                                <button th:if="${session.user != null && session.user.id == reply.userId}"
+                                        class="btn btn-sm btn-outline-danger delete-btn"
+                                        th:attr="data-comment-id=${reply.id}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-success like-btn"
+                                        th:attr="data-comment-id=${reply.id}">
+                                    <i class="fas fa-thumbs-up"></i>
+                                    <span class="like-count"
+                                          th:text="${reply.likeCount != null ? reply.likeCount : 0}"></span>
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning dislike-btn"
+                                        th:attr="data-comment-id=${reply.id}">
+                                    <i class="fas fa-thumbs-down"></i>
+                                    <span class="dislike-count"
+                                          th:text="${reply.dislikeCount != null ? reply.dislikeCount : 0}"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="reply-content"
+                             th:attr="data-comment-id=${reply.id}, data-user-name=${reply.userName}, data-user-id=${reply.userId}, data-parent-id=${comment.id}"
+                             onclick="showReplyForm(this)">
+                            <span th:text="${reply.content}"></span>
+                        </div>
+
+                        <!-- 子评论的回复表单 -->
+                        <div class="reply-form" th:id="'reply-form-' + ${reply.id}" style="display: none;">
+                            <form class="reply-form-element" th:attr="data-parent-id=${comment.id}">
+                                <input type="hidden" name="flowerId" th:value="${flower.id}">
+                                <input type="hidden" name="parentId" th:value="${comment.id}">
+                                <input type="hidden" name="replyToUserId" th:value="${reply.userId}">
+                                <input type="hidden" name="replyToUserName" th:value="${reply.userName}">
+                                <div class="input-group">
+                                    <input type="text" class="form-control reply-input"
+                                           th:attr="placeholder='回复 @' + ${reply.userName}"
+                                           th:id="'reply-content-' + ${reply.id}" name="content" required>
+                                    <button type="button" class="btn btn-primary"
+                                            th:attr="onclick='submitReply(' + ${reply.id} + ')'">
+                                        <i class="fas fa-paper-plane"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary cancel-reply-btn"
+                                            th:attr="data-comment-id=${reply.id}">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 预订模态框 -->
+        <div class="modal fade" id="reservationModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-calendar-alt me-2"></i>
+                            预订鲜花
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <!-- 商品信息 -->
+                        <div class="reservation-info mb-4 p-3 bg-light rounded">
+                            <h6 class="mb-3"><i class="fas fa-info-circle me-2"></i>商品信息</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-2">
+                                        <span class="text-muted">商品：</span>
+                                        <strong th:text="${flower.name}"></strong>
+                                    </div>
+                                    <div class="mb-2">
+                                        <span class="text-muted">单价：</span>
+                                        <strong class="text-danger" id="reservationUnitPrice"
+                                                th:text="'¥' + ${flower.price}"></strong>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-2">
+                                        <span class="text-muted">数量：</span>
+                                        <div class="quantity-controls-inline">
+                                            <button type="button" class="quantity-btn-sm"
+                                                    onclick="changeReservationQuantity(-1)">-
+                                            </button>
+                                            <input type="number" class="quantity-input-sm" id="reservationQuantityInput"
+                                                   value="1" min="1" th:attr="max=${flower.stock}"
+                                                   onchange="validateReservationQuantity()">
+                                            <button type="button" class="quantity-btn-sm"
+                                                    onclick="changeReservationQuantity(1)">+
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <span class="text-muted">总价：</span>
+                                        <strong class="text-danger" id="reservationTotalPrice"
+                                                th:text="'¥' + ${flower.price}"></strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-muted">库存：</span>
+                                <span th:text="${flower.stock > 0 ? '有货 (' + flower.stock + '件)' : '缺货'}"
+                                      th:class="${flower.stock > 0} ? 'text-success' : 'text-danger'"></span>
+                            </div>
+                        </div>
+
+                        <div class="reservation-form">
+                            <h6 class="mb-3"><i class="fas fa-truck me-2"></i>配送信息</h6>
+
+                            <!-- 地址选择 -->
+                            <div class="mb-3">
+                                <label class="form-label required">选择收货地址</label>
+                                <div class="address-selector" id="addressSelector">
+                                    <div class="text-center py-3">
+                                        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                                        加载地址中...
+                                    </div>
+                                </div>
+                                <div class="form-text">
+                                    <a href="javascript:void(0)" onclick="showManualAddressForm()" class="text-primary">
+                                        <i class="fas fa-plus me-1"></i>使用新地址
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- 手动输入地址表单 -->
+                            <div class="manual-address-form" id="manualAddressForm" style="display: none;">
+                                <div class="border rounded p-3 bg-white">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h6 class="mb-0">填写新地址</h6>
+                                        <button type="button" class="btn-close"
+                                                onclick="hideManualAddressForm()"></button>
+                                    </div>
+
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label required">收货人姓名</label>
+                                            <input type="text" class="form-control" id="recipientName"
+                                                   placeholder="请输入收货人姓名">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label required">联系电话</label>
+                                            <input type="tel" class="form-control" id="recipientPhone"
+                                                   placeholder="请输入手机号码">
+                                        </div>
+                                    </div>
+
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label required">省份</label>
+                                            <select class="form-control" id="province" onchange="onProvinceChange()">
+                                                <option value="">请选择省份</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label required">城市</label>
+                                            <select class="form-control" id="city" onchange="onCityChange()">
+                                                <option value="">请选择城市</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">区/县</label>
+                                            <select class="form-control" id="district">
+                                                <option value="">请选择区县</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label required">详细地址</label>
+                                        <textarea class="form-control" id="detailAddress" rows="2"
+                                                  placeholder="请输入街道、门牌号等详细地址"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 配送时间 -->
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label required">配送日期</label>
+                                    <input type="date" class="form-control" id="reservationDate" min="" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label required">配送时间</label>
+                                    <select class="form-control" id="reservationTime" required>
+                                        <option value="">请选择时间段</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 备注信息 -->
+                            <div class="mb-3">
+                                <label class="form-label">备注信息</label>
+                                <textarea class="form-control" id="reservationNote" rows="2"
+                                          placeholder="特殊要求或备注..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" onclick="submitReservation()">
+                            <i class="fas fa-check me-2"></i>
+                            确认预订
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局变量
+        const FLOWER_ID = [[${flower.id}]];
+        const CURRENT_USER_ID = [[${session.user?.id}]] || null;
+        const CURRENT_USER_NAME = '[[${session.user?.username}]]' || '';
+
+        // 预订相关全局变量
+        let selectedAddress = null;
+        let isManualAddress = false;
+        let currentUnitPrice = parseFloat('[[${flower.price}]]');
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('页面加载完成，初始化评论功能...');
+            initCommentFeatures();
+            updateCartCount();
+            initReservation();
+
+            // 重点修复：确保描述区域初始化在页面完全加载后执行
+            setTimeout(() => {
+                initDescriptionToggle();
+            }, 100);
+
+            // 自动隐藏服务端消息提示
+            setTimeout(() => {
+                const serverMessages = document.querySelectorAll('.message-toast');
+                serverMessages.forEach(message => {
+                    if (message.classList.contains('show')) {
+                        fadeOutMessage(message);
+                    }
+                });
+            }, 5000);
+        });
+
+        // 初始化预订功能
+        function initReservation() {
+            console.log('初始化预订功能...');
+            initDatePicker();
+            updateReservationPrice();
+            loadUserAddresses();
+        }
+
+        // 加载用户地址
+        function loadUserAddresses() {
+            console.log('开始加载用户地址...');
+            const addressSelector = document.getElementById('addressSelector');
+
+            if (!addressSelector) {
+                console.error('找不到地址选择器元素');
+                return;
+            }
+
+            fetch('/flower/user-addresses')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常: ' + response.status);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('地址加载响应:', data);
+                    if (data.success && data.addresses && data.addresses.length > 0) {
+                        renderAddressSelector(data.addresses);
+                    } else {
+                        showManualAddressForm();
+                        addressSelector.innerHTML = `
+                            <div class="text-center py-3 text-muted">
+                                <i class="fas fa-map-marker-alt fa-2x mb-2"></i>
+                                <p>暂无收货地址</p>
+                                <button class="btn btn-sm btn-primary" onclick="showManualAddressForm()">
+                                    添加新地址
+                                </button>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    console.error('加载地址失败:', error);
+                    showManualAddressForm();
+                    addressSelector.innerHTML = `
+                        <div class="text-center py-3 text-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            加载地址失败
+                            <button class="btn btn-sm btn-primary mt-2" onclick="loadUserAddresses()">
+                                重新加载
+                            </button>
+                        </div>
+                    `;
+                });
+        }
+
+        // 渲染地址选择器
+        function renderAddressSelector(addresses) {
+            const addressSelector = document.getElementById('addressSelector');
+            let html = '<div class="address-list">';
+
+            addresses.forEach((address, index) => {
+                const isDefault = address.isDefault ? '<span class="badge bg-primary ms-2">默认</span>' : '';
+                const isSelected = address.isDefault ? 'selected' : '';
+                html += `
+                    <div class="address-item ${isSelected}"
+                         onclick="selectAddress(this, ${JSON.stringify(address).replace(/"/g, '&quot;')})">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="addressRadio"
+                                   ${address.isDefault ? 'checked' : ''}
+                                   id="address${address.id}">
+                            <label class="form-check-label w-100" for="address${address.id}">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <strong>${address.recipientName}</strong>
+                                        <span class="ms-2 text-muted">${address.recipientPhone}</span>
+                                        ${isDefault}
+                                    </div>
+                                </div>
+                                <div class="address-text mt-1">${address.fullAddress}</div>
+                            </label>
+                        </div>
+                    </div>
+                `;
+
+                if (address.isDefault) {
+                    selectedAddress = address;
+                }
+            });
+
+            html += '</div>';
+            addressSelector.innerHTML = html;
+        }
+
+        // 选择地址
+        function selectAddress(element, address) {
+            // 移除其他选中状态
+            document.querySelectorAll('.address-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+
+            // 设置当前选中状态
+            element.classList.add('selected');
+            selectedAddress = address;
+            isManualAddress = false;
+
+            // 更新单选按钮
+            const radio = element.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+            }
+        }
+
+        // 显示手动地址表单
+        function showManualAddressForm() {
+            document.getElementById('manualAddressForm').style.display = 'block';
+            document.getElementById('addressSelector').style.display = 'none';
+            isManualAddress = true;
+            selectedAddress = null;
+
+            // 加载省份数据
+            loadProvinces();
+        }
+
+        // 隐藏手动地址表单
+        function hideManualAddressForm() {
+            document.getElementById('manualAddressForm').style.display = 'none';
+            document.getElementById('addressSelector').style.display = 'block';
+            isManualAddress = false;
+            selectedAddress = null;
+
+            // 清空手动表单
+            document.getElementById('recipientName').value = '';
+            document.getElementById('recipientPhone').value = '';
+            document.getElementById('province').innerHTML = '<option value="">请选择省份</option>';
+            document.getElementById('city').innerHTML = '<option value="">请选择城市</option>';
+            document.getElementById('district').innerHTML = '<option value="">请选择区县</option>';
+            document.getElementById('detailAddress').value = '';
+        }
+
+        // 加载省份数据
+        function loadProvinces() {
+            fetch('/flower/provinces')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const provinceSelect = document.getElementById('province');
+                        provinceSelect.innerHTML = '<option value="">请选择省份</option>';
+
+                        data.provinces.forEach(province => {
+                            const option = document.createElement('option');
+                            option.value = province;
+                            option.textContent = province;
+                            provinceSelect.appendChild(option);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('加载省份失败:', error);
+                    showMessage('加载省份数据失败', 'error');
+                });
+        }
+
+        // 省份变化事件
+        function onProvinceChange() {
+            const province = document.getElementById('province').value;
+            const citySelect = document.getElementById('city');
+            const districtSelect = document.getElementById('district');
+
+            citySelect.innerHTML = '<option value="">请选择城市</option>';
+            districtSelect.innerHTML = '<option value="">请选择区县</option>';
+
+            if (!province) return;
+
+            fetch(`/flower/cities/${encodeURIComponent(province)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        citySelect.innerHTML = '<option value="">请选择城市</option>';
+                        data.cities.forEach(city => {
+                            const option = document.createElement('option');
+                            option.value = city;
+                            option.textContent = city;
+                            citySelect.appendChild(option);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('加载城市失败:', error);
+                    showMessage('加载城市数据失败', 'error');
+                });
+        }
+
+        // 城市变化事件
+        function onCityChange() {
+            const city = document.getElementById('city').value;
+            const districtSelect = document.getElementById('district');
+
+            districtSelect.innerHTML = '<option value="">请选择区县</option>';
+
+            if (!city) return;
+
+            fetch(`/flower/districts/${encodeURIComponent(city)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        districtSelect.innerHTML = '<option value="">请选择区县</option>';
+                        data.districts.forEach(district => {
+                            const option = document.createElement('option');
+                            option.value = district;
+                            option.textContent = district;
+                            districtSelect.appendChild(option);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('加载区县失败:', error);
+                    showMessage('加载区县数据失败', 'error');
+                });
+        }
+
+        // 预订数量控制
+        function changeReservationQuantity(change) {
+            const quantityInput = document.getElementById('reservationQuantityInput');
+            let quantity = parseInt(quantityInput.value) + change;
+            const maxStock = parseInt(quantityInput.getAttribute('max'));
+
+            if (quantity < 1) quantity = 1;
+            if (quantity > maxStock) quantity = maxStock;
+
+            quantityInput.value = quantity;
+            updateReservationPrice();
+        }
+
+        // 验证预订数量
+        function validateReservationQuantity() {
+            const quantityInput = document.getElementById('reservationQuantityInput');
+            let quantity = parseInt(quantityInput.value);
+            const maxStock = parseInt(quantityInput.getAttribute('max'));
+
+            if (isNaN(quantity) || quantity < 1) {
+                quantity = 1;
+            } else if (quantity > maxStock) {
+                quantity = maxStock;
+            }
+
+            quantityInput.value = quantity;
+            updateReservationPrice();
+        }
+
+        // 更新预订价格
+        function updateReservationPrice() {
+            const quantity = parseInt(document.getElementById('reservationQuantityInput').value);
+            const totalPrice = quantity * currentUnitPrice;
+
+            document.getElementById('reservationTotalPrice').textContent = '¥' + totalPrice.toFixed(2);
+        }
+
+        // 初始化日期选择器
+        function initDatePicker() {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const minDate = tomorrow.toISOString().split('T')[0];
+            document.getElementById('reservationDate').min = minDate;
+            document.getElementById('reservationDate').value = minDate;
+            updateTimeSlots();
+
+            // 监听日期变化
+            document.getElementById('reservationDate').addEventListener('change', function () {
+                updateTimeSlots();
+            });
+        }
+
+        // 更新时间段
+        function updateTimeSlots() {
+            const date = document.getElementById('reservationDate').value;
+            const timeSelect = document.getElementById('reservationTime');
+
+            if (!date) {
+                timeSelect.innerHTML = '<option value="">请先选择日期</option>';
+                return;
+            }
+
+            // 可用时间段
+            const timeSlots = ['09:00-11:00', '11:00-13:00', '13:00-15:00', '15:00-17:00', '17:00-19:00'];
+            timeSelect.innerHTML = '<option value="">请选择配送时间段</option>';
+
+            timeSlots.forEach(slot => {
+                const option = document.createElement('option');
+                option.value = slot;
+                option.textContent = slot;
+                timeSelect.appendChild(option);
+            });
+        }
+
+        // 提交预订
+        function submitReservation() {
+            const reservationDate = document.getElementById('reservationDate').value;
+            const reservationTime = document.getElementById('reservationTime').value;
+            const note = document.getElementById('reservationNote').value;
+            const quantity = parseInt(document.getElementById('reservationQuantityInput').value);
+
+            // 验证配送时间
+            if (!reservationDate) {
+                showMessage('请选择配送日期', 'error');
+                return;
+            }
+            if (!reservationTime) {
+                showMessage('请选择配送时间段', 'error');
+                return;
+            }
+
+            // 验证地址
+            let addressData = {};
+            if (isManualAddress) {
+                // 手动输入地址验证
+                const recipientName = document.getElementById('recipientName').value.trim();
+                const recipientPhone = document.getElementById('recipientPhone').value.trim();
+                const province = document.getElementById('province').value;
+                const city = document.getElementById('city').value;
+                const district = document.getElementById('district').value;
+                const detailAddress = document.getElementById('detailAddress').value.trim();
+
+                if (!recipientName) {
+                    showMessage('请输入收货人姓名', 'error');
+                    return;
+                }
+                if (!recipientPhone || !/^1[3-9]\d{9}$/.test(recipientPhone)) {
+                    showMessage('请输入有效的手机号码', 'error');
+                    return;
+                }
+                if (!province) {
+                    showMessage('请选择省份', 'error');
+                    return;
+                }
+                if (!city) {
+                    showMessage('请选择城市', 'error');
+                    return;
+                }
+                if (!detailAddress) {
+                    showMessage('请输入详细地址', 'error');
+                    return;
+                }
+
+                addressData = {
+                    recipientName: recipientName,
+                    recipientPhone: recipientPhone,
+                    province: province,
+                    city: city,
+                    district: district || '',
+                    detailAddress: detailAddress
+                };
+            } else {
+                // 选择已有地址
+                if (!selectedAddress) {
+                    showMessage('请选择收货地址', 'error');
+                    return;
+                }
+                addressData = {
+                    recipientName: selectedAddress.recipientName,
+                    recipientPhone: selectedAddress.recipientPhone,
+                    province: selectedAddress.province,
+                    city: selectedAddress.city,
+                    district: selectedAddress.district || '',
+                    detailAddress: selectedAddress.detailAddress
+                };
+            }
+
+            const reservationData = {
+                flowerId: FLOWER_ID,
+                flowerName: '[[${flower.name}]]',
+                quantity: quantity,
+                unitPrice: currentUnitPrice,
+                totalPrice: currentUnitPrice * quantity,
+                reservationDate: reservationDate,
+                reservationTime: reservationTime,
+                note: note,
+                recipientName: addressData.recipientName,
+                recipientPhone: addressData.recipientPhone,
+                province: addressData.province,
+                city: addressData.city,
+                district: addressData.district,
+                detailAddress: addressData.detailAddress
+            };
+
+            console.log('提交预订数据:', reservationData);
+
+            fetch('/flower/reserve', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(reservationData)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('预订成功！我们将在指定时间为您配送。', 'success');
+                        bootstrap.Modal.getInstance(document.getElementById('reservationModal')).hide();
+                        // 清空表单
+                        document.getElementById('reservationNote').value = '';
+                    } else {
+                        showMessage(data.message || '预订失败，请重试', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('预订错误:', error);
+                    showMessage('预订失败，请重试', 'error');
+                });
+        }
+
+        // 以下是原有的其他函数，保持不变
+        // 初始化描述展开/折叠功能
+        function initDescriptionToggle() {
+            const description = document.getElementById('productDescription');
+            const content = document.getElementById('descriptionContent');
+            const toggleBtn = document.getElementById('toggleDescription');
+
+            if (!description || !content || !toggleBtn) {
+                console.error('描述区域元素未找到，重试中...');
+                setTimeout(initDescriptionToggle, 200);
+                return;
+            }
+
+            console.log('初始化描述区域折叠功能...');
+
+            // 强制重置状态
+            description.classList.remove('expanded', 'collapsed');
+            description.style.maxHeight = '';
+
+            // 检查内容是否需要折叠
+            const lineHeight = parseInt(getComputedStyle(content).lineHeight) || 22.5;
+            const contentHeight = content.scrollHeight;
+            const lineCount = Math.round(contentHeight / lineHeight);
+            const textContent = content.textContent || content.innerText;
+            const wordCount = textContent.trim().length;
+
+            const needsToggle = lineCount > 3 || wordCount > 20;
+
+            if (needsToggle) {
+                console.log('内容需要折叠，启用折叠功能');
+                description.classList.add('collapsed');
+                toggleBtn.style.display = 'flex';
+
+                if (description.classList.contains('expanded')) {
+                    description.classList.remove('expanded');
+                }
+
+                description.querySelector('.description-content').style.maxHeight = '84px';
+            } else {
+                console.log('内容较短，直接展开');
+                description.classList.remove('needs-toggle');
+                toggleBtn.style.display = 'none';
+                description.classList.add('expanded');
+                description.style.maxHeight = 'none';
+            }
+
+            setTimeout(() => {
+                if (needsToggle && !description.classList.contains('collapsed')) {
+                    console.log('强制设置折叠状态');
+                    description.classList.add('collapsed');
+                    description.classList.remove('expanded');
+                }
+            }, 500);
+        }
+
+        // 商品描述折叠功能
+        function toggleDescription() {
+            const description = document.getElementById('productDescription');
+            const toggleBtn = document.getElementById('toggleDescription');
+
+            if (!description || !toggleBtn) {
+                console.error('描述区域元素未找到');
+                return;
+            }
+
+            const isExpanded = description.classList.contains('expanded');
+
+            description.classList.remove('expanded', 'collapsed');
+
+            if (isExpanded) {
+                description.classList.add('collapsed');
+                toggleBtn.querySelector('span').textContent = '展开';
+                toggleBtn.querySelector('i').className = 'fas fa-chevron-down';
+
+                const content = description.querySelector('.description-content');
+                if (content) {
+                    content.style.maxHeight = '84px';
+                }
+            } else {
+                description.classList.add('expanded');
+                toggleBtn.querySelector('span').textContent = '收起';
+                toggleBtn.querySelector('i').className = 'fas fa-chevron-up';
+
+                const content = description.querySelector('.description-content');
+                if (content) {
+                    content.style.maxHeight = 'none';
+                }
+            }
+        }
+
+        // 初始化评论功能
+        function initCommentFeatures() {
+            console.log('初始化评论功能...');
+
+            const commentContent = document.querySelector('textarea[name="content"]');
+            if (commentContent) {
+                commentContent.addEventListener('input', function () {
+                    document.getElementById('charCount').textContent = this.value.length;
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('.cancel-reply-btn')) {
+                    const button = e.target.closest('.cancel-reply-btn');
+                    const commentId = button.getAttribute('data-comment-id');
+                    hideReplyForm(commentId);
+                }
+
+                if (e.target.closest('.delete-btn')) {
+                    const button = e.target.closest('.delete-btn');
+                    const commentId = button.getAttribute('data-comment-id');
+                    deleteComment(commentId);
+                }
+
+                if (e.target.closest('.like-btn')) {
+                    const button = e.target.closest('.like-btn');
+                    const commentId = button.getAttribute('data-comment-id');
+                    likeComment(commentId, button);
+                }
+
+                if (e.target.closest('.dislike-btn')) {
+                    const button = e.target.closest('.dislike-btn');
+                    const commentId = button.getAttribute('data-comment-id');
+                    dislikeComment(commentId, button);
+                }
+            });
+
+            document.querySelectorAll('.comment-content, .reply-content').forEach(content => {
+                content.addEventListener('click', function (e) {
+                    showReplyForm(this);
+                });
+            });
+        }
+
+        // 显示回复表单
+        function showReplyForm(contentElement) {
+            const commentId = contentElement.getAttribute('data-comment-id');
+
+            if (!commentId) {
+                showMessage('无法获取评论信息', 'error');
+                return;
+            }
+
+            if (!CURRENT_USER_ID) {
+                showMessage('请先登录后再回复', 'error');
+                return;
+            }
+
+            hideAllReplyForms();
+
+            const replyForm = document.getElementById('reply-form-' + commentId);
+            if (replyForm) {
+                replyForm.style.display = 'block';
+                const input = replyForm.querySelector('.reply-input');
+                if (input) {
+                    input.focus();
+                }
+            }
+        }
+
+        // 隐藏回复表单
+        function hideReplyForm(commentId) {
+            const replyForm = document.getElementById('reply-form-' + commentId);
+            if (replyForm) {
+                replyForm.style.display = 'none';
+                const input = replyForm.querySelector('.reply-input');
+                if (input) {
+                    input.value = '';
+                }
+            }
+        }
+
+        // 隐藏所有回复表单
+        function hideAllReplyForms() {
+            document.querySelectorAll('.reply-form').forEach(form => {
+                form.style.display = 'none';
+                const input = form.querySelector('.reply-input');
+                if (input) {
+                    input.value = '';
+                }
+            });
+        }
+
+        // 设置评分
+        function setRating(rating) {
+            document.getElementById('rating').value = rating;
+            document.querySelectorAll('.rating-stars i').forEach((star, index) => {
+                star.className = index < rating ? 'fas fa-star' : 'far fa-star';
+            });
+            const ratingTexts = ['请选择评分', '很不满意', '不满意', '一般', '满意', '非常满意'];
+            document.querySelector('.rating-text').textContent = ratingTexts[rating];
+        }
+
+        // 在评论提交成功后刷新收藏数据
+        function refreshFavoriteData() {
+            // 如果有收藏页面打开，可以发送事件通知刷新
+            if (window.opener && typeof window.opener.refreshFavorites === 'function') {
+                window.opener.refreshFavorites();
+            }
+
+            // 或者通过 localStorage 发送消息
+            localStorage.setItem('favorites_updated', Date.now());
+        }
+
+        // 提交评论（静态）
+        function submitComment() {
+            const form = document.getElementById('commentForm');
+            const formData = new FormData(form);
+
+            if (!CURRENT_USER_ID) {
+                showMessage('请先登录后再评论', 'error');
+                return;
+            }
+
+            if (formData.get('rating') === '0') {
+                showMessage('请选择评分', 'error');
+                return;
+            }
+
+            if (!formData.get('content').trim()) {
+                showMessage('请输入评论内容', 'error');
+                return;
+            }
+
+            fetch('/comment/add', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        addCommentToPage(data.comment);
+                        // 刷新收藏数据
+                        refreshFavoriteData();
+                        form.reset();
+                        document.getElementById('rating').value = '0';
+                        document.querySelectorAll('.rating-stars i').forEach(star => {
+                            star.className = 'far fa-star';
+                        });
+                        document.querySelector('.rating-text').textContent = '请选择评分';
+                        document.getElementById('charCount').textContent = '0';
+
+                        showMessage('评论发表成功', 'success');
+                    } else {
+                        showMessage(data.message || '评论失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('评论错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        // 提交回复（静态）
+        function submitReply(commentId) {
+            const replyForm = document.getElementById('reply-form-' + commentId);
+            const form = replyForm.querySelector('.reply-form-element');
+            const formData = new FormData(form);
+            const contentInput = form.querySelector('.reply-input');
+            const content = contentInput.value.trim();
+
+            if (!content) {
+                showMessage('请输入回复内容', 'error');
+                return;
+            }
+
+            let parentId = formData.get('parentId');
+            const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
+
+            if (commentElement && commentElement.getAttribute('data-comment-type') === 'child') {
+                const parentCommentId = commentElement.getAttribute('data-parent-id');
+                if (parentCommentId) {
+                    parentId = parentCommentId;
+                    form.querySelector('input[name="parentId"]').value = parentId;
+                }
+            }
+
+            fetch('/comment/reply', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        addReplyToPage(data.comment, parentId);
+                        // 刷新收藏数据
+                        refreshFavoriteData();
+                        contentInput.value = '';
+                        hideReplyForm(commentId);
+
+                        showMessage('回复成功', 'success');
+                    } else {
+                        showMessage(data.message || '回复失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('回复错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        // 静态添加评论到页面
+        function addCommentToPage(comment) {
+            const commentsList = document.getElementById('commentsListContainer');
+            const noCommentsMessage = document.getElementById('noCommentsMessage');
+
+            if (noCommentsMessage) {
+                noCommentsMessage.style.display = 'none';
+            }
+
+            const commentHTML = `
+        <div class="comment-item" data-comment-id="${comment.id}" data-comment-type="parent">
+            <div class="comment-header">
+                <div class="user-info">
+                    <span class="user-name">${comment.userName}</span>
+                    <span class="comment-time">${new Date().toLocaleString()}</span>
+                </div>
+                <div class="comment-actions">
+                    ${comment.rating > 0 ? `
+                    <div class="rating-display">
+                        <div class="stars">
+                            ${Array.from({length: 5}, (_, i) =>
+                `<i class="${i < comment.rating ? 'fas fa-star text-warning' : 'far fa-star text-muted'}"></i>`
+            ).join('')}
+                        </div>
+                    </div>
+                    ` : ''}
+                    <div class="btn-group">
+                        ${CURRENT_USER_ID && CURRENT_USER_ID == comment.userId ? `
+                        <button class="btn btn-sm btn-outline-danger delete-btn" data-comment-id="${comment.id}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                        ` : ''}
+                        <button class="btn btn-sm btn-outline-success like-btn" data-comment-id="${comment.id}">
+                            <i class="fas fa-thumbs-up"></i>
+                            <span class="like-count">0</span>
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning dislike-btn" data-comment-id="${comment.id}">
+                            <i class="fas fa-thumbs-down"></i>
+                            <span class="dislike-count">0</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="comment-content"
+                 data-comment-id="${comment.id}"
+                 data-user-name="${comment.userName}"
+                 data-user-id="${comment.userId}"
+                 data-parent-id="${comment.id}"
+                 onclick="showReplyForm(this)">
+                <span>${comment.content}</span>
+            </div>
+            <div class="reply-form" id="reply-form-${comment.id}" style="display: none;">
+                <form class="reply-form-element" data-parent-id="${comment.id}">
+                    <input type="hidden" name="flowerId" value="${FLOWER_ID}">
+                    <input type="hidden" name="parentId" value="${comment.id}">
+                    <input type="hidden" name="replyToUserId" value="${comment.userId}">
+                    <input type="hidden" name="replyToUserName" value="${comment.userName}">
+                    <div class="input-group">
+                        <input type="text" class="form-control reply-input" placeholder="回复 @${comment.userName}" name="content" required>
+                        <button type="button" class="btn btn-primary" onclick="submitReply(${comment.id})">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                        <button type="button" class="btn btn-secondary cancel-reply-btn" data-comment-id="${comment.id}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="replies" id="replies-${comment.id}"></div>
+        </div>
+    `;
+
+            commentsList.insertAdjacentHTML('afterbegin', commentHTML);
+            updateCommentCount();
+        }
+
+        // 静态添加回复到页面
+        function addReplyToPage(reply, parentId) {
+            const repliesContainer = document.getElementById('replies-' + parentId);
+
+            if (!repliesContainer) {
+                console.error('找不到回复容器: replies-' + parentId);
+                showMessage('添加回复失败：找不到回复容器', 'error');
+                return;
+            }
+
+            const replyHTML = `
+    <div class="reply-item" data-comment-id="${reply.id}" data-comment-type="child" data-parent-id="${parentId}">
+        <div class="reply-header">
+            <div class="user-info">
+                <span class="user-name">${CURRENT_USER_NAME}</span>
+                <span class="text-muted">回复</span>
+                <span class="text-primary">@${reply.replyToUserName}</span>
+                <span class="comment-time">${new Date().toLocaleString()}</span>
+            </div>
+            <div class="comment-actions">
+                ${CURRENT_USER_ID && CURRENT_USER_ID == reply.userId ? `
+                <button class="btn btn-sm btn-outline-danger delete-btn" data-comment-id="${reply.id}">
+                    <i class="fas fa-trash"></i>
+                </button>
+                ` : ''}
+                <button class="btn btn-sm btn-outline-success like-btn" data-comment-id="${reply.id}">
+                    <i class="fas fa-thumbs-up"></i>
+                    <span class="like-count">0</span>
+                </button>
+                <button class="btn btn-sm btn-outline-warning dislike-btn" data-comment-id="${reply.id}">
+                    <i class="fas fa-thumbs-down"></i>
+                    <span class="dislike-count">0</span>
+                </button>
+            </div>
+        </div>
+        <div class="reply-content"
+             data-comment-id="${reply.id}"
+             data-user-name="${CURRENT_USER_NAME}"
+             data-user-id="${CURRENT_USER_ID}"
+             data-parent-id="${parentId}"
+             onclick="showReplyForm(this)">
+            <span>${reply.content}</span>
+        </div>
+        <div class="reply-form" id="reply-form-${reply.id}" style="display: none;">
+            <form class="reply-form-element" data-parent-id="${parentId}">
+                <input type="hidden" name="flowerId" value="${FLOWER_ID}">
+                <input type="hidden" name="parentId" value="${parentId}">
+                <input type="hidden" name="replyToUserId" value="${reply.userId}">
+                <input type="hidden" name="replyToUserName" value="${CURRENT_USER_NAME}">
+                <div class="input-group">
+                    <input type="text" class="form-control reply-input" placeholder="回复 @${CURRENT_USER_NAME}" name="content" required>
+                    <button type="button" class="btn btn-primary" onclick="submitReply(${reply.id})">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                    <button type="button" class="btn btn-secondary cancel-reply-btn" data-comment-id="${reply.id}">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+`;
+
+            repliesContainer.insertAdjacentHTML('beforeend', replyHTML);
+        }
+
+        // 点赞评论
+        function likeComment(commentId, button) {
+            fetch('/comment/like/' + commentId, {method: 'POST'})
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        updateInteractionUI(button, data, 'like');
+                        showMessage(data.message, 'success');
+                    } else {
+                        showMessage(data.message || '点赞失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('点赞错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        // 点踩评论
+        function dislikeComment(commentId, button) {
+            fetch('/comment/dislike/' + commentId, {method: 'POST'})
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        updateInteractionUI(button, data, 'dislike');
+                        showMessage(data.message, 'success');
+                    } else {
+                        showMessage(data.message || '点踩失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('点踩错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        // 更新互动UI
+        function updateInteractionUI(button, data, type) {
+            let btnGroup = button.closest('.btn-group');
+
+            if (!btnGroup) {
+                const commentActions = button.closest('.comment-actions');
+                if (commentActions) {
+                    btnGroup = commentActions;
+                }
+            }
+
+            if (!btnGroup) {
+                console.error('找不到按钮容器');
+                return;
+            }
+
+            const likeBtn = btnGroup.querySelector('.like-btn');
+            const dislikeBtn = btnGroup.querySelector('.dislike-btn');
+            const likeCount = likeBtn ? likeBtn.querySelector('.like-count') : null;
+            const dislikeCount = dislikeBtn ? dislikeBtn.querySelector('.dislike-count') : null;
+
+            if (likeCount) likeCount.textContent = data.likeCount || 0;
+            if (dislikeCount) dislikeCount.textContent = data.dislikeCount || 0;
+
+            if (type === 'like') {
+                if (data.action === 'like') {
+                    likeBtn.classList.remove('btn-outline-success');
+                    likeBtn.classList.add('btn-success');
+                    dislikeBtn.classList.remove('btn-warning');
+                    dislikeBtn.classList.add('btn-outline-warning');
+                } else {
+                    likeBtn.classList.remove('btn-success');
+                    likeBtn.classList.add('btn-outline-success');
+                }
+            } else if (type === 'dislike') {
+                if (data.action === 'dislike') {
+                    dislikeBtn.classList.remove('btn-outline-warning');
+                    dislikeBtn.classList.add('btn-warning');
+                    likeBtn.classList.remove('btn-success');
+                    likeBtn.classList.add('btn-outline-success');
+                } else {
+                    dislikeBtn.classList.remove('btn-warning');
+                    dislikeBtn.classList.add('btn-outline-warning');
+                }
+            }
+        }
+
+        // 删除评论 - 静态删除
+        function deleteComment(commentId) {
+            if (!confirm('确定要删除这条评论吗？')) return;
+
+            fetch('/comment/delete/' + commentId, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                }
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应不正常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
+                        if (commentElement) {
+                            commentElement.remove();
+                            updateCommentCount();
+                            showMessage('删除成功', 'success');
+                        }
+                    } else {
+                        showMessage(data.message || '删除失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('删除评论错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        // 更新评论计数
+        function updateCommentCount() {
+            const commentsList = document.getElementById('commentsListContainer');
+            const commentItems = commentsList.querySelectorAll('.comment-item[data-comment-type="parent"]');
+            const totalCount = commentItems.length;
+
+            const countBadge = document.getElementById('totalCommentCount');
+            if (countBadge) {
+                countBadge.textContent = totalCount;
+            }
+
+            const noCommentsMessage = document.getElementById('noCommentsMessage');
+            if (noCommentsMessage) {
+                if (totalCount === 0) {
+                    noCommentsMessage.style.display = 'block';
+                } else {
+                    noCommentsMessage.style.display = 'none';
+                }
+            }
+        }
+
+        // 显示消息提示
+        function showMessage(message, type) {
+            // 移除现有消息
+            const existingMessage = document.querySelector('.message-toast');
+            if (existingMessage) {
+                existingMessage.remove();
+            }
+
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show message-toast`;
+            alert.style.cssText = `
+        position: fixed;
+        top: 100px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        border-radius: 12px;
+        border: none;
+    `;
+
+            alert.innerHTML = `
+        <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+    `;
+
+            document.body.appendChild(alert);
+
+            // 3秒后自动消失
+            setTimeout(() => {
+                if (alert.parentElement) {
+                    alert.remove();
+                }
+            }, 3000);
+        }
+
+        // 淡出消息提示
+        function fadeOutMessage(messageElement) {
+            if (!messageElement) return;
+
+            messageElement.classList.add('fade-out');
+            setTimeout(() => {
+                if (messageElement.parentNode) {
+                    messageElement.remove();
+                }
+            }, 300);
+        }
+
+        // 购物车相关函数
+        function updateCartCount() {
+            fetch('/cart/count').then(response => response.json()).then(data => {
+                if (data.success) {
+                    const cartBadge = document.querySelector('.cart-count-badge');
+                    if (cartBadge) {
+                        cartBadge.textContent = data.count;
+                        cartBadge.style.display = data.count > 0 ? 'inline' : 'none';
+                    }
+                }
+            }).catch(console.error);
+        }
+
+        function addToCart(button) {
+            const flowerId = button.getAttribute('data-flower-id');
+            const quantity = parseInt(document.getElementById('quantity').value);
+
+            fetch('/cart/add', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({flowerId: parseInt(flowerId), quantity: quantity})
+            }).then(response => response.json()).then(data => {
+                if (data.success) {
+                    showMessage('添加购物车成功！', 'success');
+                    updateCartCount();
+                } else {
+                    showMessage(data.message || '添加失败', 'error');
+                }
+            }).catch(error => showMessage('网络错误，请重试', 'error'));
+        }
+
+        // 收藏按钮功能
+        function toggleFavorite(button) {
+            const flowerId = button.getAttribute('data-flower-id');
+            const heartIcon = button.querySelector('i');
+
+            // 切换状态
+            const isActive = button.classList.contains('active');
+
+            fetch('/flower/favorite/' + flowerId, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (data.isFavorite) {
+                            // 收藏成功：红色心形
+                            button.classList.add('active');
+                            heartIcon.className = 'fas fa-heart';
+                            showMessage('收藏成功！', 'success');
+                        } else {
+                            // 取消收藏成功：灰色心形
+                            button.classList.remove('active');
+                            heartIcon.className = 'far fa-heart';
+                            showMessage('已取消收藏', 'success');
+                        }
+                    } else {
+                        showMessage(data.message || '操作失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('网络错误:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        }
+
+        function changeQuantity(change) {
+            const quantityInput = document.getElementById('quantity');
+            let quantity = parseInt(quantityInput.value) + change;
+            const maxStock = parseInt(quantityInput.getAttribute('max'));
+
+            if (quantity < 1) quantity = 1;
+            if (quantity > maxStock) quantity = maxStock;
+
+            quantityInput.value = quantity;
+        }
+
+        function validateQuantity() {
+            const quantityInput = document.getElementById('quantity');
+            let quantity = parseInt(quantityInput.value);
+            const maxStock = parseInt(quantityInput.getAttribute('max'));
+
+            if (isNaN(quantity) || quantity < 1) {
+                quantity = 1;
+            } else if (quantity > maxStock) {
+                quantity = maxStock;
+            }
+
+            quantityInput.value = quantity;
+        }
+
+        function buyNow(button) {
+            const flowerId = button.getAttribute('data-flower-id');
+            const quantity = parseInt(document.getElementById('quantity').value);
+            window.location.href = '/order/checkout?type=direct&flowerId=' + flowerId + '&quantity=' + quantity;
+        }
+    </script>
+</body>
+</html>

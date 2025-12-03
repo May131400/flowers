@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title layout:title-pattern="$CONTENT_TITLE - 鲜花商城">鲜花商城</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/flower/list}">
+            <i class="fas fa-flower"></i> 梦幻花坊
+        </a>
+        <div class="navbar-nav ms-auto">
+            <div class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user me-1"></i>
+                    <span th:text="${session.user.username}"></span>
+                </a>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" th:href="@{/user/profile}"><i class="fas fa-user-cog me-2"></i>个人中心</a></li>
+                    <li><a class="dropdown-item" href="#"><i class="fas fa-shopping-bag me-2"></i>我的订单</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" th:href="@{/user/logout}"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- 主要内容区域 -->
+<main layout:fragment="content">
+    <!-- 这里由具体页面填充内容 -->
+</main>
+
+<!-- 页脚 -->
+<footer class="custom-footer mt-5">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4">
+                <h5><i class="fas fa-flower"></i> 梦幻花坊</h5>
+                <p>为您提供最优质的鲜花和最贴心的服务</p>
+            </div>
+            <div class="col-md-4">
+                <h5>联系我们</h5>
+                <p><i class="fas fa-phone"></i> 400-123-4567</p>
+                <p><i class="fas fa-envelope"></i> service@flower.com</p>
+            </div>
+            <div class="col-md-4">
+                <h5>服务保障</h5>
+                <p>✓ 新鲜直达</p>
+                <p>✓ 免费配送</p>
+                <p>✓ 售后无忧</p>
+            </div>
+        </div>
+        <div class="text-center mt-3">
+            <p>&copy; 2025 梦幻花坊 版权所有</p>
+        </div>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/main.js}"></script>
+</body>
+</html>

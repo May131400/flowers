@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 梦幻花坊</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/user-profile.css}" rel="stylesheet">
+</head>
+<body>
+<!-- 使用统一导航栏 -->
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<!-- 个人中心内容 -->
+<div class="profile-container">
+    <!-- 上半部分：左右布局 -->
+    <div class="profile-top-section">
+        <!-- 左侧：用户信息卡片 -->
+        <div class="user-info-card">
+            <div class="user-avatar" onclick="document.getElementById('avatarInput').click()">
+                <img th:src="${user.avatar ?: '/images/default-avatar.jpg'}" alt="头像" class="avatar-image">
+                <div class="avatar-overlay">
+                    <i class="fas fa-camera"></i>
+                </div>
+            </div>
+            <input type="file" id="avatarInput" accept="image/*" style="display: none;"
+                   onchange="handleAvatarUpload(this.files[0])">
+
+            <h3 class="user-name" th:text="${user.username}">用户名</h3>
+            <p class="user-role" th:text="${user.role == 'ADMIN' ? '管理员' : '尊贵会员'}">会员身份</p>
+
+            <!-- 个人简介 -->
+            <div class="user-bio-section">
+                <div class="bio-header">
+                    <i class="fas fa-user-edit bio-icon"></i>
+                    <span class="bio-title">个人简介</span>
+                </div>
+                <div class="bio-content-wrapper">
+                    <div class="bio-content" th:classappend="${user.bio != null and not #strings.isEmpty(user.bio)} ? 'has-content' : 'no-content'">
+                        <span th:if="${user.bio != null and not #strings.isEmpty(user.bio)}" th:text="${user.bio}"></span>
+                        <span th:unless="${user.bio != null and not #strings.isEmpty(user.bio)}" class="bio-placeholder">
+                            <i class="fas fa-edit me-2"></i>
+                            这个人很懒，还没有写简介...
+                        </span>
+                    </div>
+                    <div class="bio-scroll-indicator" th:if="${user.bio != null and #strings.length(user.bio) > 100}">
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+                <div class="bio-stats" th:if="${user.bio != null and not #strings.isEmpty(user.bio)}">
+                    <span class="bio-length" th:text="${#strings.length(user.bio)}"></span>
+                    <span> / 200 字符</span>
+                </div>
+            </div>
+
+            <div class="avatar-upload-hint">
+                点击头像上传<br>支持 JPG、PNG 格式<br>文件小于 2MB
+            </div>
+        </div>
+
+        <!-- 右侧：基本信息 -->
+        <div class="basic-info-card">
+            <div class="card-header">
+                <i class="fas fa-user"></i>
+                <h5 class="card-title">基本信息</h5>
+            </div>
+
+            <div class="info-item">
+                <span class="info-label">用户名</span>
+                <span class="info-value" th:text="${user.username}">用户名</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">邮箱</span>
+                <span class="info-value" th:text="${user.email ?: '未设置'}">邮箱地址</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">手机号</span>
+                <span class="info-value" th:text="${user.phone ?: '未设置'}">手机号码</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">注册时间</span>
+                <span class="info-value" th:text="${#temporals.format(user.createdTime, 'yyyy-MM-dd')}">注册日期</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">会员等级</span>
+                <span class="info-value">
+                    <span th:if="${user.role == 'ADMIN'}" class="badge bg-danger">管理员</span>
+                    <span th:if="${user.role != 'ADMIN'}" class="badge bg-primary">尊贵会员</span>
+                </span>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-edit" data-bs-toggle="modal" data-bs-target="#editProfileModal">
+                    <i class="fas fa-edit me-2"></i>编辑信息
+                </button>
+                <button class="btn btn-outline-primary" data-bs-toggle="modal"
+                        data-bs-target="#changePasswordModal">
+                    <i class="fas fa-key me-2"></i>修改密码
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下半部分：快速入口 -->
+    <div class="quick-actions-section">
+        <div class="card-header">
+            <i class="fas fa-rocket"></i>
+            <h5 class="card-title">快捷入口</h5>
+        </div>
+
+        <div class="quick-actions-grid">
+            <a th:href="@{/order/list}" class="quick-action-card text-decoration-none">
+                <div class="action-icon">
+                    <i class="fas fa-shopping-bag"></i>
+                </div>
+                <div class="action-title">我的订单</div>
+                <div class="action-description">查看和管理您的所有订单</div>
+            </a>
+
+            <a th:href="@{/flower/favorites}" class="quick-action-card text-decoration-none">
+                <div class="action-icon">
+                    <i class="fas fa-heart"></i>
+                </div>
+                <div class="action-title">我的收藏</div>
+                <div class="action-description">查看您收藏的鲜花商品</div>
+            </a>
+
+            <a th:href="@{/user/address/manage}" class="quick-action-card text-decoration-none">
+                <div class="action-icon">
+                    <i class="fas fa-map-marker-alt"></i>
+                </div>
+                <div class="action-title">收货地址</div>
+                <div class="action-description">管理您的收货地址信息</div>
+            </a>
+
+            <a th:href="@{/cart}" class="quick-action-card text-decoration-none">
+                <div class="action-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="action-title">购物车</div>
+                <div class="action-description">查看购物车中的商品</div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑个人信息模态框 -->
+<div class="modal fade" id="editProfileModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑个人信息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editProfileForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">用户名</label>
+                        <input type="text" class="form-control" id="username" th:value="${user.username}"
+                               maxlength="20" required>
+                        <div class="form-text">用户名最多20个字符</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">邮箱</label>
+                        <input type="email" class="form-control" id="email" th:value="${user.email}"
+                               pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$" required>
+                        <div class="form-text">请输入有效的邮箱地址</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">电话</label>
+                        <input type="tel" class="form-control" id="phone" th:value="${user.phone}"
+                               pattern="[0-9]{11}" maxlength="11">
+                        <div class="form-text">请输入11位手机号码</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="bio" class="form-label">个人简介</label>
+                        <div class="bio-input-container">
+                            <textarea class="form-control bio-textarea" id="bio" rows="4"
+                                      placeholder="介绍一下自己，让更多人认识你..."
+                                      th:text="${user.bio}" maxlength="200"></textarea>
+                            <div class="bio-input-footer">
+                                <div class="bio-tips">
+                                    <i class="fas fa-lightbulb me-1"></i>
+                                    分享你的花艺故事或爱好
+                                </div>
+                                <div class="bio-char-count">
+                                    <span id="bioCharCount">0</span>/200
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-edit" onclick="updateProfile()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 修改密码模态框 -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">修改密码</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="changePasswordForm">
+                    <div class="mb-3">
+                        <label for="currentPassword" class="form-label">当前密码</label>
+                        <input type="password" class="form-control" id="currentPassword" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="newPassword" class="form-label">新密码</label>
+                        <input type="password" class="form-control" id="newPassword"
+                               pattern=".{6,20}" required>
+                        <div class="form-text">密码长度6-20位</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmPassword" class="form-label">确认新密码</label>
+                        <input type="password" class="form-control" id="confirmPassword" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-edit" onclick="changePassword()">修改密码</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 初始化字符计数
+    document.addEventListener('DOMContentLoaded', function() {
+        const bioTextarea = document.getElementById('bio');
+        const charCount = document.getElementById('bioCharCount');
+
+        if (bioTextarea && charCount) {
+            // 初始化计数
+            charCount.textContent = bioTextarea.value.length;
+            updateCharCountStyle(charCount, bioTextarea.value.length);
+
+            // 监听输入变化
+            bioTextarea.addEventListener('input', function() {
+                const length = this.value.length;
+                charCount.textContent = length;
+                updateCharCountStyle(charCount, length);
+
+                // 如果超过限制，截断文本
+                if (length > 200) {
+                    this.value = this.value.substring(0, 200);
+                    charCount.textContent = 200;
+                    updateCharCountStyle(charCount, 200);
+                }
+            });
+        }
+    });
+
+    // 更新字符计数样式
+    function updateCharCountStyle(element, length) {
+        element.className = 'bio-char-count';
+        if (length > 180) {
+            element.classList.add('near-limit');
+        } else if (length > 150) {
+            element.classList.add('warning');
+        }
+    }
+
+    // 表单验证函数
+    function validateProfileForm() {
+        const username = document.getElementById('username').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const bio = document.getElementById('bio').value.trim();
+
+        // 用户名验证
+        if (!username) {
+            showMessage('用户名不能为空', 'error');
+            return false;
+        }
+        if (username.length > 20) {
+            showMessage('用户名不能超过20个字符', 'error');
+            return false;
+        }
+
+        // 邮箱验证
+        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (!email) {
+            showMessage('邮箱不能为空', 'error');
+            return false;
+        }
+        if (!emailRegex.test(email)) {
+            showMessage('请输入有效的邮箱地址', 'error');
+            return false;
+        }
+
+        // 手机号验证
+        if (phone && !/^[0-9]{11}$/.test(phone)) {
+            showMessage('手机号必须是11位数字', 'error');
+            return false;
+        }
+
+        // 个人简介验证
+        if (bio.length > 200) {
+            showMessage('个人简介不能超过200个字符', 'error');
+            return false;
+        }
+
+        return true;
+    }
+
+    // 更新个人信息函数
+    function updateProfile() {
+        if (!validateProfileForm()) {
+            return;
+        }
+
+        const username = document.getElementById('username').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const bio = document.getElementById('bio').value.trim();
+
+        fetch('/user/update-profile', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                username: username,
+                email: email,
+                phone: phone,
+                bio: bio
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage('个人信息更新成功', 'success');
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('editProfileModal'));
+                    modal.hide();
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showMessage('更新失败: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showMessage('更新失败，请重试', 'error');
+            });
+    }
+
+    // 修改密码函数
+    function changePassword() {
+        const currentPassword = document.getElementById('currentPassword').value;
+        const newPassword = document.getElementById('newPassword').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+
+        if (!currentPassword) {
+            showMessage('当前密码不能为空', 'error');
+            return;
+        }
+
+        if (!newPassword) {
+            showMessage('新密码不能为空', 'error');
+            return;
+        }
+
+        if (newPassword.length < 6 || newPassword.length > 20) {
+            showMessage('新密码长度应为6-20位', 'error');
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            showMessage('新密码与确认密码不一致', 'error');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('currentPassword', currentPassword);
+        formData.append('newPassword', newPassword);
+        formData.append('confirmPassword', confirmPassword);
+
+        fetch('/user/change-password', {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage('密码修改成功', 'success');
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('changePasswordModal'));
+                    modal.hide();
+                    document.getElementById('changePasswordForm').reset();
+                } else {
+                    showMessage('密码修改失败: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showMessage('密码修改失败，请重试', 'error');
+            });
+    }
+
+    // 头像上传功能
+    function handleAvatarUpload(file) {
+        if (!file) return;
+
+        if (!file.type.startsWith('image/')) {
+            showMessage('请选择图片文件（JPG、PNG）', 'error');
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            showMessage('文件大小不能超过 2MB', 'error');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            document.querySelector('.avatar-image').src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+
+        uploadAvatar(file);
+    }
+
+    function uploadAvatar(file) {
+        const formData = new FormData();
+        formData.append('avatar', file);
+
+        fetch('/user/upload-avatar', {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage(data.message, 'success');
+                    if (data.avatarUrl) {
+                        document.querySelector('.avatar-image').src = data.avatarUrl;
+                    }
+                } else {
+                    showMessage('上传失败: ' + data.message, 'error');
+                    document.querySelector('.avatar-image').src = '/images/default-avatar.jpg';
+                }
+            })
+            .catch(error => {
+                console.error('上传错误:', error);
+                showMessage('上传失败，请重试', 'error');
+                document.querySelector('.avatar-image').src = '/images/default-avatar.jpg';
+            })
+            .finally(() => {
+                document.getElementById('avatarInput').value = '';
+            });
+    }
+
+    // 消息提示函数
+    function showMessage(message, type) {
+        const existingAlert = document.querySelector('.custom-alert');
+        if (existingAlert) {
+            existingAlert.remove();
+        }
+
+        const alert = document.createElement('div');
+        alert.className = `custom-alert alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show`;
+        alert.style.cssText = `
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+        `;
+        alert.innerHTML = `
+            <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : type === 'success' ? 'fa-check-circle' : 'fa-info-circle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(alert);
+
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.parentNode.removeChild(alert);
+            }
+        }, 5000);
+    }
+</script>
+</body>
+</html>
