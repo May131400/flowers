@@ -1,5 +1,5 @@
 /**
- * 鲜花管理系统 - 修复版本
+ * 鲜花管理系统 - 简化版（移除分类管理）
  */
 
 // 全局变量
@@ -323,43 +323,21 @@ class ImageUploader {
     }
 }
 
-// 分类管理
-class CategoryManager {
+// 简化分类数据加载器（仅用于下拉菜单）
+class CategoryLoader {
     constructor() {
         this.categories = [];
-        console.log('CategoryManager initialized');
-    }
-
-    async init() {
-        console.log('Initializing CategoryManager');
-        try {
-            // 先初始化本地分类，确保前端能工作
-            this.loadDefaultCategories();
-            console.log('Default categories loaded');
-
-            // 然后异步尝试加载服务器分类
-            this.loadCategories().catch(error => {
-                console.warn('Failed to load categories from server, using defaults:', error);
-            });
-
-            this.bindEvents();
-            console.log('CategoryManager initialized successfully');
-        } catch (error) {
-            console.error('CategoryManager initialization failed:', error);
-            // 即使出错也要加载默认分类
-            this.loadDefaultCategories();
-            this.bindEvents();
-        }
+        console.log('CategoryLoader initialized');
     }
 
     async loadCategories() {
         try {
-            console.log('尝试加载分类...');
+            console.log('Loading categories for dropdown...');
 
-            // 先使用默认分类确保页面能工作
+            // 先加载默认分类
             this.loadDefaultCategories();
 
-            // 然后尝试从服务器加载
+            // 尝试从服务器加载
             const response = await fetch('/admin/categories/list', {
                 method: 'GET',
                 credentials: 'include',
@@ -371,46 +349,49 @@ class CategoryManager {
 
             if (response.ok) {
                 const data = await response.json();
-                console.log('分类API响应:', data);
-
                 if (data.success && Array.isArray(data.categories)) {
                     this.categories = data.categories;
-                    this.updateCategorySelects();
-                    console.log('成功从服务器加载分类');
-                } else {
-                    console.warn('分类数据格式不正确，使用默认分类');
+                    console.log('Successfully loaded categories from server:', this.categories.length);
                 }
-            } else {
-                console.warn('分类API响应异常，使用默认分类');
             }
+
+            // 更新下拉菜单
+            this.updateCategorySelects();
+            return this.categories;
+
         } catch (error) {
-            console.error('加载分类时发生错误，使用默认分类:', error);
-            // 出错时保持默认分类
+            console.warn('Failed to load categories from server, using defaults:', error);
+            this.updateCategorySelects();
+            return this.categories;
         }
     }
 
     loadDefaultCategories() {
-        console.log('Loading default categories');
         this.categories = [
             { id: 1, name: '玫瑰' },
             { id: 2, name: '百合' },
             { id: 3, name: '康乃馨' },
-            { id: 4, name: '郁金香' },
-            { id: 5, name: '向日葵' },
-            { id: 6, name: '兰花' },
-            { id: 7, name: '菊花' }
+            { id: 4, name: '菊花科' },
+            { id: 5, name: '其他' },
+            { id: 6, name: '牡丹' },
+            { id: 7, name: '配花' }
         ];
-        this.updateCategorySelects();
     }
 
     updateCategorySelects() {
-        console.log('Updating category selects');
+        console.log('更新分类下拉菜单，可用分类数量:', this.categories.length);
+
         const selectIds = ['categoryFilter', 'flowerCategory', 'editFlowerCategory'];
 
         selectIds.forEach(selectId => {
             const select = document.getElementById(selectId);
             if (select) {
-                // 保留第一个选项
+                console.log(`处理下拉菜单: ${selectId}`);
+
+                // 保留当前选中的值
+                const currentValue = select.value;
+
+                // 清空现有选项（除了第一个选项）
                 const firstOption = select.options[0];
                 select.innerHTML = '';
                 if (firstOption) {
@@ -422,143 +403,24 @@ class CategoryManager {
                     select.appendChild(defaultOption);
                 }
 
+                // 添加分类选项
                 this.categories.forEach(category => {
                     const option = document.createElement('option');
                     option.value = category.id;
                     option.textContent = category.name;
                     select.appendChild(option);
                 });
+
+                // 恢复之前选中的值
+                if (currentValue) {
+                    select.value = currentValue;
+                }
+
+                console.log(`下拉菜单 ${selectId} 更新完成，添加了 ${this.categories.length} 个选项`);
+            } else {
+                console.warn(`未找到下拉菜单: ${selectId}`);
             }
         });
-    }
-
-    bindEvents() {
-        console.log('Binding category events');
-
-        // 添加分类
-        const saveCategoryBtn = document.getElementById('saveCategoryBtn');
-        if (saveCategoryBtn) {
-            saveCategoryBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.handleAddCategory();
-            });
-        }
-
-        // 快速添加分类
-        const quickAddBtns = document.querySelectorAll('#quickAddCategoryBtn, #editQuickAddCategoryBtn');
-        quickAddBtns.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                FlowerUtils.setValue('quickCategoryName', '');
-                const modal = new bootstrap.Modal(document.getElementById('quickAddCategoryModal'));
-                modal.show();
-            });
-        });
-
-        // 保存快速分类
-        const saveQuickCategoryBtn = document.getElementById('saveQuickCategoryBtn');
-        if (saveQuickCategoryBtn) {
-            saveQuickCategoryBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.handleQuickAddCategory();
-            });
-        }
-    }
-
-    async handleAddCategory() {
-        const name = FlowerUtils.getValue('categoryName');
-        const description = FlowerUtils.getValue('categoryDescription');
-        const sortOrder = FlowerUtils.getValue('categorySortOrder');
-
-        if (!name.trim()) {
-            FlowerUtils.showMessage('请输入分类名称', 'error');
-            return;
-        }
-
-        try {
-            const response = await fetch('/admin/categories', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    name: name.trim(),
-                    description: description,
-                    sortOrder: parseInt(sortOrder) || 0
-                })
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    FlowerUtils.showMessage('分类添加成功', 'success');
-                    await this.loadCategories();
-
-                    // 清空表单
-                    FlowerUtils.setValue('categoryName', '');
-                    FlowerUtils.setValue('categoryDescription', '');
-                    FlowerUtils.setValue('categorySortOrder', '0');
-                } else {
-                    FlowerUtils.showMessage('添加失败: ' + data.message, 'error');
-                }
-            } else {
-                FlowerUtils.showMessage('网络错误，请重试', 'error');
-            }
-        } catch (error) {
-            console.error('Error adding category:', error);
-            FlowerUtils.showMessage('添加失败，请重试', 'error');
-        }
-    }
-
-    async handleQuickAddCategory() {
-        const name = FlowerUtils.getValue('quickCategoryName');
-
-        if (!name.trim()) {
-            FlowerUtils.showMessage('请输入分类名称', 'error');
-            return;
-        }
-
-        try {
-            const response = await fetch('/admin/categories', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    name: name.trim(),
-                    description: '',
-                    sortOrder: 0
-                })
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    FlowerUtils.showMessage('分类添加成功', 'success');
-
-                    // 关闭模态框
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('quickAddCategoryModal'));
-                    modal.hide();
-
-                    // 重新加载分类
-                    await this.loadCategories();
-
-                    // 设置新添加的分类为选中状态
-                    const newCategory = this.categories.find(c => c.name === name.trim());
-                    if (newCategory) {
-                        FlowerUtils.setValue('flowerCategory', newCategory.id);
-                        FlowerUtils.setValue('editFlowerCategory', newCategory.id);
-                    }
-                } else {
-                    FlowerUtils.showMessage('添加失败: ' + data.message, 'error');
-                }
-            } else {
-                FlowerUtils.showMessage('网络错误，请重试', 'error');
-            }
-        } catch (error) {
-            console.error('Error adding quick category:', error);
-            FlowerUtils.showMessage('添加失败，请重试', 'error');
-        }
     }
 }
 
@@ -576,7 +438,7 @@ class FlowerManagement {
         };
 
         this.imageUploader = new ImageUploader();
-        this.categoryManager = new CategoryManager();
+        this.categoryLoader = new CategoryLoader(); // 改为 CategoryLoader
 
         console.log('FlowerManagement initialized');
     }
@@ -585,7 +447,7 @@ class FlowerManagement {
         console.log('Initializing FlowerManagement');
 
         try {
-            // 先初始化图片上传器
+            // 初始化图片上传器
             this.imageUploader.init();
             console.log('Image uploader initialized');
 
@@ -593,9 +455,9 @@ class FlowerManagement {
             await this.bindEvents();
             console.log('Events bound');
 
-            // 初始化分类管理器
-            await this.categoryManager.init();
-            console.log('Category manager initialized');
+            // 加载分类数据（仅用于下拉菜单）
+            await this.categoryLoader.loadCategories();
+            console.log('Categories loaded for dropdown');
 
             // 加载统计和鲜花列表
             await this.loadStatistics();
@@ -1582,10 +1444,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.error('Failed to initialize FlowerManagement:', error);
                 // 即使初始化失败，也尝试加载默认数据
                 try {
-                    // 尝试加载默认分类
-                    if (flowerManagement.categoryManager) {
-                        flowerManagement.categoryManager.loadDefaultCategories();
-                    }
                     // 尝试加载鲜花列表
                     flowerManagement.loadFlowers().catch(e => console.error('Failed to load flowers:', e));
                 } catch (e) {

@@ -830,3 +830,79 @@
 .modal-footer .btn {
     min-width: 80px;
 }
+
+/* 分类管理样式 */
+.categories-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.category-item {
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-left: 4px solid #6c757d;
+}
+
+.category-item:hover {
+    background-color: #f8f9fa;
+    border-left-color: #007bff;
+}
+
+.category-info {
+    flex: 1;
+}
+
+.category-name {
+    color: #343a40;
+    font-weight: 600;
+}
+
+.category-description {
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.category-meta {
+    font-size: 0.75rem;
+}
+
+.category-actions {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.category-item:hover .category-actions {
+    opacity: 1;
+}
+
+.category-badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.bg-secondary {
+    background-color: #6c757d !important;
+}
+
+.bg-info {
+    background-color: #17a2b8 !important;
+}
+
+.bg-success {
+    background-color: #28a745 !important;
+}
+
+.bg-primary {
+    background-color: #007bff !important;
+}
+
+.empty-state {
+    color: #6c757d;
+}
+
+.empty-state i {
+    opacity: 0.5;
+}

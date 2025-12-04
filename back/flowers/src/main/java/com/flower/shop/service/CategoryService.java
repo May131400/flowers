@@ -74,8 +74,20 @@ public class CategoryService {
         return counts;
     }
 
-    // 获取指定分类的鲜花数量
+    // 获取指定分类的鲜花数量 - 使用新方法
     public Integer getFlowerCountByCategoryId(Integer categoryId) {
-        return flowerRepository.countByCategoryId(categoryId);
+        try {
+            Integer count = flowerRepository.countByCategoryId(categoryId);
+            return count != null ? count : 0;
+        } catch (Exception e) {
+            // 如果查询失败，返回0
+            return 0;
+        }
     }
+
+    // 批量获取分类
+    public List<Category> getCategoriesByIds(List<Integer> ids) {
+        return categoryRepository.findByIdIn(ids);
+    }
+
 }

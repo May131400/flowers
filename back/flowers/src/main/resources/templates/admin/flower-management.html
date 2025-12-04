@@ -18,14 +18,17 @@
     </div>
 
     <nav class="nav flex-column mt-4">
-        <a class="admin-nav-link" href="/admin/dashboard">
+        <a class="admin-nav-link active" href="/admin/dashboard">
             <i class="fas fa-tachometer-alt"></i>仪表盘
         </a>
         <a class="admin-nav-link" href="/admin/users">
             <i class="fas fa-users"></i>用户管理
         </a>
-        <a class="admin-nav-link active" href="/admin/flowers">
-            <i class="fas fa-seedling"></i>鲜花管理
+        <a class="admin-nav-link" href="/admin/flowers">
+            <i class="fas fa-spa"></i>鲜花管理
+        </a>
+        <a class="admin-nav-link" href="/admin/categories">
+            <i class="fas fa-tags"></i>分类管理
         </a>
         <a class="admin-nav-link" href="/admin/orders">
             <i class="fas fa-shopping-cart"></i>订单管理
@@ -263,7 +266,7 @@
                     <div class="col-md-5">
                         <div class="card h-100">
                             <div class="card-header">
-                                <h6 class="mb-0"><i class="fas fa-plus me-2"></i>添加新分类</h6>
+                                <h6 class="mb-0"><i class="fas fa-plus me-2"></i>添加/编辑分类</h6>
                             </div>
                             <div class="card-body">
                                 <form id="addCategoryForm">
@@ -271,9 +274,10 @@
                                         <label for="categoryName" class="form-label">分类名称 <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="categoryName"
                                                placeholder="请输入分类名称" required>
-                                        <div class="form-text">建议使用简洁明了的名称，如：玫瑰、百合等</div>
+                                        <div class="form-text">如：玫瑰、百合等，长度2-20个字符</div>
                                     </div>
-                                    <div class="mb-3">
+                                    <!-- 描述字段保留但隐藏 -->
+                                    <div class="mb-3" style="display: none;">
                                         <label for="categoryDescription" class="form-label">分类描述</label>
                                         <textarea class="form-control" id="categoryDescription"
                                                   rows="2" placeholder="可选，输入分类描述"></textarea>
@@ -284,6 +288,8 @@
                                                value="0" min="0">
                                         <div class="form-text">数字越小排序越靠前</div>
                                     </div>
+                                    <!-- 状态选择框将由JS动态添加 -->
+                                    <div id="categoryStatusContainer"></div>
                                     <div class="d-grid">
                                         <button type="button" class="btn btn-primary" id="saveCategoryBtn">
                                             <i class="fas fa-save me-2"></i>添加分类

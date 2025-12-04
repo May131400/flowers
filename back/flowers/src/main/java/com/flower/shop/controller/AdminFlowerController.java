@@ -89,6 +89,7 @@ public class AdminFlowerController {
         return "admin/flower-management";
     }
 
+
     // 获取今日销量数量 - 修改为使用现有方法
     private int getTodaySalesQuantity() {
         try {

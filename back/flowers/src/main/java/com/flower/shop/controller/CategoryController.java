@@ -8,13 +8,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpSession;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Controller
 @RequestMapping("/admin")
@@ -34,7 +33,55 @@ public class CategoryController {
         return userRole != null && userRole.toLowerCase().contains("admin");
     }
 
-    // 获取分类列表 - 为前端提供JSON数据
+    // ============ 页面路由方法 ============
+
+    /**
+     * 分类管理页面
+     */
+    @GetMapping("/categories")
+    public String categoriesPage(HttpSession session, Model model) {
+        if (!checkAdminPermission(session)) {
+            return "redirect:/login"; // 如果没有权限，重定向到登录页
+        }
+
+        try {
+            // 获取分类统计数据
+            List<Category> allCategories = categoryService.getAllCategories();
+            long totalCategories = allCategories.size();
+            long activeCategories = allCategories.stream()
+                    .filter(c -> c.getIsActive() != null && c.getIsActive())
+                    .count();
+            long inactiveCategories = totalCategories - activeCategories;
+
+            // 获取每个分类的鲜花数量
+            Map<Integer, Integer> flowerCounts = categoryService.getFlowerCountsByCategory();
+            long totalFlowers = flowerCounts.values().stream()
+                    .mapToInt(Integer::intValue)
+                    .sum();
+
+            // 添加到模型
+            model.addAttribute("totalCategories", totalCategories);
+            model.addAttribute("activeCategories", activeCategories);
+            model.addAttribute("inactiveCategories", inactiveCategories);
+            model.addAttribute("totalFlowersInCategories", totalFlowers);
+
+            logger.info("加载分类管理页面，分类总数: {}", totalCategories);
+
+        } catch (Exception e) {
+            logger.error("加载分类管理页面时发生错误", e);
+            model.addAttribute("totalCategories", 0);
+            model.addAttribute("activeCategories", 0);
+            model.addAttribute("inactiveCategories", 0);
+            model.addAttribute("totalFlowersInCategories", 0);
+        }
+
+        // 修改为返回正确的视图名称
+        return "admin/category-management"; // 注意：这里改为category-management
+    }
+
+    // ============ REST API 方法 ============
+
+    // 获取所有分类列表（API）- 保持原有代码
     @GetMapping("/categories/list")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getCategoriesList(HttpSession session) {
@@ -47,40 +94,48 @@ public class CategoryController {
         }
 
         try {
-            // 获取所有启用的分类
-            List<Category> categories = categoryService.getActiveCategories();
-            
+            logger.info("开始获取全部分类列表");
+            List<Category> categories = categoryService.getAllCategories();
+            logger.info("获取到分类数量: {}", categories.size());
+
             // 转换为前端需要的格式
-            List<Map<String, Object>> categoryList = categories.stream().map(category -> {
+            List<Map<String, Object>> categoryList = new ArrayList<>();
+            for (Category category : categories) {
                 Map<String, Object> categoryMap = new HashMap<>();
                 categoryMap.put("id", category.getId());
                 categoryMap.put("name", category.getName());
                 categoryMap.put("description", category.getDescription());
-                categoryMap.put("sortOrder", category.getSortOrder());
-                categoryMap.put("isActive", category.getIsActive());
-                return categoryMap;
-            }).collect(java.util.stream.Collectors.toList());
+                categoryMap.put("sortOrder", category.getSortOrder() != null ? category.getSortOrder() : 0);
+                categoryMap.put("isActive", category.getIsActive() != null ? category.getIsActive() : true);
+
+                // 由于Category实体没有isFeatured字段，这里设为false
+                categoryMap.put("isFeatured", false);
+
+                // 获取该分类下的鲜花数量
+                Integer flowerCount = categoryService.getFlowerCountByCategoryId(category.getId());
+                categoryMap.put("flowerCount", flowerCount != null ? flowerCount : 0);
+
+                categoryList.add(categoryMap);
+            }
 
             result.put("success", true);
             result.put("categories", categoryList);
             logger.info("返回分类列表，共{}个分类", categoryList.size());
-            
+
         } catch (Exception e) {
             logger.error("获取分类列表失败", e);
             result.put("success", false);
-            result.put("message", "获取分类列表失败");
+            result.put("message", "获取分类列表失败: " + e.getMessage());
         }
 
         return ResponseEntity.ok(result);
     }
 
-    // 添加分类
+    // 修改添加分类方法，使其接收JSON数据
     @PostMapping("/categories")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> addCategory(
-            @RequestParam String name,
-            @RequestParam(required = false) String description,
-            @RequestParam(required = false, defaultValue = "0") Integer sortOrder,
+            @RequestBody Map<String, Object> categoryData,
             HttpSession session) {
 
         Map<String, Object> result = new HashMap<>();
@@ -92,6 +147,19 @@ public class CategoryController {
         }
 
         try {
+            String name = (String) categoryData.get("name");
+            Object descriptionObj = categoryData.get("description");
+            Object sortOrderObj = categoryData.get("sortOrder");
+            Object isActiveObj = categoryData.get("isActive");
+            // isFeatured暂时忽略，因为实体没有这个字段
+
+            String description = descriptionObj != null ? descriptionObj.toString() : "";
+            Integer sortOrder = sortOrderObj instanceof Number ? ((Number) sortOrderObj).intValue() : 0;
+            Boolean isActive = isActiveObj instanceof Boolean ? (Boolean) isActiveObj : true;
+
+            logger.info("添加分类请求 - 名称: {}, 描述: {}, 排序: {}, 状态: {}",
+                    name, description, sortOrder, isActive);
+
             // 验证参数
             if (name == null || name.trim().isEmpty()) {
                 result.put("success", false);
@@ -99,8 +167,10 @@ public class CategoryController {
                 return ResponseEntity.ok(result);
             }
 
+            name = name.trim();
+
             // 检查分类是否已存在
-            if (categoryService.getCategoryByName(name.trim()).isPresent()) {
+            if (categoryService.getCategoryByName(name).isPresent()) {
                 result.put("success", false);
                 result.put("message", "分类名称已存在");
                 return ResponseEntity.ok(result);
@@ -108,20 +178,20 @@ public class CategoryController {
 
             // 创建分类
             Category category = new Category();
-            category.setName(name.trim());
+            category.setName(name);
             category.setDescription(description);
-            category.setSortOrder(sortOrder != null ? sortOrder : 0);
-            category.setIsActive(true);
+            category.setSortOrder(sortOrder);
+            category.setIsActive(isActive);
             category.setCreatedAt(LocalDateTime.now());
             category.setUpdatedAt(LocalDateTime.now());
 
             Category savedCategory = categoryService.saveCategory(category);
-            
+
             result.put("success", true);
             result.put("message", "分类添加成功");
             result.put("category", savedCategory);
-            logger.info("添加分类成功：{}", savedCategory.getName());
-            
+            logger.info("添加分类成功：ID={}, 名称={}", savedCategory.getId(), savedCategory.getName());
+
         } catch (Exception e) {
             logger.error("添加分类失败", e);
             result.put("success", false);
@@ -131,15 +201,12 @@ public class CategoryController {
         return ResponseEntity.ok(result);
     }
 
-    // 更新分类
+    // 更新分类方法
     @PutMapping("/categories/{id}")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateCategory(
             @PathVariable Integer id,
-            @RequestParam(required = false) String name,
-            @RequestParam(required = false) String description,
-            @RequestParam(required = false) Integer sortOrder,
-            @RequestParam(required = false) Boolean isActive,
+            @RequestBody Map<String, Object> categoryData,
             HttpSession session) {
 
         Map<String, Object> result = new HashMap<>();
@@ -151,7 +218,7 @@ public class CategoryController {
         }
 
         try {
-            java.util.Optional<Category> categoryOptional = categoryService.getCategoryById(id);
+            Optional<Category> categoryOptional = categoryService.getCategoryById(id);
             if (!categoryOptional.isPresent()) {
                 result.put("success", false);
                 result.put("message", "分类不存在");
@@ -159,28 +226,70 @@ public class CategoryController {
             }
 
             Category category = categoryOptional.get();
+            String name = (String) categoryData.get("name");
+            Object descriptionObj = categoryData.get("description");
+            Object sortOrderObj = categoryData.get("sortOrder");
+            Object isActiveObj = categoryData.get("isActive");
+            // isFeatured暂时忽略，因为实体没有这个字段
+
+            String description = descriptionObj != null ? descriptionObj.toString() : "";
+            Integer sortOrder = null;
+            if (sortOrderObj instanceof Number) {
+                sortOrder = ((Number) sortOrderObj).intValue();
+            } else if (sortOrderObj instanceof String) {
+                try {
+                    sortOrder = Integer.parseInt((String) sortOrderObj);
+                } catch (NumberFormatException e) {
+                    // 忽略转换错误
+                }
+            }
+
+            Boolean isActive = null;
+            if (isActiveObj instanceof Boolean) {
+                isActive = (Boolean) isActiveObj;
+            } else if (isActiveObj instanceof String) {
+                isActive = Boolean.parseBoolean((String) isActiveObj);
+            } else if (isActiveObj instanceof Number) {
+                isActive = ((Number) isActiveObj).intValue() != 0;
+            }
+
+            logger.info("更新分类，ID: {}, 新名称: {}, 新描述: {}, 新排序: {}, 新状态: {}",
+                    id, name, description, sortOrder, isActive);
 
             // 更新字段
             if (name != null && !name.trim().isEmpty()) {
-                category.setName(name.trim());
+                String newName = name.trim();
+                // 检查新名称是否与其他分类冲突
+                Optional<Category> duplicateCategory = categoryService.getCategoryByName(newName);
+                if (duplicateCategory.isPresent() && !duplicateCategory.get().getId().equals(id)) {
+                    result.put("success", false);
+                    result.put("message", "分类名称已存在");
+                    return ResponseEntity.ok(result);
+                }
+                category.setName(newName);
             }
+
             if (description != null) {
                 category.setDescription(description);
             }
+
             if (sortOrder != null) {
                 category.setSortOrder(sortOrder);
             }
+
             if (isActive != null) {
                 category.setIsActive(isActive);
             }
+
             category.setUpdatedAt(LocalDateTime.now());
 
             Category updatedCategory = categoryService.saveCategory(category);
-            
+
             result.put("success", true);
             result.put("message", "分类更新成功");
             result.put("category", updatedCategory);
-            
+            logger.info("分类更新成功，ID: {}", id);
+
         } catch (Exception e) {
             logger.error("更新分类失败", e);
             result.put("success", false);
@@ -203,20 +312,33 @@ public class CategoryController {
         }
 
         try {
+            // 检查分类是否存在
+            Optional<Category> categoryOptional = categoryService.getCategoryById(id);
+            if (!categoryOptional.isPresent()) {
+                result.put("success", false);
+                result.put("message", "分类不存在");
+                return ResponseEntity.status(404).body(result);
+            }
+
+            Category category = categoryOptional.get();
+            logger.info("尝试删除分类，ID: {}, 名称: {}", id, category.getName());
+
             // 检查是否有鲜花关联此分类
             Integer flowerCount = categoryService.getFlowerCountByCategoryId(id);
             if (flowerCount > 0) {
                 result.put("success", false);
                 result.put("message", "该分类下有" + flowerCount + "个鲜花，无法删除");
+                result.put("flowerCount", flowerCount);
                 return ResponseEntity.ok(result);
             }
 
             categoryService.deleteCategory(id);
             result.put("success", true);
             result.put("message", "分类删除成功");
-            
+            logger.info("分类删除成功，ID: {}, 名称: {}", id, category.getName());
+
         } catch (Exception e) {
-            logger.error("删除分类失败", e);
+            logger.error("删除分类失败，ID: {}", id, e);
             result.put("success", false);
             result.put("message", "删除分类失败: " + e.getMessage());
         }
@@ -224,10 +346,10 @@ public class CategoryController {
         return ResponseEntity.ok(result);
     }
 
-    // 获取分类统计信息
-    @GetMapping("/categories/stats")
+    // 获取启用的分类（用于下拉菜单）
+    @GetMapping("/categories/active")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> getCategoryStats(HttpSession session) {
+    public ResponseEntity<Map<String, Object>> getActiveCategoriesOnly(HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
         if (!checkAdminPermission(session)) {
@@ -237,26 +359,173 @@ public class CategoryController {
         }
 
         try {
-            Map<Integer, Integer> categoryCounts = categoryService.getFlowerCountsByCategory();
-            List<Category> allCategories = categoryService.getAllCategories();
+            List<Category> categories = categoryService.getActiveCategories();
 
-            // 构建统计信息
-            List<Map<String, Object>> stats = allCategories.stream().map(category -> {
-                Map<String, Object> stat = new HashMap<>();
-                stat.put("id", category.getId());
-                stat.put("name", category.getName());
-                stat.put("flowerCount", categoryCounts.getOrDefault(category.getId(), 0));
-                stat.put("isActive", category.getIsActive());
-                return stat;
-            }).collect(java.util.stream.Collectors.toList());
+            List<Map<String, Object>> categoryList = new ArrayList<>();
+            for (Category category : categories) {
+                Map<String, Object> categoryMap = new HashMap<>();
+                categoryMap.put("id", category.getId());
+                categoryMap.put("name", category.getName());
+                categoryList.add(categoryMap);
+            }
 
             result.put("success", true);
-            result.put("stats", stats);
-            
+            result.put("categories", categoryList);
+            logger.info("返回启用分类列表，共{}个分类", categoryList.size());
+
         } catch (Exception e) {
-            logger.error("获取分类统计失败", e);
+            logger.error("获取启用分类失败", e);
             result.put("success", false);
-            result.put("message", "获取分类统计失败");
+            result.put("message", "获取启用分类失败");
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    // 批量更新分类状态
+    @PostMapping("/categories/batch-status")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> batchUpdateCategoryStatus(
+            @RequestBody Map<String, Object> requestData,
+            HttpSession session) {
+
+        Map<String, Object> result = new HashMap<>();
+
+        if (!checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
+        }
+
+        try {
+            @SuppressWarnings("unchecked")
+            List<Integer> categoryIds = (List<Integer>) requestData.get("categoryIds");
+            Boolean isActive = (Boolean) requestData.get("isActive");
+
+            if (categoryIds == null || categoryIds.isEmpty()) {
+                result.put("success", false);
+                result.put("message", "未选择分类");
+                return ResponseEntity.ok(result);
+            }
+
+            if (isActive == null) {
+                result.put("success", false);
+                result.put("message", "状态参数缺失");
+                return ResponseEntity.ok(result);
+            }
+
+            logger.info("批量更新分类状态，分类数量: {}, 新状态: {}", categoryIds.size(), isActive);
+
+            int successCount = 0;
+            int failCount = 0;
+
+            for (Integer id : categoryIds) {
+                try {
+                    Optional<Category> categoryOptional = categoryService.getCategoryById(id);
+                    if (categoryOptional.isPresent()) {
+                        Category category = categoryOptional.get();
+                        category.setIsActive(isActive);
+                        category.setUpdatedAt(LocalDateTime.now());
+                        categoryService.saveCategory(category);
+                        successCount++;
+                    } else {
+                        failCount++;
+                    }
+                } catch (Exception e) {
+                    logger.warn("更新分类状态失败，ID: {}", id, e);
+                    failCount++;
+                }
+            }
+
+            result.put("success", true);
+            result.put("message", String.format("成功更新 %d 个分类，失败 %d 个", successCount, failCount));
+            result.put("successCount", successCount);
+            result.put("failCount", failCount);
+            logger.info("批量更新分类状态完成，成功: {}, 失败: {}", successCount, failCount);
+
+        } catch (Exception e) {
+            logger.error("批量更新分类状态失败", e);
+            result.put("success", false);
+            result.put("message", "批量更新失败: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    // 批量删除分类
+    @PostMapping("/categories/batch-delete")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> batchDeleteCategories(
+            @RequestBody Map<String, Object> requestData,
+            HttpSession session) {
+
+        Map<String, Object> result = new HashMap<>();
+
+        if (!checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
+        }
+
+        try {
+            @SuppressWarnings("unchecked")
+            List<Integer> categoryIds = (List<Integer>) requestData.get("categoryIds");
+
+            if (categoryIds == null || categoryIds.isEmpty()) {
+                result.put("success", false);
+                result.put("message", "未选择分类");
+                return ResponseEntity.ok(result);
+            }
+
+            logger.info("批量删除分类，分类数量: {}", categoryIds.size());
+
+            int successCount = 0;
+            int failCount = 0;
+            List<String> failMessages = new ArrayList<>();
+
+            for (Integer id : categoryIds) {
+                try {
+                    Optional<Category> categoryOptional = categoryService.getCategoryById(id);
+                    if (!categoryOptional.isPresent()) {
+                        failCount++;
+                        failMessages.add("分类不存在，ID: " + id);
+                        continue;
+                    }
+
+                    Category category = categoryOptional.get();
+
+                    // 检查是否有鲜花关联此分类
+                    Integer flowerCount = categoryService.getFlowerCountByCategoryId(id);
+                    if (flowerCount > 0) {
+                        failCount++;
+                        failMessages.add("分类 '" + category.getName() + "' 下有 " + flowerCount + " 个鲜花，无法删除");
+                        continue;
+                    }
+
+                    categoryService.deleteCategory(id);
+                    successCount++;
+                    logger.info("删除分类成功，ID: {}, 名称: {}", id, category.getName());
+
+                } catch (Exception e) {
+                    logger.warn("删除分类失败，ID: {}", id, e);
+                    failCount++;
+                    failMessages.add("删除分类失败，ID: " + id);
+                }
+            }
+
+            result.put("success", true);
+            result.put("message", String.format("成功删除 %d 个分类，失败 %d 个", successCount, failCount));
+            result.put("successCount", successCount);
+            result.put("failCount", failCount);
+            if (!failMessages.isEmpty()) {
+                result.put("failMessages", failMessages);
+            }
+            logger.info("批量删除分类完成，成功: {}, 失败: {}", successCount, failCount);
+
+        } catch (Exception e) {
+            logger.error("批量删除分类失败", e);
+            result.put("success", false);
+            result.put("message", "批量删除失败: " + e.getMessage());
         }
 
         return ResponseEntity.ok(result);

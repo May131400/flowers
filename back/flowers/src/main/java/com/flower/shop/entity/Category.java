@@ -32,6 +32,13 @@ public class Category {
     @Column(name = "is_active")
     private Boolean isActive = true;
 
+    // Getter和Setter
+    @Setter
+    @Getter
+    @Column(name = "is_featured")
+    private Boolean isFeatured = false;
+
+    // 在构造方法中初始化
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
