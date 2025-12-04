@@ -108,8 +108,8 @@ public class CategoryController {
                 categoryMap.put("sortOrder", category.getSortOrder() != null ? category.getSortOrder() : 0);
                 categoryMap.put("isActive", category.getIsActive() != null ? category.getIsActive() : true);
 
-                // 由于Category实体没有isFeatured字段，这里设为false
-                categoryMap.put("isFeatured", false);
+                // 修复这里：从Category实体获取真实的isFeatured值
+                categoryMap.put("isFeatured", category.getIsFeatured() != null ? category.getIsFeatured() : false);
 
                 // 获取该分类下的鲜花数量
                 Integer flowerCount = categoryService.getFlowerCountByCategoryId(category.getId());
@@ -151,14 +151,15 @@ public class CategoryController {
             Object descriptionObj = categoryData.get("description");
             Object sortOrderObj = categoryData.get("sortOrder");
             Object isActiveObj = categoryData.get("isActive");
-            // isFeatured暂时忽略，因为实体没有这个字段
+            Object isFeaturedObj = categoryData.get("isFeatured");
 
             String description = descriptionObj != null ? descriptionObj.toString() : "";
             Integer sortOrder = sortOrderObj instanceof Number ? ((Number) sortOrderObj).intValue() : 0;
             Boolean isActive = isActiveObj instanceof Boolean ? (Boolean) isActiveObj : true;
+            Boolean isFeatured = isFeaturedObj instanceof Boolean ? (Boolean) isFeaturedObj : false;
 
-            logger.info("添加分类请求 - 名称: {}, 描述: {}, 排序: {}, 状态: {}",
-                    name, description, sortOrder, isActive);
+            logger.info("添加分类请求 - 名称: {}, 描述: {}, 排序: {}, 状态: {}, 推荐: {}",
+                    name, description, sortOrder, isActive, isFeatured); // 更新日志
 
             // 验证参数
             if (name == null || name.trim().isEmpty()) {
@@ -182,6 +183,7 @@ public class CategoryController {
             category.setDescription(description);
             category.setSortOrder(sortOrder);
             category.setIsActive(isActive);
+            category.setIsFeatured(isFeatured);
             category.setCreatedAt(LocalDateTime.now());
             category.setUpdatedAt(LocalDateTime.now());
 
@@ -230,7 +232,7 @@ public class CategoryController {
             Object descriptionObj = categoryData.get("description");
             Object sortOrderObj = categoryData.get("sortOrder");
             Object isActiveObj = categoryData.get("isActive");
-            // isFeatured暂时忽略，因为实体没有这个字段
+            Object isFeaturedObj = categoryData.get("isFeatured");
 
             String description = descriptionObj != null ? descriptionObj.toString() : "";
             Integer sortOrder = null;
@@ -253,8 +255,17 @@ public class CategoryController {
                 isActive = ((Number) isActiveObj).intValue() != 0;
             }
 
-            logger.info("更新分类，ID: {}, 新名称: {}, 新描述: {}, 新排序: {}, 新状态: {}",
-                    id, name, description, sortOrder, isActive);
+            Boolean isFeatured = null;
+            if (isFeaturedObj instanceof Boolean) {
+                isFeatured = (Boolean) isFeaturedObj;
+            } else if (isFeaturedObj instanceof String) {
+                isFeatured = Boolean.parseBoolean((String) isFeaturedObj);
+            } else if (isFeaturedObj instanceof Number) {
+                isFeatured = ((Number) isFeaturedObj).intValue() != 0;
+            }
+
+            logger.info("更新分类，ID: {}, 新名称: {}, 新描述: {}, 新排序: {}, 新状态: {}, 新推荐: {}",
+                    id, name, description, sortOrder, isActive, isFeatured); // 更新日志
 
             // 更新字段
             if (name != null && !name.trim().isEmpty()) {
@@ -279,6 +290,10 @@ public class CategoryController {
 
             if (isActive != null) {
                 category.setIsActive(isActive);
+            }
+
+            if (isFeatured != null) {
+                category.setIsFeatured(isFeatured);
             }
 
             category.setUpdatedAt(LocalDateTime.now());

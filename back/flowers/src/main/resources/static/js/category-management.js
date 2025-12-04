@@ -113,7 +113,7 @@ class CategoryManagementSystem {
             if (categoriesTableBody) {
                 categoriesTableBody.innerHTML = `
                     <tr>
-                        <td colspan="8" class="text-center py-5">
+                        <td colspan="7" class="text-center py-5">
                             <div class="spinner-border text-primary" role="status">
                                 <span class="visually-hidden">加载中...</span>
                             </div>
@@ -254,24 +254,20 @@ class CategoryManagementSystem {
 
         pageData.forEach((category, index) => {
             const isActive = category.isActive !== false;
-            const isFeatured = category.isFeatured || false;
+            const isFeatured = category.isFeatured === true;
             const flowerCount = category.flowerCount || 0;
-            const sortOrder = category.sortOrder || 0;
             const description = category.description || '暂无描述';
             const truncatedDescription = description.length > 30 ? description.substring(0, 30) + '...' : description;
 
             html += `
                 <tr class="category-row ${isFeatured ? 'featured-category' : ''}" data-category-id="${category.id}">
-<!--排序（这行数值隐藏掉，不然两列数字太怪了）   <td class="text-center">-->     
-<!--                        <span class="category-id">${category.id}</span>-->
-<!--                    </td>-->
                     <td class="text-center">
-                        <span class="badge bg-primary">${sortOrder}</span>
+                        <span class="category-id">${category.id}</span>
                     </td>
-                    <td>
+                    <td class="category-name-cell">
                         <strong>${this.escapeHtml(category.name)}</strong>
                     </td>
-                    <td title="${this.escapeHtml(description)}">
+                    <td class="description-cell" title="${this.escapeHtml(description)}">
                         <small class="text-muted description-text">${this.escapeHtml(truncatedDescription)}</small>
                     </td>
                     <td class="text-center">
@@ -285,9 +281,9 @@ class CategoryManagementSystem {
                         </span>
                     </td>
                     <td class="text-center">
-                        ${isFeatured ?
-                '<span class="badge bg-warning text-dark"><i class="fas fa-star me-1"></i>推荐</span>' :
-                '<span class="text-muted">-</span>'}
+                        <span class="${isFeatured ? 'text-success fw-bold' : 'text-muted'}">
+                            ${isFeatured ? '是' : '否'}
+                        </span>
                     </td>
                     <td class="text-center">
                         <div class="btn-group btn-group-sm" role="group">
@@ -295,6 +291,13 @@ class CategoryManagementSystem {
                                     data-category-id="${category.id}"
                                     title="编辑分类">
                                 <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline-${isActive ? 'warning' : 'success'} toggle-status-btn"
+                                    data-category-id="${category.id}"
+                                    data-is-active="${isActive}"
+                                    data-category-name="${this.escapeHtml(category.name)}"
+                                    title="${isActive ? '禁用分类' : '启用分类'}">
+                                <i class="fas fa-${isActive ? 'toggle-off' : 'toggle-on'}"></i>
                             </button>
                             <button class="btn btn-outline-danger delete-category-btn"
                                     data-category-id="${category.id}"
@@ -328,6 +331,18 @@ class CategoryManagementSystem {
                 e.stopPropagation();
                 const categoryId = btn.dataset.categoryId;
                 this.editCategory(categoryId);
+            });
+        });
+
+        // 启用/禁用按钮
+        categoriesTableBody.querySelectorAll('.toggle-status-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const categoryId = btn.dataset.categoryId;
+                const isActive = btn.dataset.isActive === 'true';
+                const categoryName = btn.dataset.categoryName;
+                this.toggleCategoryStatus(categoryId, isActive, categoryName);
             });
         });
 
@@ -373,7 +388,6 @@ class CategoryManagementSystem {
         document.getElementById('categoryDescription').value = category.description || '';
         document.getElementById('categorySortOrder').value = category.sortOrder || 0;
         document.getElementById('categoryStatus').value = category.isActive ? 'true' : 'false';
-        // 修复：确保正确设置推荐分类复选框状态
         document.getElementById('isFeatured').checked = category.isFeatured === true;
 
         const modal = new bootstrap.Modal(document.getElementById('categoryModal'));
@@ -405,7 +419,7 @@ class CategoryManagementSystem {
             description: description,
             sortOrder: sortOrder,
             isActive: isActive,
-            isFeatured: isFeatured  // 确保这个字段被发送
+            isFeatured: isFeatured
         };
 
         console.log(`Saving category, mode: ${isEditMode ? 'edit' : 'add'}`, requestData);
@@ -458,6 +472,46 @@ class CategoryManagementSystem {
             // 恢复按钮状态
             saveBtn.disabled = false;
             saveBtn.innerHTML = originalHtml;
+        }
+    }
+
+    async toggleCategoryStatus(categoryId, currentStatus, categoryName) {
+        const newStatus = !currentStatus;
+        const actionText = newStatus ? '启用' : '禁用';
+        const confirmText = `确定要${actionText}分类 "${categoryName}" 吗？`;
+
+        if (!confirm(confirmText)) {
+            return;
+        }
+
+        try {
+            console.log(`Toggling category status, ID: ${categoryId}, current: ${currentStatus}, new: ${newStatus}`);
+
+            const response = await fetch(`/admin/categories/${categoryId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    isActive: newStatus
+                })
+            });
+
+            const data = await response.json();
+            console.log('Toggle status response:', data);
+
+            if (data.success) {
+                this.showMessage(`分类"${categoryName}"已${actionText}`, 'success');
+
+                // 重新加载分类数据
+                await this.loadCategories();
+
+            } else {
+                this.showMessage(`${actionText}失败: ${data.message}`, 'error');
+            }
+        } catch (error) {
+            console.error('Error toggling category status:', error);
+            this.showMessage(`${actionText}失败，请重试`, 'error');
         }
     }
 
@@ -649,7 +703,7 @@ class CategoryManagementSystem {
             nextSpan.className = 'page-link';
             nextSpan.innerHTML = '<i class="fas fa-angle-right"></i>';
             nextLi.appendChild(nextSpan);
-            pagination.appendChild(nextLi);
+            pagination.appendChild(nextSpan);
         }
 
         // 添加尾页按钮
@@ -695,7 +749,7 @@ class CategoryManagementSystem {
 
         categoriesTableBody.innerHTML = `
             <tr>
-                <td colspan="8" class="text-center py-5">
+                <td colspan="7" class="text-center py-5">
                     <i class="fas fa-tags fa-3x text-muted mb-3"></i>
                     <p class="text-muted">${message}</p>
                     <button class="btn btn-primary" id="addCategoryFromEmptyBtn">

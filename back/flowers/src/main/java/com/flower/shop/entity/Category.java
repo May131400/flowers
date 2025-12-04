@@ -35,7 +35,7 @@ public class Category {
     // Getter和Setter
     @Setter
     @Getter
-    @Column(name = "is_featured")
+    @Column(name = "is_featured",nullable = false)
     private Boolean isFeatured = false;
 
     // 在构造方法中初始化
@@ -87,6 +87,9 @@ public class Category {
         }
         if (isActive == null) {
             isActive = true;
+        }
+        if (isFeatured == null) {
+            isFeatured = false;
         }
     }
 

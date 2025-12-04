@@ -136,9 +136,6 @@
             <div class="table-header d-flex justify-content-between align-items-center mb-3">
                 <h5 class="mb-0">鲜花列表</h5>
                 <div class="d-flex gap-2">
-                    <button class="admin-btn-outline" data-bs-toggle="modal" data-bs-target="#manageCategoryModal">
-                        <i class="fas fa-tags me-2"></i>分类管理
-                    </button>
                     <div class="dropdown">
                         <button class="admin-btn-outline dropdown-toggle" type="button" id="filterDropdown"
                                 data-bs-toggle="dropdown" aria-expanded="false">
@@ -157,12 +154,6 @@
                                     </div>
                                 </div>
                                 <div class="col-6">
-                                    <label for="categoryFilter" class="form-label">分类</label>
-                                    <select class="form-select" id="categoryFilter">
-                                        <option value="">所有分类</option>
-                                    </select>
-                                </div>
-                                <div class="col-6">
                                     <label for="statusFilter" class="form-label">状态</label>
                                     <select class="form-select" id="statusFilter">
                                         <option value="">所有状态</option>
@@ -171,7 +162,7 @@
                                         <option value="SOLD_OUT">售罄</option>
                                     </select>
                                 </div>
-                                <div class="col-12">
+                                <div class="col-6">
                                     <label for="stockFilter" class="form-label">库存状态</label>
                                     <select class="form-select" id="stockFilter">
                                         <option value="">所有库存</option>
@@ -209,7 +200,6 @@
                         <th width="50">序号</th>
                         <th width="80">图片</th>
                         <th width="160">名称</th>
-                        <th width="90">分类</th>
                         <th width="90">价格</th>
                         <th width="70">库存</th>
                         <th width="90">状态</th>
@@ -239,77 +229,6 @@
     </div>
 </div>
 
-<!-- 分类管理模态框 -->
-<div class="modal fade" id="manageCategoryModal" tabindex="-1" aria-labelledby="manageCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="manageCategoryModalLabel">
-                    <i class="fas fa-tags me-2"></i>分类管理
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-7">
-                        <div class="card h-100">
-                            <div class="card-header">
-                                <h6 class="mb-0"><i class="fas fa-list me-2"></i>现有分类</h6>
-                            </div>
-                            <div class="card-body">
-                                <div id="categoriesList" class="categories-list">
-                                    <!-- 分类列表将通过JS动态加载 -->
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-5">
-                        <div class="card h-100">
-                            <div class="card-header">
-                                <h6 class="mb-0"><i class="fas fa-plus me-2"></i>添加/编辑分类</h6>
-                            </div>
-                            <div class="card-body">
-                                <form id="addCategoryForm">
-                                    <div class="mb-3">
-                                        <label for="categoryName" class="form-label">分类名称 <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="categoryName"
-                                               placeholder="请输入分类名称" required>
-                                        <div class="form-text">如：玫瑰、百合等，长度2-20个字符</div>
-                                    </div>
-                                    <!-- 描述字段保留但隐藏 -->
-                                    <div class="mb-3" style="display: none;">
-                                        <label for="categoryDescription" class="form-label">分类描述</label>
-                                        <textarea class="form-control" id="categoryDescription"
-                                                  rows="2" placeholder="可选，输入分类描述"></textarea>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="categorySortOrder" class="form-label">排序序号</label>
-                                        <input type="number" class="form-control" id="categorySortOrder"
-                                               value="0" min="0">
-                                        <div class="form-text">数字越小排序越靠前</div>
-                                    </div>
-                                    <!-- 状态选择框将由JS动态添加 -->
-                                    <div id="categoryStatusContainer"></div>
-                                    <div class="d-grid">
-                                        <button type="button" class="btn btn-primary" id="saveCategoryBtn">
-                                            <i class="fas fa-save me-2"></i>添加分类
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-2"></i>关闭
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <!-- 添加鲜花模态框 -->
 <div class="modal fade" id="addFlowerModal" tabindex="-1" aria-labelledby="addFlowerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -327,18 +246,6 @@
                             <div class="mb-3">
                                 <label for="flowerName" class="form-label">鲜花名称 <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="flowerName" name="name" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="flowerCategory" class="form-label">分类 <span class="text-danger">*</span></label>
-                                <div class="d-flex gap-2">
-                                    <select class="form-select flex-grow-1" id="flowerCategory" name="categoryId" required>
-                                        <option value="">选择分类</option>
-                                    </select>
-                                    <button type="button" class="btn btn-outline-primary" id="quickAddCategoryBtn"
-                                            data-bs-toggle="tooltip" title="快速添加分类">
-                                        <i class="fas fa-plus"></i>
-                                    </button>
-                                </div>
                             </div>
                             <div class="mb-3">
                                 <label for="flowerPrice" class="form-label">价格 <span class="text-danger">*</span></label>
@@ -410,7 +317,6 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <!-- 修改表单ID -->
                 <form id="editFlowerForm" enctype="multipart/form-data">
                     <input type="hidden" id="editFlowerId" name="id">
                     <div class="row">
@@ -418,18 +324,6 @@
                             <div class="mb-3">
                                 <label for="editFlowerName" class="form-label">鲜花名称 <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="editFlowerName" name="name" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="editFlowerCategory" class="form-label">分类 <span class="text-danger">*</span></label>
-                                <div class="d-flex gap-2">
-                                    <select class="form-select flex-grow-1" id="editFlowerCategory" name="categoryId" required>
-                                        <option value="">选择分类</option>
-                                    </select>
-                                    <button type="button" class="btn btn-outline-primary" id="editQuickAddCategoryBtn"
-                                            data-bs-toggle="tooltip" title="快速添加分类">
-                                        <i class="fas fa-plus"></i>
-                                    </button>
-                                </div>
                             </div>
                             <div class="mb-3">
                                 <label for="editFlowerPrice" class="form-label">价格 <span class="text-danger">*</span></label>
@@ -514,7 +408,6 @@
                             <h3 id="viewFlowerName" class="mb-3"></h3>
                             <div class="flower-badges mb-3">
                                 <span id="viewFlowerStatus" class="status-badge me-2"></span>
-                                <span id="viewFlowerCategory" class="category-badge"></span>
                             </div>
 
                             <div class="flower-details">
@@ -545,33 +438,6 @@
                 </button>
                 <button type="button" class="btn btn-primary" id="editFromViewBtn">
                     <i class="fas fa-edit me-1"></i>编辑鲜花
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 快速添加分类模态框 -->
-<div class="modal fade" id="quickAddCategoryModal" tabindex="-1" aria-labelledby="quickAddCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="quickAddCategoryModalLabel">
-                    <i class="fas fa-plus me-2"></i>快速添加分类
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label for="quickCategoryName" class="form-label">分类名称 <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="quickCategoryName"
-                           placeholder="请输入分类名称" required>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-primary" id="saveQuickCategoryBtn">
-                    <i class="fas fa-save me-1"></i>保存
                 </button>
             </div>
         </div>

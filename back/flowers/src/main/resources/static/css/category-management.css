@@ -30,6 +30,18 @@
     background-color: #fafbfc;
 }
 
+/* 调整各列间距 */
+.table td:nth-child(2) { padding-left: 15px; } /* 分类名称列 */
+.table td:nth-child(3) { padding-left: 20px; } /* 描述列 */
+.table td:nth-child(4) { padding-left: 15px; } /* 状态列 */
+.table td:nth-child(5) { padding-left: 15px; } /* 鲜花数列 */
+.table td:nth-child(6) { padding-left: 15px; } /* 推荐列 */
+
+/* 推荐列样式 */
+.text-success {
+    color: #198754 !important;
+}
+
 /* 推荐分类特殊样式 */
 .featured-category {
     background-color: #fff3cd !important;
@@ -73,24 +85,19 @@
 }
 
 .badge.bg-success {
-    background-color: #198754 !important;
+    background-color: #198754 ;
 }
 
 .badge.bg-secondary {
-    background-color: #6c757d !important;
+    background-color: #6c757d ;
 }
 
 .badge.bg-info {
-    background-color: #0dcaf0 !important;
+    background-color: #0dcaf0 ;
 }
 
-/*列表里面的 排序的css样式*/
-/*.badge.bg-primary {*/
-/*    background-color: #0d6efd !important;*/
-/*}*/
-
 .badge.bg-warning {
-    background-color: #ffc107 !important;
+    background-color: #ffc107 ;
 }
 
 /* 操作按钮组 */
@@ -98,6 +105,7 @@
     padding: 4px 8px;
     font-size: 12px;
     border-radius: 4px;
+    margin: 0 2px; /* 按钮间距 */
 }
 
 .btn-outline-primary {
@@ -107,6 +115,26 @@
 
 .btn-outline-primary:hover {
     background-color: #0d6efd;
+    color: white;
+}
+
+.btn-outline-warning {
+    color: #ffc107;
+    border-color: #ffc107;
+}
+
+.btn-outline-warning:hover {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.btn-outline-success {
+    color: #198754;
+    border-color: #198754;
+}
+
+.btn-outline-success:hover {
+    background-color: #198754;
     color: white;
 }
 

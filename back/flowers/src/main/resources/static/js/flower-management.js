@@ -1,5 +1,5 @@
 /**
- * 鲜花管理系统 - 简化版（移除分类管理）
+ * 鲜花管理系统 - 简化版（无分类管理）
  */
 
 // 全局变量
@@ -323,107 +323,6 @@ class ImageUploader {
     }
 }
 
-// 简化分类数据加载器（仅用于下拉菜单）
-class CategoryLoader {
-    constructor() {
-        this.categories = [];
-        console.log('CategoryLoader initialized');
-    }
-
-    async loadCategories() {
-        try {
-            console.log('Loading categories for dropdown...');
-
-            // 先加载默认分类
-            this.loadDefaultCategories();
-
-            // 尝试从服务器加载
-            const response = await fetch('/admin/categories/list', {
-                method: 'GET',
-                credentials: 'include',
-                headers: {
-                    'Accept': 'application/json',
-                    'Cache-Control': 'no-cache'
-                }
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success && Array.isArray(data.categories)) {
-                    this.categories = data.categories;
-                    console.log('Successfully loaded categories from server:', this.categories.length);
-                }
-            }
-
-            // 更新下拉菜单
-            this.updateCategorySelects();
-            return this.categories;
-
-        } catch (error) {
-            console.warn('Failed to load categories from server, using defaults:', error);
-            this.updateCategorySelects();
-            return this.categories;
-        }
-    }
-
-    loadDefaultCategories() {
-        this.categories = [
-            { id: 1, name: '玫瑰' },
-            { id: 2, name: '百合' },
-            { id: 3, name: '康乃馨' },
-            { id: 4, name: '菊花科' },
-            { id: 5, name: '其他' },
-            { id: 6, name: '牡丹' },
-            { id: 7, name: '配花' }
-        ];
-    }
-
-    updateCategorySelects() {
-        console.log('更新分类下拉菜单，可用分类数量:', this.categories.length);
-
-        const selectIds = ['categoryFilter', 'flowerCategory', 'editFlowerCategory'];
-
-        selectIds.forEach(selectId => {
-            const select = document.getElementById(selectId);
-            if (select) {
-                console.log(`处理下拉菜单: ${selectId}`);
-
-                // 保留当前选中的值
-                const currentValue = select.value;
-
-                // 清空现有选项（除了第一个选项）
-                const firstOption = select.options[0];
-                select.innerHTML = '';
-                if (firstOption) {
-                    select.appendChild(firstOption);
-                } else {
-                    const defaultOption = document.createElement('option');
-                    defaultOption.value = '';
-                    defaultOption.textContent = '选择分类';
-                    select.appendChild(defaultOption);
-                }
-
-                // 添加分类选项
-                this.categories.forEach(category => {
-                    const option = document.createElement('option');
-                    option.value = category.id;
-                    option.textContent = category.name;
-                    select.appendChild(option);
-                });
-
-                // 恢复之前选中的值
-                if (currentValue) {
-                    select.value = currentValue;
-                }
-
-                console.log(`下拉菜单 ${selectId} 更新完成，添加了 ${this.categories.length} 个选项`);
-            } else {
-                console.warn(`未找到下拉菜单: ${selectId}`);
-            }
-        });
-    }
-}
-
 // 鲜花管理主类
 class FlowerManagement {
     constructor() {
@@ -432,13 +331,11 @@ class FlowerManagement {
         this.totalRecords = 0;
         this.filters = {
             search: '',
-            category: '',
             status: '',
             stock: ''
         };
 
         this.imageUploader = new ImageUploader();
-        this.categoryLoader = new CategoryLoader(); // 改为 CategoryLoader
 
         console.log('FlowerManagement initialized');
     }
@@ -454,10 +351,6 @@ class FlowerManagement {
             // 绑定事件
             await this.bindEvents();
             console.log('Events bound');
-
-            // 加载分类数据（仅用于下拉菜单）
-            await this.categoryLoader.loadCategories();
-            console.log('Categories loaded for dropdown');
 
             // 加载统计和鲜花列表
             await this.loadStatistics();
@@ -711,7 +604,6 @@ class FlowerManagement {
                 page: this.currentPage,
                 size: this.pageSize,
                 search: this.filters.search,
-                category: this.filters.category,
                 status: this.filters.status,
                 stock: this.filters.stock
             });
@@ -746,7 +638,7 @@ class FlowerManagement {
         if (flowers.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="9" class="text-center text-muted py-4">
+                    <td colspan="8" class="text-center text-muted py-4">
                         <i class="fas fa-seedling fa-2x mb-2 d-block"></i>
                         暂无鲜花数据
                     </td>
@@ -803,9 +695,6 @@ class FlowerManagement {
                 </div>
             </td>
             <td>
-                <span class="category-badge">${FlowerUtils.escapeHtml(flower.categoryName || '未分类')}</span>
-            </td>
-            <td>
                 <div class="price">¥${parseFloat(flower.price).toFixed(2)}</div>
             </td>
             <td class="stock-cell">${flower.stock}</td>
@@ -847,18 +736,14 @@ class FlowerManagement {
         console.log(`Validating ${type} flower form`);
 
         // 根据type获取对应的表单元素
-        let nameId, categoryId, priceId, stockId;
+        let nameId, priceId, stockId;
 
         if (type === 'add') {
-            // 添加表单使用flower前缀（不带edit）
             nameId = 'flowerName';
-            categoryId = 'flowerCategory';
             priceId = 'flowerPrice';
             stockId = 'flowerStock';
         } else if (type === 'edit') {
-            // 编辑表单使用editFlower前缀
             nameId = 'editFlowerName';
-            categoryId = 'editFlowerCategory';
             priceId = 'editFlowerPrice';
             stockId = 'editFlowerStock';
         } else {
@@ -867,19 +752,17 @@ class FlowerManagement {
         }
 
         const nameElement = document.getElementById(nameId);
-        const categoryElement = document.getElementById(categoryId);
         const priceElement = document.getElementById(priceId);
         const stockElement = document.getElementById(stockId);
 
         console.log('Found elements:', {
             nameElement: nameElement ? 'found' : 'not found',
-            categoryElement: categoryElement ? 'found' : 'not found',
             priceElement: priceElement ? 'found' : 'not found',
             stockElement: stockElement ? 'found' : 'not found'
         });
 
         // 检查元素是否存在
-        if (!nameElement || !categoryElement || !priceElement || !stockElement) {
+        if (!nameElement || !priceElement || !stockElement) {
             console.error('Form elements not found for type:', type);
             FlowerUtils.showMessage('表单元素未找到，请检查HTML结构', 'error');
             return false;
@@ -887,11 +770,10 @@ class FlowerManagement {
 
         // 获取值
         const name = nameElement.value.trim();
-        const category = categoryElement.value;
         const price = priceElement.value;
         const stock = stockElement.value;
 
-        console.log('Form values:', { name, category, price, stock });
+        console.log('Form values:', { name, price, stock });
 
         // 验证名称
         if (!name) {
@@ -903,13 +785,6 @@ class FlowerManagement {
         if (name.length < 2 || name.length > 50) {
             FlowerUtils.showMessage('鲜花名称长度应为2-50个字符', 'error');
             nameElement.focus();
-            return false;
-        }
-
-        // 验证分类
-        if (!category || category === '' || category === '0') {
-            FlowerUtils.showMessage('请选择分类', 'error');
-            categoryElement.focus();
             return false;
         }
 
@@ -946,26 +821,24 @@ class FlowerManagement {
 
         // 直接获取元素值
         const nameElement = document.getElementById('flowerName');
-        const categoryElement = document.getElementById('flowerCategory');
         const priceElement = document.getElementById('flowerPrice');
         const stockElement = document.getElementById('flowerStock');
         const descriptionElement = document.getElementById('flowerDescription');
         const statusElement = document.getElementById('flowerStatus');
 
-        if (!nameElement || !categoryElement || !priceElement || !stockElement || !statusElement) {
+        if (!nameElement || !priceElement || !stockElement || !statusElement) {
             console.error('Required form elements not found');
             FlowerUtils.showMessage('表单数据异常，请刷新页面重试', 'error');
             return;
         }
 
         const name = nameElement.value.trim();
-        const categoryId = parseInt(categoryElement.value);
         const price = parseFloat(priceElement.value);
         const stock = parseInt(stockElement.value);
         const description = descriptionElement ? descriptionElement.value.trim() : '';
         let status = statusElement.value;
 
-        console.log('Form data to send:', { name, categoryId, price, stock, description, status });
+        console.log('Form data to send:', { name, price, stock, description, status });
 
         // 如果库存为0，自动设置为售罄
         if (stock === 0) {
@@ -974,7 +847,6 @@ class FlowerManagement {
 
         // 添加文本字段
         formData.append('name', name);
-        formData.append('categoryId', categoryId);
         formData.append('price', price);
         formData.append('stock', stock);
         formData.append('status', status);
@@ -1081,7 +953,6 @@ class FlowerManagement {
 
         FlowerUtils.setValue('editFlowerId', flower.id);
         FlowerUtils.setValue('editFlowerName', flower.name);
-        FlowerUtils.setValue('editFlowerCategory', flower.categoryId || '');
         FlowerUtils.setValue('editFlowerPrice', flower.price);
         FlowerUtils.setValue('editFlowerStock', flower.stock);
         FlowerUtils.setValue('editFlowerStatus', flower.status || 'AVAILABLE');
@@ -1107,10 +978,9 @@ class FlowerManagement {
         const flowerId = FlowerUtils.getValue('editFlowerId');
         const formData = new FormData();
 
-        // 添加文本字段 - 修复：使用正确的值获取方式
+        // 添加文本字段
         formData.append('id', flowerId);
         formData.append('name', FlowerUtils.getValue('editFlowerName'));
-        formData.append('categoryId', FlowerUtils.getValue('editFlowerCategory'));
         formData.append('price', FlowerUtils.getValue('editFlowerPrice'));
         formData.append('stock', FlowerUtils.getValue('editFlowerStock'));
         formData.append('description', FlowerUtils.getValue('editFlowerDescription'));
@@ -1214,7 +1084,6 @@ class FlowerManagement {
         if (image) image.src = flower.imageUrl || '/images/default-flower.jpg';
 
         document.getElementById('viewFlowerName').textContent = flower.name;
-        document.getElementById('viewFlowerCategory').textContent = flower.categoryName || '未分类';
         document.getElementById('viewFlowerPrice').textContent = '¥' + parseFloat(flower.price).toFixed(2);
         document.getElementById('viewFlowerStock').textContent = flower.stock;
         document.getElementById('viewFlowerCreatedTime').textContent = FlowerUtils.formatDate(flower.createdTime);
@@ -1291,7 +1160,6 @@ class FlowerManagement {
         console.log('Applying filters');
         this.filters = {
             search: FlowerUtils.getValue('searchFilter'),
-            category: FlowerUtils.getValue('categoryFilter'),
             status: FlowerUtils.getValue('statusFilter'),
             stock: FlowerUtils.getValue('stockFilter')
         };
@@ -1302,7 +1170,6 @@ class FlowerManagement {
     resetFilters() {
         console.log('Resetting filters');
         FlowerUtils.setValue('searchFilter', '');
-        FlowerUtils.setValue('categoryFilter', '');
         FlowerUtils.setValue('statusFilter', '');
         FlowerUtils.setValue('stockFilter', '');
         this.applyFilters();
