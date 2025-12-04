@@ -1,8 +1,10 @@
 package com.flower.shop.service;
 
+import com.flower.shop.entity.Category;
 import com.flower.shop.entity.Favorite;
 import com.flower.shop.entity.Flower;
 import com.flower.shop.entity.User;
+import com.flower.shop.repository.CategoryRepository;  // 添加这个导入
 import com.flower.shop.repository.FavoriteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +25,13 @@ public class FavoriteService {
     private FavoriteRepository favoriteRepository;
 
     @Autowired
+    private CategoryRepository categoryRepository;  // 添加CategoryRepository
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private CategoryService categoryService;  // 或者使用CategoryService
 
     // 切换收藏状态
     public boolean toggleFavorite(User user, Flower flower) {
@@ -92,16 +100,57 @@ public class FavoriteService {
                 flower.setName((String) row[1]);
                 flower.setPrice(((Number) row[2]).doubleValue());
 
-                // 注意：这里需要根据实际的查询结果来调整
-                // 如果查询结果返回的是分类名称，可以直接设置oldCategory
-                // 如果返回的是分类ID，需要设置categoryId
-                if (row[3] instanceof String) {
-                    // 假设是分类名称
-                    flower.setOldCategory((String) row[3]);
-                } else if (row[3] instanceof Number) {
-                    // 假设是分类ID，需要设置分类对象
-                    Integer categoryId = ((Number) row[3]).intValue();
-                    flower.setCategoryId(categoryId);
+                // 修复第1处：处理分类信息
+                Category category = null;
+                Integer categoryId = null;
+
+                // 判断row[3]是什么类型的数据
+                if (row[3] != null) {
+                    if (row[3] instanceof Number) {
+                        // 如果是数字，应该是category_id
+                        categoryId = ((Number) row[3]).intValue();
+                    } else if (row[3] instanceof String) {
+                        // 如果是字符串，可能是category_id的字符串形式或者分类名
+                        try {
+                            categoryId = Integer.parseInt((String) row[3]);
+                        } catch (NumberFormatException e) {
+                            // 如果是分类名，我们需要查找对应的ID
+                            String categoryName = (String) row[3];
+                            // 尝试通过名称查找分类
+                            Optional<Category> categoryOpt = categoryRepository.findByName(categoryName);
+                            if (categoryOpt.isPresent()) {
+                                category = categoryOpt.get();
+                            }
+                        }
+                    }
+                }
+
+                // 如果有categoryId但没有category对象，尝试获取
+                if (categoryId != null && category == null) {
+                    try {
+                        Optional<Category> categoryOpt = categoryRepository.findById(categoryId);
+                        if (categoryOpt.isPresent()) {
+                            category = categoryOpt.get();
+                        } else {
+                            // 如果没有找到，创建一个最小化的Category对象
+                            category = new Category(categoryId);
+                            // 如果需要名称，可以尝试获取
+                            // category.setName("未知分类");
+                        }
+                    } catch (Exception e) {
+                        logger.warn("获取分类信息失败，ID: {}", categoryId, e);
+                        category = new Category(categoryId);
+                    }
+                }
+
+                // 设置分类到flower
+                if (category != null) {
+                    flower.setCategory(category);
+                } else {
+                    // 如果没有分类信息，设置一个默认分类
+                    Category defaultCategory = new Category(1);
+                    defaultCategory.setName("玫瑰"); // 默认设为玫瑰分类
+                    flower.setCategory(defaultCategory);
                 }
 
                 flower.setImageUrl((String) row[4]);
@@ -130,8 +179,9 @@ public class FavoriteService {
 
                 flowers.add(flower);
 
-                logger.debug("映射鲜花数据 - ID: {}, 名称: {}, 平均分: {}, 评论数: {}",
-                        flower.getId(), flower.getName(), flower.getAverageRating(), flower.getReviewCount());
+                logger.debug("映射鲜花数据 - ID: {}, 名称: {}, 分类: {}, 平均分: {}, 评论数: {}",
+                        flower.getId(), flower.getName(), flower.getCategoryName(),
+                        flower.getAverageRating(), flower.getReviewCount());
 
             } catch (Exception e) {
                 logger.error("映射鲜花数据失败，行数据: {}", java.util.Arrays.toString(row), e);

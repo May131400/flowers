@@ -21,13 +21,8 @@ public class Flower {
 
     private String name;
 
-    // 旧的分类字段，保持兼容
-    @Column(name = "old_category")
-    private String oldCategory;
-
-    // 新的分类关联字段
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "category_id")
+    @JoinColumn(name = "category_id", nullable = false)
     @JsonIgnoreProperties({"flowers", "hibernateLazyInitializer", "handler"})
     private Category category;
 
@@ -55,7 +50,6 @@ public class Flower {
     @Column(name = "review_count")
     private Integer reviewCount;
 
-    // 使用枚举映射
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private FlowerStatus status;
@@ -70,14 +64,13 @@ public class Flower {
         this.averageRating = 0.0;
     }
 
-    // 获取分类名称（兼容新旧结构）
+    // 获取分类名称
     @Transient
     public String getCategoryName() {
         if (category != null && category.getName() != null) {
             return category.getName();
         }
-        // 如果没有category对象，尝试从oldCategory获取
-        return oldCategory != null ? oldCategory : "未分类";
+        return "未分类";
     }
 
     // 获取分类ID
@@ -87,18 +80,6 @@ public class Flower {
             return category.getId();
         }
         return null;
-    }
-
-    // 设置分类ID（用于表单提交）
-    public void setCategoryId(Integer categoryId) {
-        if (categoryId != null && categoryId > 0) {
-            if (this.category == null) {
-                this.category = new Category();
-            }
-            this.category.setId(categoryId);
-        } else {
-            this.category = null;
-        }
     }
 
     public void setStatus(String status) {
@@ -126,7 +107,6 @@ public class Flower {
         return this.stock;
     }
 
-    // 添加toString方法便于调试
     @Override
     public String toString() {
         return "Flower{" +
@@ -138,6 +118,4 @@ public class Flower {
                 ", status=" + status +
                 '}';
     }
-
-
 }

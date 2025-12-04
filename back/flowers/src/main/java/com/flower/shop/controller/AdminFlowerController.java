@@ -4,6 +4,7 @@ import com.flower.shop.entity.Category;
 import com.flower.shop.entity.Flower;
 import com.flower.shop.entity.FlowerStatus;
 import com.flower.shop.entity.User;
+import com.flower.shop.service.CategoryService;
 import com.flower.shop.service.FlowerService;
 import com.flower.shop.service.OrderService;
 import org.slf4j.Logger;
@@ -43,6 +44,9 @@ public class AdminFlowerController {
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private CategoryService categoryService;
 
     // 检查管理员权限
     private boolean checkAdminPermission(HttpSession session) {
@@ -362,9 +366,9 @@ public class AdminFlowerController {
             Flower flower = new Flower();
             flower.setName(name);
 
-            // 设置分类
-            Category category = new Category();
-            category.setId(categoryId);
+            // 设置分类 - 从数据库获取Category实体
+            Category category = categoryService.getCategoryById(categoryId)
+                    .orElseThrow(() -> new RuntimeException("分类不存在，ID: " + categoryId));
             flower.setCategory(category);
 
             flower.setPrice(price);
@@ -439,7 +443,14 @@ public class AdminFlowerController {
 
             // 更新字段
             if (name != null) flower.setName(name);
-            if (categoryId != null) flower.setCategoryId(categoryId);
+
+            // 修复：正确处理分类更新
+            if (categoryId != null && categoryId > 0) {
+                Category newCategory = categoryService.getCategoryById(categoryId)
+                        .orElseThrow(() -> new RuntimeException("分类不存在，ID: " + categoryId));
+                flower.setCategory(newCategory);
+            }
+
             if (price != null) flower.setPrice(price);
             if (stock != null) flower.setStock(stock);
             if (description != null) flower.setDescription(description);
@@ -714,7 +725,6 @@ public class AdminFlowerController {
     }
 
     // 注释掉使用 flowerRepository 的方法，或者如果你需要在 Controller 中使用 repository，可以添加注入
-    // 暂时注释掉这个方法，因为它使用了未定义的 flowerRepository
     /*
     // 添加新的Controller方法来获取分类商品数量
     @GetMapping("/flowers/category-counts")

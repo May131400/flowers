@@ -1,5 +1,6 @@
 package com.flower.shop.service;
 
+import com.flower.shop.entity.Category;
 import com.flower.shop.entity.Flower;
 import com.flower.shop.entity.FlowerStatus;
 import com.flower.shop.repository.FlowerRepository;
@@ -15,7 +16,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class FlowerService {
@@ -24,6 +24,9 @@ public class FlowerService {
 
     @Autowired
     private FlowerRepository flowerRepository;
+
+    @Autowired
+    private CategoryService categoryService; // 添加CategoryService依赖
 
     // ================== 用户端方法 ==================
 
@@ -93,7 +96,6 @@ public class FlowerService {
             return Page.empty(pageable);
         }
     }
-
 
     /**
      * 用户端：获取所有分类
@@ -188,8 +190,15 @@ public class FlowerService {
         }
     }
 
+    @Transactional
     public Flower save(Flower flower) {
         try {
+            // 关键：确保Category是托管实体
+            if (flower.getCategory() != null && flower.getCategory().getId() != null) {
+                Category managedCategory = categoryService.getCategoryById(flower.getCategory().getId())
+                        .orElseThrow(() -> new RuntimeException("分类不存在，ID: " + flower.getCategory().getId()));
+                flower.setCategory(managedCategory);
+            }
             return flowerRepository.save(flower);
         } catch (Exception e) {
             logger.error("保存鲜花失败", e);
@@ -219,7 +228,7 @@ public class FlowerService {
             if (flower.getStatus() == null) {
                 flower.setStatus(FlowerStatus.AVAILABLE);
             }
-            return flowerRepository.save(flower);
+            return save(flower); // 使用修改后的save方法
         } catch (Exception e) {
             logger.error("创建鲜花失败", e);
             throw new RuntimeException("创建鲜花失败: " + e.getMessage());
@@ -231,7 +240,7 @@ public class FlowerService {
             if (!flowerRepository.findById(flower.getId()).isPresent()) {
                 throw new RuntimeException("鲜花不存在，ID: " + flower.getId());
             }
-            return flowerRepository.save(flower);
+            return save(flower); // 使用修改后的save方法
         } catch (Exception e) {
             logger.error("更新鲜花失败", e);
             throw new RuntimeException("更新鲜花失败: " + e.getMessage());
