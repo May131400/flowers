@@ -1,5 +1,6 @@
 package com.flower.shop.controller;
 
+import com.flower.shop.entity.Category;
 import com.flower.shop.entity.Flower;
 import com.flower.shop.entity.FlowerStatus;
 import com.flower.shop.entity.User;
@@ -8,6 +9,10 @@ import com.flower.shop.service.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+
 
 @Controller
 @RequestMapping("/admin")
@@ -160,28 +166,22 @@ public class AdminFlowerController {
         }
 
         try {
-            List<Flower> allFlowers = flowerService.getAllFlowers();
+            Page<Flower> flowerPage;
+            Pageable pageable = PageRequest.of(page - 1, size);
 
-            // 应用筛选
-            List<Flower> filteredFlowers = allFlowers.stream()
-                    .filter(flower -> {
-                        if (search != null && !search.trim().isEmpty()) {
-                            String keyword = search.toLowerCase();
-                            return flower.getName().toLowerCase().contains(keyword) ||
-                                    (flower.getDescription() != null && flower.getDescription().toLowerCase().contains(keyword));
-                        }
-                        return true;
-                    })
-                    .filter(flower -> {
-                        // 分类筛选（同时支持旧分类名和新分类ID）
-                        if (category != null && !category.trim().isEmpty()) {
-                            return category.equals(flower.getCategoryName());
-                        }
-                        if (categoryId != null) {
-                            return categoryId.equals(flower.getCategoryId());
-                        }
-                        return true;
-                    })
+            // 根据筛选条件选择不同的查询方法
+            if (search != null && !search.trim().isEmpty()) {
+                flowerPage = flowerService.searchFlowers(search, pageable);
+            } else if (category != null && !category.trim().isEmpty()) {
+                flowerPage = flowerService.getFlowersByCategory(category, pageable);
+            } else if (categoryId != null) {
+                flowerPage = flowerService.getFlowersByCategoryId(categoryId, pageable);
+            } else {
+                flowerPage = flowerService.getAllFlowers(pageable);
+            }
+
+            // 获取数据后再在内存中应用状态和库存筛选
+            List<Flower> filteredFlowers = flowerPage.getContent().stream()
                     .filter(flower -> {
                         if (status != null && !status.trim().isEmpty()) {
                             FlowerStatus flowerStatus = flower.getStatus();
@@ -194,34 +194,24 @@ public class AdminFlowerController {
                     .filter(flower -> {
                         if (stock != null && !stock.trim().isEmpty()) {
                             if (flower.getStock() == null) return false;
-
                             switch (stock) {
-                                case "low":
-                                    return flower.getStock() < 10;
-                                case "normal":
-                                    return flower.getStock() >= 10 && flower.getStock() <= 100;
-                                case "out":
-                                    return flower.getStock() == 0;
-                                default:
-                                    return true;
+                                case "low": return flower.getStock() < 10;
+                                case "normal": return flower.getStock() >= 10 && flower.getStock() <= 100;
+                                case "out": return flower.getStock() == 0;
+                                default: return true;
                             }
                         }
                         return true;
                     })
                     .collect(Collectors.toList());
 
-            // 分页逻辑
-            int start = (page - 1) * size;
-            int end = Math.min(start + size, filteredFlowers.size());
-            List<Flower> paginatedFlowers;
-            if (start < filteredFlowers.size()) {
-                paginatedFlowers = filteredFlowers.subList(start, end);
-            } else {
-                paginatedFlowers = Collections.emptyList();
-            }
+            // 为每个鲜花获取分类信息（因为分页查询没有带分类信息）
+            filteredFlowers = filteredFlowers.stream()
+                    .map(flower -> flowerService.getFlowerById(flower.getId()).orElse(flower))
+                    .collect(Collectors.toList());
 
-            // 格式化日期
-            List<Map<String, Object>> flowerList = paginatedFlowers.stream().map(flower -> {
+            // 转换为前端需要的格式
+            List<Map<String, Object>> flowerList = filteredFlowers.stream().map(flower -> {
                 Map<String, Object> flowerMap = new HashMap<>();
                 flowerMap.put("id", flower.getId());
                 flowerMap.put("name", flower.getName());
@@ -233,7 +223,6 @@ public class AdminFlowerController {
                 flowerMap.put("status", flower.getStatus());
                 flowerMap.put("imageUrl", flower.getImageUrl());
 
-                // 格式化创建时间
                 if (flower.getCreatedTime() != null) {
                     flowerMap.put("createdTime",
                             flower.getCreatedTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
@@ -246,7 +235,7 @@ public class AdminFlowerController {
 
             result.put("success", true);
             result.put("flowers", flowerList);
-            result.put("totalCount", filteredFlowers.size());
+            result.put("totalCount", filteredFlowers.size()); // 注意：这里是筛选后的数量
             result.put("currentPage", page);
             result.put("pageSize", size);
 
@@ -311,18 +300,19 @@ public class AdminFlowerController {
         return ResponseEntity.ok(result);
     }
 
-    // 创建鲜花（支持文件上传）- 修改为接收categoryId参数
+    // 创建鲜花（支持文件上传）
     @PostMapping("/flowers")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> createFlower(
             @RequestParam String name,
-            @RequestParam(required = false) Integer categoryId, // 改为Integer类型
+            @RequestParam Integer categoryId, // 改为必需
             @RequestParam Double price,
             @RequestParam Long stock,
             @RequestParam(required = false) String description,
             @RequestParam String status,
             @RequestParam(required = false) MultipartFile imageFile,
             @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String useDefaultImage,
             HttpSession session) {
 
         Map<String, Object> result = new HashMap<>();
@@ -334,10 +324,42 @@ public class AdminFlowerController {
         }
 
         try {
+            logger.info("创建鲜花参数: name={}, categoryId={}, price={}, stock={}, status={}",
+                    name, categoryId, price, stock, status);
+
+            // 验证参数
+            if (name == null || name.trim().isEmpty()) {
+                result.put("success", false);
+                result.put("message", "鲜花名称不能为空");
+                return ResponseEntity.ok(result);
+            }
+
+            if (categoryId == null || categoryId <= 0) {
+                result.put("success", false);
+                result.put("message", "请选择有效的分类");
+                return ResponseEntity.ok(result);
+            }
+
+            if (price == null || price <= 0) {
+                result.put("success", false);
+                result.put("message", "请输入有效的价格");
+                return ResponseEntity.ok(result);
+            }
+
+            if (stock == null || stock < 0) {
+                result.put("success", false);
+                result.put("message", "请输入有效的库存数量");
+                return ResponseEntity.ok(result);
+            }
+
             Flower flower = new Flower();
             flower.setName(name);
-            // 使用setCategoryId()方法设置分类
-            flower.setCategoryId(categoryId);
+
+            // 设置分类
+            Category category = new Category();
+            category.setId(categoryId);
+            flower.setCategory(category);
+
             flower.setPrice(price);
             flower.setStock(stock);
             flower.setDescription(description);
@@ -350,19 +372,21 @@ public class AdminFlowerController {
                 flower.setStatus(FlowerStatus.fromDbValue(status));
             }
 
-            // 处理图片上传
+            // 处理图片
             String finalImageUrl = handleImageUpload(imageFile, imageUrl);
             if (finalImageUrl != null) {
                 flower.setImageUrl(finalImageUrl);
+            } else if ("true".equals(useDefaultImage)) {
+                flower.setImageUrl("/images/default-flower.jpg");
             }
 
-            flower.setCreatedTime(LocalDateTime.now());
-            flower.setUpdatedTime(LocalDateTime.now());
-
             Flower createdFlower = flowerService.save(flower);
+
             result.put("success", true);
             result.put("message", "鲜花创建成功");
             result.put("flower", createdFlower);
+
+            logger.info("鲜花创建成功: id={}, name={}", createdFlower.getId(), createdFlower.getName());
         } catch (Exception e) {
             logger.error("创建鲜花失败", e);
             result.put("success", false);
@@ -372,19 +396,20 @@ public class AdminFlowerController {
         return ResponseEntity.ok(result);
     }
 
-    // 更新鲜花（支持文件上传）- 修改为接收categoryId参数
+    // 更新鲜花（支持文件上传）
     @PutMapping("/flowers/{id}")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateFlower(
             @PathVariable Long id,
             @RequestParam(required = false) String name,
-            @RequestParam(required = false) Integer categoryId, // 改为Integer类型
+            @RequestParam(value = "categoryId", required = false) Integer categoryId,
             @RequestParam(required = false) Double price,
             @RequestParam(required = false) Long stock,
             @RequestParam(required = false) String description,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) MultipartFile imageFile,
             @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String useDefaultImage,
             HttpSession session) {
 
         Map<String, Object> result = new HashMap<>();
@@ -426,8 +451,10 @@ public class AdminFlowerController {
                 if (finalImageUrl != null) {
                     flower.setImageUrl(finalImageUrl);
                 }
-            } else if (imageUrl != null) {
+            } else if (imageUrl != null && !imageUrl.isEmpty()) {
                 flower.setImageUrl(imageUrl);
+            } else if ("true".equals(useDefaultImage)) {
+                flower.setImageUrl("/images/default-flower.jpg");
             }
 
             flower.setUpdatedTime(LocalDateTime.now());

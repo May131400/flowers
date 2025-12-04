@@ -76,7 +76,8 @@ public class Flower {
         if (category != null && category.getName() != null) {
             return category.getName();
         }
-        return oldCategory;
+        // 如果没有category对象，尝试从oldCategory获取
+        return oldCategory != null ? oldCategory : "未分类";
     }
 
     // 获取分类ID
@@ -90,10 +91,13 @@ public class Flower {
 
     // 设置分类ID（用于表单提交）
     public void setCategoryId(Integer categoryId) {
-        if (categoryId != null) {
-            Category newCategory = new Category();
-            newCategory.setId(categoryId);
-            this.category = newCategory;
+        if (categoryId != null && categoryId > 0) {
+            if (this.category == null) {
+                this.category = new Category();
+            }
+            this.category.setId(categoryId);
+        } else {
+            this.category = null;
         }
     }
 
@@ -134,4 +138,6 @@ public class Flower {
                 ", status=" + status +
                 '}';
     }
+
+
 }

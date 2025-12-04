@@ -36,7 +36,6 @@ public class FlowerService {
                     FlowerStatus.AVAILABLE,
                     FlowerStatus.SOLD_OUT
             );
-            logger.info("查询在售和售罄状态鲜花，状态列表: {}", availableStatuses);
             return flowerRepository.findByStatusIn(availableStatuses, pageable);
         } catch (Exception e) {
             logger.error("获取可购买鲜花列表失败", e);
@@ -54,7 +53,7 @@ public class FlowerService {
                     FlowerStatus.SOLD_OUT
             );
             logger.info("按分类查询在售和售罄状态鲜花，分类: {}, 状态列表: {}", category, availableStatuses);
-            return flowerRepository.findByCategoryAndStatusIn(category, availableStatuses, pageable);
+            return flowerRepository.findByCategoryNameAndStatusIn(category, availableStatuses, pageable);
         } catch (Exception e) {
             logger.error("按分类获取可购买鲜花失败: category={}", category, e);
             return Page.empty(pageable);
@@ -62,7 +61,7 @@ public class FlowerService {
     }
 
     /**
-     * 用户端：按分类ID获取在售和售罄状态的鲜花（新增方法）
+     * 用户端：按分类ID获取在售和售罄状态的鲜花
      */
     public Page<Flower> getAvailableFlowersByCategoryId(Integer categoryId, Pageable pageable) {
         try {
@@ -71,7 +70,6 @@ public class FlowerService {
                     FlowerStatus.SOLD_OUT
             );
             logger.info("按分类ID查询在售和售罄状态鲜花，分类ID: {}, 状态列表: {}", categoryId, availableStatuses);
-            // 假设flowerRepository有findByCategoryIdAndStatusIn方法
             return flowerRepository.findByCategoryIdAndStatusIn(categoryId, availableStatuses, pageable);
         } catch (Exception e) {
             logger.error("按分类ID获取可购买鲜花失败: categoryId={}", categoryId, e);
@@ -96,12 +94,6 @@ public class FlowerService {
         }
     }
 
-    /**
-     * 用户端：获取单个鲜花详情
-     */
-    public Optional<Flower> getFlowerById(Long id) {
-        return flowerRepository.findById(id);
-    }
 
     /**
      * 用户端：获取所有分类
@@ -145,6 +137,13 @@ public class FlowerService {
         return countActiveFlowers();
     }
 
+    /**
+     * 用户端：获取单个鲜花详情
+     */
+    public Optional<Flower> getFlowerById(Long id) {
+        return flowerRepository.findByIdWithCategory(id);
+    }
+
     // ================== 管理员端方法 ==================
 
     /**
@@ -152,7 +151,7 @@ public class FlowerService {
      */
     public List<Flower> getAllFlowers() {
         try {
-            return flowerRepository.findAll();
+            return flowerRepository.findAllWithCategory();
         } catch (Exception e) {
             logger.error("获取所有鲜花失败", e);
             return Collections.emptyList();
@@ -166,82 +165,16 @@ public class FlowerService {
         return flowerRepository.findAll(pageable);
     }
 
-    /**
-     * 管理员端：按分类获取所有状态鲜花
-     */
     public Page<Flower> getFlowersByCategory(String category, Pageable pageable) {
-        return flowerRepository.findByCategory(category, pageable);
+        return flowerRepository.findByCategoryName(category, pageable);
     }
 
-    /**
-     * 管理员端：按分类ID获取所有状态鲜花（新增方法）
-     */
     public Page<Flower> getFlowersByCategoryId(Integer categoryId, Pageable pageable) {
         return flowerRepository.findByCategoryId(categoryId, pageable);
     }
 
-    /**
-     * 管理员端：搜索所有状态鲜花
-     */
     public Page<Flower> searchFlowers(String keyword, Pageable pageable) {
         return flowerRepository.searchFlowers(keyword, pageable);
-    }
-
-    /**
-     * 管理员端：带筛选条件的查询 - 新增支持分类ID筛选
-     */
-    public List<Flower> findFlowersWithFilters(String search, String category, Integer categoryId, String status, String stockFilter) {
-        List<Flower> allFlowers = getAllFlowers();
-
-        return allFlowers.stream()
-                .filter(flower -> {
-                    if (search != null && !search.trim().isEmpty()) {
-                        String keyword = search.toLowerCase();
-                        return flower.getName().toLowerCase().contains(keyword) ||
-                                (flower.getDescription() != null && flower.getDescription().toLowerCase().contains(keyword));
-                    }
-                    return true;
-                })
-                .filter(flower -> {
-                    // 同时支持旧分类名和新分类ID筛选
-                    if (category != null && !category.trim().isEmpty()) {
-                        return category.equals(flower.getCategoryName());
-                    }
-                    if (categoryId != null) {
-                        return categoryId.equals(flower.getCategoryId());
-                    }
-                    return true;
-                })
-                .filter(flower -> {
-                    if (status != null && !status.trim().isEmpty()) {
-                        try {
-                            FlowerStatus filterStatus = FlowerStatus.fromDbValue(status);
-                            return filterStatus.equals(flower.getStatus());
-                        } catch (IllegalArgumentException e) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .filter(flower -> {
-                    if (stockFilter != null && !stockFilter.trim().isEmpty()) {
-                        Long stock = flower.getStock();
-                        if (stock == null) return false;
-
-                        switch (stockFilter) {
-                            case "low":
-                                return stock < 10;
-                            case "normal":
-                                return stock >= 10 && stock <= 100;
-                            case "out":
-                                return stock == 0;
-                            default:
-                                return true;
-                        }
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
     }
 
     // ================== 公共方法 ==================
@@ -277,7 +210,7 @@ public class FlowerService {
     }
 
     public Flower getFlowerByIdOrThrow(Long id) {
-        return flowerRepository.findById(id)
+        return flowerRepository.findByIdWithCategory(id)
                 .orElseThrow(() -> new RuntimeException("鲜花不存在，ID: " + id));
     }
 

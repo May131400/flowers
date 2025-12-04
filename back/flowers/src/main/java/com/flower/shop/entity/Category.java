@@ -1,9 +1,7 @@
 package com.flower.shop.entity;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -15,10 +13,6 @@ import java.util.List;
 @Getter
 @Entity
 @Table(name = "categories")
-@JsonIdentityInfo(
-        generator = ObjectIdGenerators.PropertyGenerator.class,
-        property = "id"
-)
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Category {
 
@@ -44,35 +38,62 @@ public class Category {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
 
-    // 使用 @JsonBackReference 避免循环引用
+    // 使用@JsonIgnore完全忽略这个属性，避免循环引用
+    @JsonIgnore
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
-    @JsonBackReference  // 这一端不会被序列化
     private List<Flower> flowers;
 
-    // 构造方法
+    // 空构造方法
     public Category() {}
+
+    // 用于快速创建分类的构造方法
+    public Category(Integer id) {
+        this.id = id;
+    }
 
     public Category(String name) {
         this.name = name;
     }
 
-    public Category(Integer id) {
+    public Category(Integer id, String name) {
         this.id = id;
+        this.name = name;
     }
 
-    // 获取鲜花数量
+    // 获取鲜花数量（非持久化字段）
     @Transient
     public Integer getFlowerCount() {
         return flowers != null ? flowers.size() : 0;
     }
 
+    // 预持久化回调
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+        if (updatedAt == null) {
+            updatedAt = LocalDateTime.now();
+        }
+        if (sortOrder == null) {
+            sortOrder = 0;
+        }
+        if (isActive == null) {
+            isActive = true;
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    // toString方法
     @Override
     public String toString() {
         return "Category{" +
                 "id=" + id +
                 ", name='" + name + '\'' +
-                ", description='" + description + '\'' +
-                ", flowerCount=" + getFlowerCount() +
                 '}';
     }
 }
