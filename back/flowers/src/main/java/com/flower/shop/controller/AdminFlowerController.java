@@ -149,7 +149,7 @@ public class AdminFlowerController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getFlowersList(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "8") int size,
+            @RequestParam(defaultValue = "5") int size, // 改为5，匹配前端
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) Integer categoryId,
@@ -233,11 +233,18 @@ public class AdminFlowerController {
                 return flowerMap;
             }).collect(Collectors.toList());
 
+            // 关键修改：返回数据库中的总记录数，而不是筛选后的数量
+            long totalElements = flowerPage.getTotalElements();
+
             result.put("success", true);
             result.put("flowers", flowerList);
-            result.put("totalCount", filteredFlowers.size()); // 注意：这里是筛选后的数量
+            result.put("totalCount", totalElements); // 改为数据库总数
             result.put("currentPage", page);
             result.put("pageSize", size);
+
+            // 添加调试信息
+            logger.info("分页信息 - page: {}, size: {}, totalElements: {}, filteredCount: {}",
+                    page, size, totalElements, filteredFlowers.size());
 
         } catch (Exception e) {
             logger.error("获取鲜花列表失败", e);

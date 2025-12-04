@@ -1,6 +1,5 @@
 /**
- * 鲜花管理系统 - 完全重构版本
- * 修复版本：修复表单验证、分页和编辑功能
+ * 鲜花管理系统 - 修复版本
  */
 
 // 全局变量
@@ -288,8 +287,6 @@ class ImageUploader {
         const uploadId = type === 'add' ? 'addImageUpload' : 'editImageUpload';
         const urlInputId = type === 'add' ? 'addImageUrl' : 'editImageUrl';
 
-        console.log('Element IDs:', { previewId, placeholderId, buttonsId, fileInputId, uploadId, urlInputId });
-
         const preview = document.getElementById(previewId);
         const placeholder = document.getElementById(placeholderId);
         const buttons = document.getElementById(buttonsId);
@@ -297,43 +294,28 @@ class ImageUploader {
         const upload = document.getElementById(uploadId);
         const urlInput = document.getElementById(urlInputId);
 
-        console.log('Found elements:', {
-            preview: preview ? 'found' : 'not found',
-            placeholder: placeholder ? 'found' : 'not found',
-            buttons: buttons ? 'found' : 'not found',
-            fileInput: fileInput ? 'found' : 'not found',
-            upload: upload ? 'found' : 'not found',
-            urlInput: urlInput ? 'found' : 'not found'
-        });
-
         if (preview) {
-            console.log('Hiding preview');
             preview.style.display = 'none';
             preview.src = '';
         }
 
         if (placeholder) {
-            console.log('Showing placeholder');
             placeholder.style.display = 'block';
         }
 
         if (buttons) {
-            console.log('Hiding buttons');
             buttons.style.display = 'none';
         }
 
         if (fileInput) {
-            console.log('Clearing file input');
             fileInput.value = '';
         }
 
         if (upload) {
-            console.log('Removing has-image class');
             upload.classList.remove('has-image');
         }
 
         if (urlInput) {
-            console.log('Clearing URL input');
             urlInput.value = '';
         }
 
@@ -999,19 +981,34 @@ class FlowerManagement {
         return row;
     }
 
-    // 修改表单验证方法，确保能正确找到编辑表单元素
     validateFlowerForm(type) {
         console.log(`Validating ${type} flower form`);
 
-        // 修复：统一元素ID的获取方式
-        const prefix = type === 'add' ? '' : 'edit';
+        // 根据type获取对应的表单元素
+        let nameId, categoryId, priceId, stockId;
 
-        const nameElement = document.getElementById(`${prefix}FlowerName`);
-        const categoryElement = document.getElementById(`${prefix}FlowerCategory`);
-        const priceElement = document.getElementById(`${prefix}FlowerPrice`);
-        const stockElement = document.getElementById(`${prefix}FlowerStock`);
+        if (type === 'add') {
+            // 添加表单使用flower前缀（不带edit）
+            nameId = 'flowerName';
+            categoryId = 'flowerCategory';
+            priceId = 'flowerPrice';
+            stockId = 'flowerStock';
+        } else if (type === 'edit') {
+            // 编辑表单使用editFlower前缀
+            nameId = 'editFlowerName';
+            categoryId = 'editFlowerCategory';
+            priceId = 'editFlowerPrice';
+            stockId = 'editFlowerStock';
+        } else {
+            console.error('Invalid form type:', type);
+            return false;
+        }
 
-        console.log(`Looking for elements with prefix: ${prefix}`);
+        const nameElement = document.getElementById(nameId);
+        const categoryElement = document.getElementById(categoryId);
+        const priceElement = document.getElementById(priceId);
+        const stockElement = document.getElementById(stockId);
+
         console.log('Found elements:', {
             nameElement: nameElement ? 'found' : 'not found',
             categoryElement: categoryElement ? 'found' : 'not found',
@@ -1022,15 +1019,6 @@ class FlowerManagement {
         // 检查元素是否存在
         if (!nameElement || !categoryElement || !priceElement || !stockElement) {
             console.error('Form elements not found for type:', type);
-            // 列出所有可能的相关元素进行调试
-            const allIds = [
-                'flowerName', 'editFlowerName', 'flowerCategory', 'editFlowerCategory',
-                'flowerPrice', 'editFlowerPrice', 'flowerStock', 'editFlowerStock'
-            ];
-            allIds.forEach(id => {
-                const el = document.getElementById(id);
-                console.log(`${id}: ${el ? 'exists' : 'not found'}`);
-            });
             FlowerUtils.showMessage('表单元素未找到，请检查HTML结构', 'error');
             return false;
         }
@@ -1229,7 +1217,6 @@ class FlowerManagement {
     populateEditForm(flower) {
         console.log('Populating edit form for flower:', flower.name);
 
-        // 修复：使用正确的元素ID
         FlowerUtils.setValue('editFlowerId', flower.id);
         FlowerUtils.setValue('editFlowerName', flower.name);
         FlowerUtils.setValue('editFlowerCategory', flower.categoryId || '');
@@ -1461,45 +1448,60 @@ class FlowerManagement {
 
     updatePagination(totalCount) {
         const pagination = document.getElementById('paginationContainer');
-        if (!pagination) return;
+        if (!pagination) {
+            console.error('Pagination container not found');
+            return;
+        }
+
+        console.log('Updating pagination, totalCount:', totalCount, 'pageSize:', this.pageSize);
 
         const totalPages = Math.ceil(totalCount / this.pageSize);
+        console.log('Total pages calculated:', totalPages);
+
         if (totalPages <= 0) {
             pagination.innerHTML = '';
             return;
         }
 
+        // 更新记录显示
         const startRecord = (this.currentPage - 1) * this.pageSize + 1;
         const endRecord = Math.min(this.currentPage * this.pageSize, totalCount);
 
-        document.getElementById('startRecord').textContent = startRecord;
-        document.getElementById('endRecord').textContent = endRecord;
-        document.getElementById('totalRecords').textContent = totalCount;
+        const startElement = document.getElementById('startRecord');
+        const endElement = document.getElementById('endRecord');
+        const totalElement = document.getElementById('totalRecords');
 
+        if (startElement) startElement.textContent = startRecord;
+        if (endElement) endElement.textContent = endRecord;
+        if (totalElement) totalElement.textContent = totalCount;
+
+        // 清空分页
         pagination.innerHTML = '';
 
         // 添加上一页按钮
-        const prevLi = document.createElement('li');
-        prevLi.className = `page-item ${this.currentPage === 1 ? 'disabled' : ''}`;
-        const prevLink = document.createElement('a');
-        prevLink.className = 'page-link';
-        prevLink.href = '#';
-        prevLink.dataset.page = this.currentPage - 1;
-        prevLink.innerHTML = '<i class="fas fa-angle-left"></i>';
-        prevLink.title = '上一页';
-        prevLi.appendChild(prevLink);
-        pagination.appendChild(prevLi);
-
-        // 添加页码按钮
-        const maxVisiblePages = 5;
-        let startPage = Math.max(1, this.currentPage - Math.floor(maxVisiblePages / 2));
-        let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-
-        if (endPage - startPage < maxVisiblePages - 1) {
-            startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        if (this.currentPage > 1) {
+            const prevLi = document.createElement('li');
+            prevLi.className = 'page-item';
+            const prevLink = document.createElement('a');
+            prevLink.className = 'page-link';
+            prevLink.href = '#';
+            prevLink.dataset.page = this.currentPage - 1;
+            prevLink.innerHTML = '<i class="fas fa-angle-left"></i>';
+            prevLink.title = '上一页';
+            prevLi.appendChild(prevLink);
+            pagination.appendChild(prevLi);
+        } else {
+            const prevLi = document.createElement('li');
+            prevLi.className = 'page-item disabled';
+            const prevSpan = document.createElement('span');
+            prevSpan.className = 'page-link';
+            prevSpan.innerHTML = '<i class="fas fa-angle-left"></i>';
+            prevLi.appendChild(prevSpan);
+            pagination.appendChild(prevLi);
         }
 
-        for (let i = startPage; i <= endPage; i++) {
+        // 添加页码按钮
+        for (let i = 1; i <= totalPages; i++) {
             const li = document.createElement('li');
             li.className = `page-item ${i === this.currentPage ? 'active' : ''}`;
             const link = document.createElement('a');
@@ -1512,31 +1514,28 @@ class FlowerManagement {
         }
 
         // 添加下一页按钮
-        const nextLi = document.createElement('li');
-        nextLi.className = `page-item ${this.currentPage === totalPages ? 'disabled' : ''}`;
-        const nextLink = document.createElement('a');
-        nextLink.className = 'page-link';
-        nextLink.href = '#';
-        nextLink.dataset.page = this.currentPage + 1;
-        nextLink.innerHTML = '<i class="fas fa-angle-right"></i>';
-        nextLink.title = '下一页';
-        nextLi.appendChild(nextLink);
-        pagination.appendChild(nextLi);
-    }
+        if (this.currentPage < totalPages) {
+            const nextLi = document.createElement('li');
+            nextLi.className = 'page-item';
+            const nextLink = document.createElement('a');
+            nextLink.className = 'page-link';
+            nextLink.href = '#';
+            nextLink.dataset.page = this.currentPage + 1;
+            nextLink.innerHTML = '<i class="fas fa-angle-right"></i>';
+            nextLink.title = '下一页';
+            nextLi.appendChild(nextLink);
+            pagination.appendChild(nextLi);
+        } else {
+            const nextLi = document.createElement('li');
+            nextLi.className = 'page-item disabled';
+            const nextSpan = document.createElement('span');
+            nextSpan.className = 'page-link';
+            nextSpan.innerHTML = '<i class="fas fa-angle-right"></i>';
+            nextLi.appendChild(nextSpan);
+            pagination.appendChild(nextLi);
+        }
 
-    createPageLink(page, content, title = '', disabled = false, active = false) {
-        const li = document.createElement('li');
-        li.className = `page-item ${disabled ? 'disabled' : ''} ${active ? 'active' : ''}`;
-
-        const a = document.createElement('a');
-        a.className = 'page-link';
-        a.href = '#';
-        a.dataset.page = page;
-        if (title) a.title = title;
-        a.innerHTML = content;
-
-        li.appendChild(a);
-        return li;
+        console.log('Pagination updated with', totalPages, 'pages');
     }
 
     getStatusBadge(status) {
