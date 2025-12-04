@@ -48,7 +48,7 @@
     <nav class="admin-navbar">
         <div class="admin-navbar-left">
             <h4 class="mb-0">
-                <i class="fas fa-tags me-2"></i>分类管理
+                <i class="fas fa-tags me-2"></i>鲜花分类管理
             </h4>
         </div>
         <div class="admin-navbar-right">
@@ -186,42 +186,31 @@
             <!-- 消息提示容器 -->
             <div id="alertContainer"></div>
 
-            <!-- 批量操作按钮 -->
-            <div id="batchOperationSection" class="mb-3" style="display: none;">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="selectAllCategories">
-                        <label class="form-check-label small" for="selectAllCategories">
-                            全选
-                        </label>
-                    </div>
-                    <button class="btn btn-sm btn-outline-secondary" id="batchEnableBtn" title="启用选中">
-                        <i class="fas fa-toggle-on me-1"></i>启用
-                    </button>
-                    <button class="btn btn-sm btn-outline-secondary" id="batchDisableBtn" title="禁用选中">
-                        <i class="fas fa-toggle-off me-1"></i>禁用
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger" id="batchDeleteBtn" title="删除选中">
-                        <i class="fas fa-trash me-1"></i>删除
-                    </button>
-                    <span class="small text-muted ms-2" id="selectedCountText">已选择 0 项</span>
-                </div>
-            </div>
-
-            <!-- 分类列表容器 -->
-            <div id="categoriesList">
-                <div class="text-center py-5">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">加载中...</span>
-                    </div>
-                    <p class="mt-3 text-muted">正在加载分类数据...</p>
-                </div>
+            <!-- 表格容器 -->
+            <div class="table-responsive">
+                <table class="table table-hover table-striped table-sm">
+                    <thead>
+                    <tr>
+                        <th style="width: 8%;" class="text-center">ID</th>
+<!--                        <th style="width: 8%;" class="text-center">排序</th>-->
+                        <th style="width: 20%;">分类名称</th>
+                        <th style="width: 25%;">描述</th>
+                        <th style="width: 8%;" class="text-center">状态</th>
+                        <th style="width: 10%;" class="text-center">鲜花数量</th>
+                        <th style="width: 8%;" class="text-center">推荐</th>
+                        <th style="width: 13%;" class="text-center">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody id="categoriesTableBody">
+                    <!-- 分类行将通过JS动态生成 -->
+                    </tbody>
+                </table>
             </div>
 
             <!-- 分页控件 -->
             <div class="d-flex justify-content-between align-items-center mt-3">
                 <div class="text-muted small">
-                    显示第 <span id="startRecord">1</span> 到 <span id="endRecord">5</span> 条，共 <span
+                    显示第 <span id="startRecord">1</span> 到 <span id="endRecord">8</span> 条，共 <span
                         id="totalRecords">0</span> 条记录
                 </div>
                 <nav>
@@ -267,7 +256,7 @@
                             <div class="mb-3">
                                 <label for="categorySortOrder" class="form-label">排序序号</label>
                                 <input type="number" class="form-control" id="categorySortOrder" value="0" min="0" max="999">
-                                <div class="form-text">数字越小排序越靠前</div>
+                                <div class="form-text">数字越小排序越靠前（1排在最前面）</div>
                             </div>
 
                             <div class="mb-3">
@@ -320,27 +309,6 @@
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
                 <button type="button" class="btn btn-danger" id="confirmDeleteBtn">确认删除</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 批量确认模态框 -->
-<div class="modal fade" id="batchConfirmModal" tabindex="-1" aria-labelledby="batchConfirmModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="batchConfirmModalLabel">
-                    <i class="fas fa-exclamation-triangle me-2 text-warning"></i>批量操作确认
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="batchConfirmMessage"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-primary" id="confirmBatchOperation">确认执行</button>
             </div>
         </div>
     </div>

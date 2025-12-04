@@ -1,14 +1,13 @@
 /**
- * 鲜花分类管理系统 - 适应新界面
+ * 鲜花分类管理系统 - 表格行样式
  */
 
 class CategoryManagementSystem {
     constructor() {
         this.categories = [];
         this.filteredCategories = [];
-        this.selectedCategories = new Set(); // 存储选中的分类ID
         this.currentPage = 1;
-        this.pageSize = 5; // 与鲜花管理保持一致
+        this.pageSize = 8; // 每页显示8条
         this.totalRecords = 0;
         this.filters = {
             search: '',
@@ -29,10 +28,6 @@ class CategoryManagementSystem {
             // 加载分类数据
             await this.loadCategories();
             console.log('Categories loaded');
-
-            // 初始化统计
-            this.updateStatistics();
-            console.log('Statistics updated');
 
         } catch (error) {
             console.error('Error during CategoryManagementSystem initialization:', error);
@@ -107,31 +102,6 @@ class CategoryManagementSystem {
             e.preventDefault();
             this.executeDeleteCategory();
         });
-
-        // 批量操作按钮
-        document.getElementById('selectAllCategories')?.addEventListener('change', (e) => {
-            this.toggleSelectAll(e.target.checked);
-        });
-
-        document.getElementById('batchEnableBtn')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.showBatchConfirm('enable', '启用');
-        });
-
-        document.getElementById('batchDisableBtn')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.showBatchConfirm('disable', '禁用');
-        });
-
-        document.getElementById('batchDeleteBtn')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.showBatchConfirm('delete', '删除');
-        });
-
-        document.getElementById('confirmBatchOperation')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.executeBatchOperation();
-        });
     }
 
     async loadCategories() {
@@ -139,15 +109,17 @@ class CategoryManagementSystem {
             console.log('Loading categories...');
 
             // 显示加载状态
-            const categoriesList = document.getElementById('categoriesList');
-            if (categoriesList) {
-                categoriesList.innerHTML = `
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">加载中...</span>
-                        </div>
-                        <p class="mt-3 text-muted">正在加载分类数据...</p>
-                    </div>
+            const categoriesTableBody = document.getElementById('categoriesTableBody');
+            if (categoriesTableBody) {
+                categoriesTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-3 text-muted">正在加载分类数据...</p>
+                        </td>
+                    </tr>
                 `;
             }
 
@@ -167,7 +139,13 @@ class CategoryManagementSystem {
                 console.log('Categories API response data:', data);
 
                 if (data.success && Array.isArray(data.categories)) {
-                    this.categories = data.categories;
+                    // 按sortOrder从小到大排序（1在最前面）
+                    this.categories = data.categories.sort((a, b) => {
+                        const orderA = a.sortOrder || 0;
+                        const orderB = b.sortOrder || 0;
+                        return orderA - orderB;
+                    });
+
                     console.log('Successfully loaded categories, count:', this.categories.length);
 
                     // 应用当前筛选条件
@@ -178,15 +156,15 @@ class CategoryManagementSystem {
 
                 } else {
                     console.warn('Categories data format incorrect:', data.message);
-                    this.showEmptyState('加载分类数据失败，请刷新重试');
+                    this.showEmptyTable('加载分类数据失败，请刷新重试');
                 }
             } else {
                 console.warn('Categories API response error, status:', response.status);
-                this.showEmptyState('无法连接到服务器，请检查网络连接');
+                this.showEmptyTable('无法连接到服务器，请检查网络连接');
             }
         } catch (error) {
             console.error('Error loading categories:', error);
-            this.showEmptyState('加载分类数据时发生错误，请重试');
+            this.showEmptyTable('加载分类数据时发生错误，请重试');
         }
     }
 
@@ -223,12 +201,19 @@ class CategoryManagementSystem {
             );
         }
 
+        // 保持按sortOrder排序
+        filtered = filtered.sort((a, b) => {
+            const orderA = a.sortOrder || 0;
+            const orderB = b.sortOrder || 0;
+            return orderA - orderB;
+        });
+
         this.filteredCategories = filtered;
         this.totalRecords = filtered.length;
 
         console.log('Filtered categories count:', filtered.length);
 
-        this.renderCategories();
+        this.renderCategoriesTable();
         this.updatePagination();
     }
 
@@ -241,15 +226,15 @@ class CategoryManagementSystem {
         this.applyFilters();
     }
 
-    renderCategories() {
-        const categoriesList = document.getElementById('categoriesList');
-        if (!categoriesList) {
-            console.error('Categories list container not found');
+    renderCategoriesTable() {
+        const categoriesTableBody = document.getElementById('categoriesTableBody');
+        if (!categoriesTableBody) {
+            console.error('Categories table body not found');
             return;
         }
 
         if (this.filteredCategories.length === 0) {
-            this.showEmptyState('暂无分类数据，点击"添加分类"按钮创建新的分类');
+            this.showEmptyTable('暂无分类数据，点击"添加分类"按钮创建新的分类');
             return;
         }
 
@@ -265,96 +250,79 @@ class CategoryManagementSystem {
         document.getElementById('endRecord').textContent = endRecord;
         document.getElementById('totalRecords').textContent = this.totalRecords;
 
-        let html = '<div class="row g-3">';
+        let html = '';
 
-        pageData.forEach((category) => {
+        pageData.forEach((category, index) => {
             const isActive = category.isActive !== false;
+            const isFeatured = category.isFeatured || false;
             const flowerCount = category.flowerCount || 0;
-            const isSelected = this.selectedCategories.has(category.id);
+            const sortOrder = category.sortOrder || 0;
+            const description = category.description || '暂无描述';
+            const truncatedDescription = description.length > 30 ? description.substring(0, 30) + '...' : description;
 
             html += `
-                <div class="col-md-6 col-lg-4">
-                    <div class="card category-item ${isSelected ? 'active' : ''}" 
-                         data-category-id="${category.id}">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center mb-2">
-                                <div class="form-check me-2">
-                                    <input class="form-check-input category-checkbox" 
-                                           type="checkbox" 
-                                           value="${category.id}"
-                                           ${isSelected ? 'checked' : ''}>
-                                </div>
-                                <h6 class="card-title mb-0 category-name">${this.escapeHtml(category.name)}</h6>
-                                <div class="ms-auto">
-                                    <span class="badge ${isActive ? 'bg-success' : 'bg-secondary'} me-1">
-                                        ${isActive ? '启用' : '禁用'}
-                                    </span>
-                                    <span class="badge bg-info">
-                                        排序: ${category.sortOrder || 0}
-                                    </span>
-                                </div>
-                            </div>
-                            
-                            <div class="category-meta mb-3">
-                                <span class="badge bg-secondary me-2">ID: ${category.id}</span>
-                                <span class="badge bg-primary">
-                                    <i class="fas fa-seedling me-1"></i>${flowerCount} 鲜花
-                                </span>
-                            </div>
-                            
-                            <div class="category-actions d-flex justify-content-end">
-                                <button class="btn btn-sm btn-outline-primary me-1 edit-category-btn" 
-                                        data-category-id="${category.id}"
-                                        title="编辑分类">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                                <button class="btn btn-sm btn-outline-danger delete-category-btn"
-                                        data-category-id="${category.id}"
-                                        data-category-name="${this.escapeHtml(category.name)}"
-                                        data-flower-count="${flowerCount}"
-                                        title="删除分类">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            </div>
+                <tr class="category-row ${isFeatured ? 'featured-category' : ''}" data-category-id="${category.id}">
+<!--排序（这行数值隐藏掉，不然两列数字太怪了）   <td class="text-center">-->     
+<!--                        <span class="category-id">${category.id}</span>-->
+<!--                    </td>-->
+                    <td class="text-center">
+                        <span class="badge bg-primary">${sortOrder}</span>
+                    </td>
+                    <td>
+                        <strong>${this.escapeHtml(category.name)}</strong>
+                    </td>
+                    <td title="${this.escapeHtml(description)}">
+                        <small class="text-muted description-text">${this.escapeHtml(truncatedDescription)}</small>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge ${isActive ? 'bg-success' : 'bg-secondary'}">
+                            ${isActive ? '启用' : '禁用'}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-info">
+                            <i class="fas fa-seedling me-1"></i>${flowerCount}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        ${isFeatured ?
+                '<span class="badge bg-warning text-dark"><i class="fas fa-star me-1"></i>推荐</span>' :
+                '<span class="text-muted">-</span>'}
+                    </td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button class="btn btn-outline-primary edit-category-btn" 
+                                    data-category-id="${category.id}"
+                                    title="编辑分类">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline-danger delete-category-btn"
+                                    data-category-id="${category.id}"
+                                    data-category-name="${this.escapeHtml(category.name)}"
+                                    data-flower-count="${flowerCount}"
+                                    title="删除分类">
+                                <i class="fas fa-trash"></i>
+                            </button>
                         </div>
-                    </div>
-                </div>
+                    </td>
+                </tr>
             `;
         });
 
-        html += '</div>';
-        categoriesList.innerHTML = html;
+        categoriesTableBody.innerHTML = html;
 
         // 绑定分类项的事件
-        this.bindCategoryItemEvents();
+        this.bindCategoryRowEvents();
 
-        // 更新批量操作区域的显示
-        this.updateBatchOperationSection();
-
-        console.log('Categories rendered, count:', pageData.length);
+        console.log('Categories table rendered, count:', pageData.length);
     }
 
-    bindCategoryItemEvents() {
-        const categoriesList = document.getElementById('categoriesList');
-        if (!categoriesList) return;
-
-        // 选择框事件
-        categoriesList.querySelectorAll('.category-checkbox').forEach(checkbox => {
-            checkbox.addEventListener('change', (e) => {
-                const categoryId = parseInt(e.target.value);
-                if (e.target.checked) {
-                    this.selectedCategories.add(categoryId);
-                    e.target.closest('.category-item').classList.add('active');
-                } else {
-                    this.selectedCategories.delete(categoryId);
-                    e.target.closest('.category-item').classList.remove('active');
-                }
-                this.updateBatchOperationSection();
-            });
-        });
+    bindCategoryRowEvents() {
+        const categoriesTableBody = document.getElementById('categoriesTableBody');
+        if (!categoriesTableBody) return;
 
         // 编辑按钮
-        categoriesList.querySelectorAll('.edit-category-btn').forEach(btn => {
+        categoriesTableBody.querySelectorAll('.edit-category-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -364,7 +332,7 @@ class CategoryManagementSystem {
         });
 
         // 删除按钮
-        categoriesList.querySelectorAll('.delete-category-btn').forEach(btn => {
+        categoriesTableBody.querySelectorAll('.delete-category-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -374,61 +342,6 @@ class CategoryManagementSystem {
                 this.showDeleteConfirm(categoryId, categoryName, flowerCount);
             });
         });
-    }
-
-    toggleSelectAll(checked) {
-        const checkboxes = document.querySelectorAll('.category-checkbox');
-        const startIndex = (this.currentPage - 1) * this.pageSize;
-        const endIndex = Math.min(startIndex + this.pageSize, this.filteredCategories.length);
-        const pageData = this.filteredCategories.slice(startIndex, endIndex);
-
-        if (checked) {
-            pageData.forEach(category => {
-                this.selectedCategories.add(category.id);
-            });
-        } else {
-            pageData.forEach(category => {
-                this.selectedCategories.delete(category.id);
-            });
-        }
-
-        // 更新UI
-        checkboxes.forEach(checkbox => {
-            checkbox.checked = checked;
-            const categoryItem = checkbox.closest('.category-item');
-            if (categoryItem) {
-                if (checked) {
-                    categoryItem.classList.add('active');
-                } else {
-                    categoryItem.classList.remove('active');
-                }
-            }
-        });
-
-        this.updateBatchOperationSection();
-    }
-
-    updateBatchOperationSection() {
-        const hasSelection = this.selectedCategories.size > 0;
-        const batchSection = document.getElementById('batchOperationSection');
-        const selectedCountText = document.getElementById('selectedCountText');
-        const selectAllCheckbox = document.getElementById('selectAllCategories');
-
-        if (batchSection) {
-            batchSection.style.display = hasSelection ? 'block' : 'none';
-        }
-
-        if (selectedCountText) {
-            selectedCountText.textContent = `已选择 ${this.selectedCategories.size} 项`;
-        }
-
-        if (selectAllCheckbox) {
-            // 更新全选状态（检查当前页是否全部选中）
-            const checkboxes = document.querySelectorAll('.category-checkbox');
-            const allChecked = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
-            selectAllCheckbox.checked = allChecked;
-            selectAllCheckbox.indeterminate = !allChecked && this.selectedCategories.size > 0;
-        }
     }
 
     showAddCategoryModal() {
@@ -460,7 +373,8 @@ class CategoryManagementSystem {
         document.getElementById('categoryDescription').value = category.description || '';
         document.getElementById('categorySortOrder').value = category.sortOrder || 0;
         document.getElementById('categoryStatus').value = category.isActive ? 'true' : 'false';
-        document.getElementById('isFeatured').checked = category.isFeatured || false;
+        // 修复：确保正确设置推荐分类复选框状态
+        document.getElementById('isFeatured').checked = category.isFeatured === true;
 
         const modal = new bootstrap.Modal(document.getElementById('categoryModal'));
         modal.show();
@@ -491,7 +405,7 @@ class CategoryManagementSystem {
             description: description,
             sortOrder: sortOrder,
             isActive: isActive,
-            isFeatured: isFeatured
+            isFeatured: isFeatured  // 确保这个字段被发送
         };
 
         console.log(`Saving category, mode: ${isEditMode ? 'edit' : 'add'}`, requestData);
@@ -590,133 +504,12 @@ class CategoryManagementSystem {
                 // 重新加载分类
                 await this.loadCategories();
 
-                // 从选中集合中移除
-                this.selectedCategories.delete(parseInt(categoryId));
-                this.updateBatchOperationSection();
-
             } else {
                 this.showMessage(`删除失败: ${data.message}`, 'error');
             }
         } catch (error) {
             console.error('Error deleting category:', error);
             this.showMessage('删除失败，请重试', 'error');
-        }
-    }
-
-    showBatchConfirm(action, actionText) {
-        const categoryIds = Array.from(this.selectedCategories);
-        if (categoryIds.length === 0) {
-            this.showMessage('请先选择要操作的分类', 'error');
-            return;
-        }
-        let message = '';
-        const count = categoryIds.length;
-
-        switch (action) {
-            case 'enable':
-                message = `确定要启用 ${count} 个选中的分类吗？`;
-                break;
-            case 'disable':
-                message = `确定要禁用 ${count} 个选中的分类吗？`;
-                break;
-            case 'delete':
-                message = `确定要删除 ${count} 个选中的分类吗？此操作不可撤销！`;
-                break;
-            default:
-                this.showMessage('无效的操作类型', 'error');
-                return;
-        }
-
-        document.getElementById('batchConfirmMessage').innerHTML = `
-        <div class="alert alert-warning mb-0">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            ${message}
-        </div>
-    `;
-
-        document.getElementById('batchConfirmModalLabel').innerHTML = `
-        <i class="fas fa-exclamation-triangle me-2 text-warning"></i>批量${actionText}确认
-    `;
-
-        document.getElementById('confirmBatchOperation').dataset.action = action;
-        document.getElementById('confirmBatchOperation').dataset.categoryIds = JSON.stringify(categoryIds);
-
-        const modal = new bootstrap.Modal(document.getElementById('batchConfirmModal'));
-        modal.show();
-    }
-
-    async executeBatchOperation() {
-        const action = document.getElementById('confirmBatchOperation').dataset.action;
-        const categoryIds = JSON.parse(document.getElementById('confirmBatchOperation').dataset.categoryIds);
-
-        if (!action || categoryIds.length === 0) {
-            this.showMessage('请选择要执行的操作和分类', 'error');
-            return;
-        }
-
-        try {
-            let url, method, body;
-
-            switch (action) {
-                case 'enable':
-                case 'disable':
-                    url = '/admin/categories/batch-status';
-                    method = 'POST';
-                    body = JSON.stringify({
-                        categoryIds: categoryIds,
-                        isActive: action === 'enable'
-                    });
-                    break;
-
-                case 'delete':
-                    url = '/admin/categories/batch-delete';
-                    method = 'POST';
-                    body = JSON.stringify({
-                        categoryIds: categoryIds
-                    });
-                    break;
-
-                default:
-                    this.showMessage('无效的操作类型', 'error');
-                    return;
-            }
-
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: body
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                const actionText = {
-                    'enable': '启用',
-                    'disable': '禁用',
-                    'delete': '删除'
-                }[action];
-
-                this.showMessage(`批量${actionText}操作成功`, 'success');
-
-                // 关闭模态框
-                const modal = bootstrap.Modal.getInstance(document.getElementById('batchConfirmModal'));
-                if (modal) modal.hide();
-
-                // 清空选择
-                this.selectedCategories.clear();
-                this.updateBatchOperationSection();
-
-                // 重新加载分类
-                await this.loadCategories();
-
-            } else {
-                this.showMessage(`批量操作失败: ${data.message}`, 'error');
-            }
-        } catch (error) {
-            console.error('Error executing batch operation:', error);
-            this.showMessage('批量操作失败，请重试', 'error');
         }
     }
 
@@ -750,6 +543,28 @@ class CategoryManagementSystem {
         // 清空分页
         pagination.innerHTML = '';
 
+        // 添加首页按钮
+        if (this.currentPage > 1) {
+            const firstLi = document.createElement('li');
+            firstLi.className = 'page-item';
+            const firstLink = document.createElement('a');
+            firstLink.className = 'page-link';
+            firstLink.href = '#';
+            firstLink.dataset.page = 1;
+            firstLink.innerHTML = '<i class="fas fa-angle-double-left"></i>';
+            firstLink.title = '首页';
+            firstLi.appendChild(firstLink);
+            pagination.appendChild(firstLi);
+        } else {
+            const firstLi = document.createElement('li');
+            firstLi.className = 'page-item disabled';
+            const firstSpan = document.createElement('span');
+            firstSpan.className = 'page-link';
+            firstSpan.innerHTML = '<i class="fas fa-angle-double-left"></i>';
+            firstLi.appendChild(firstSpan);
+            pagination.appendChild(firstLi);
+        }
+
         // 添加上一页按钮
         if (this.currentPage > 1) {
             const prevLi = document.createElement('li');
@@ -773,7 +588,26 @@ class CategoryManagementSystem {
         }
 
         // 添加页码按钮
-        for (let i = 1; i <= totalPages; i++) {
+        const maxVisiblePages = 5; // 最多显示5个页码
+        let startPage = Math.max(1, this.currentPage - Math.floor(maxVisiblePages / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+        if (endPage - startPage + 1 < maxVisiblePages) {
+            startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        }
+
+        // 添加省略号（如果开始页不是第1页）
+        if (startPage > 1) {
+            const ellipsisLi = document.createElement('li');
+            ellipsisLi.className = 'page-item disabled';
+            const ellipsisSpan = document.createElement('span');
+            ellipsisSpan.className = 'page-link';
+            ellipsisSpan.innerHTML = '...';
+            ellipsisLi.appendChild(ellipsisSpan);
+            pagination.appendChild(ellipsisLi);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
             const li = document.createElement('li');
             li.className = `page-item ${i === this.currentPage ? 'active' : ''}`;
             const link = document.createElement('a');
@@ -783,6 +617,17 @@ class CategoryManagementSystem {
             link.textContent = i;
             li.appendChild(link);
             pagination.appendChild(li);
+        }
+
+        // 添加省略号（如果结束页不是最后一页）
+        if (endPage < totalPages) {
+            const ellipsisLi = document.createElement('li');
+            ellipsisLi.className = 'page-item disabled';
+            const ellipsisSpan = document.createElement('span');
+            ellipsisSpan.className = 'page-link';
+            ellipsisSpan.innerHTML = '...';
+            ellipsisLi.appendChild(ellipsisSpan);
+            pagination.appendChild(ellipsisLi);
         }
 
         // 添加下一页按钮
@@ -807,6 +652,28 @@ class CategoryManagementSystem {
             pagination.appendChild(nextLi);
         }
 
+        // 添加尾页按钮
+        if (this.currentPage < totalPages) {
+            const lastLi = document.createElement('li');
+            lastLi.className = 'page-item';
+            const lastLink = document.createElement('a');
+            lastLink.className = 'page-link';
+            lastLink.href = '#';
+            lastLink.dataset.page = totalPages;
+            lastLink.innerHTML = '<i class="fas fa-angle-double-right"></i>';
+            lastLink.title = '尾页';
+            lastLi.appendChild(lastLink);
+            pagination.appendChild(lastLi);
+        } else {
+            const lastLi = document.createElement('li');
+            lastLi.className = 'page-item disabled';
+            const lastSpan = document.createElement('span');
+            lastSpan.className = 'page-link';
+            lastSpan.innerHTML = '<i class="fas fa-angle-double-right"></i>';
+            lastLi.appendChild(lastSpan);
+            pagination.appendChild(lastLi);
+        }
+
         console.log('Pagination updated with', totalPages, 'pages');
 
         // 绑定分页事件
@@ -816,25 +683,27 @@ class CategoryManagementSystem {
                 const page = parseInt(e.target.closest('.page-link').dataset.page);
                 if (page && page !== this.currentPage && page >= 1 && page <= totalPages) {
                     this.currentPage = page;
-                    this.renderCategories();
+                    this.renderCategoriesTable();
                 }
             });
         });
     }
 
-    showEmptyState(message) {
-        const categoriesList = document.getElementById('categoriesList');
-        if (!categoriesList) return;
+    showEmptyTable(message) {
+        const categoriesTableBody = document.getElementById('categoriesTableBody');
+        if (!categoriesTableBody) return;
 
-        categoriesList.innerHTML = `
-        <div class="empty-state">
-            <i class="fas fa-tags fa-3x text-muted mb-3"></i>
-            <p class="text-muted">${message}</p>
-            <button class="btn btn-primary" id="addCategoryFromEmptyBtn">
-                <i class="fas fa-plus me-2"></i>添加分类
-            </button>
-        </div>
-    `;
+        categoriesTableBody.innerHTML = `
+            <tr>
+                <td colspan="8" class="text-center py-5">
+                    <i class="fas fa-tags fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">${message}</p>
+                    <button class="btn btn-primary" id="addCategoryFromEmptyBtn">
+                        <i class="fas fa-plus me-2"></i>添加分类
+                    </button>
+                </td>
+            </tr>
+        `;
 
         // 绑定添加按钮事件
         document.getElementById('addCategoryFromEmptyBtn')?.addEventListener('click', (e) => {
@@ -882,13 +751,13 @@ class CategoryManagementSystem {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
-    }}
+    }
+}
 
 // 初始化
 document.addEventListener('DOMContentLoaded', () => {
     console.log('DOM fully loaded, initializing CategoryManagementSystem');
 
-    text
     window.categoryManagementSystem = new CategoryManagementSystem();
 
     setTimeout(() => {
