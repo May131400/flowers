@@ -1,5 +1,5 @@
 //管理员端订单控制类
-package com.flower.shop.controller;
+package com.flower.shop.controller.admin;
 
 import com.flower.shop.dto.OrderStatsDTO;
 import com.flower.shop.entity.Order;
@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpSession;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Controller

@@ -1,4 +1,4 @@
-package com.flower.shop.controller;
+package com.flower.shop.controller.admin;
 
 import com.flower.shop.service.BackupService;
 import com.flower.shop.utils.AuthUtil;

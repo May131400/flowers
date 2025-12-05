@@ -1,4 +1,4 @@
-    package com.flower.shop.controller;
+    package com.flower.shop.controller.admin;
     
     import com.flower.shop.entity.User;
     import com.flower.shop.service.UserService;
@@ -18,16 +18,11 @@
     import org.springframework.ui.Model;
     import org.springframework.web.bind.annotation.*;
     import org.springframework.web.multipart.MultipartFile;
-    
-    import javax.imageio.ImageIO;
+
     import javax.servlet.http.HttpServletResponse;
     import javax.servlet.http.HttpSession;
-    import java.awt.*;
-    import java.awt.image.BufferedImage;
-    import java.io.ByteArrayInputStream;
     import java.io.File;
     import java.io.IOException;
-    import java.io.InputStream;
     import java.nio.file.Files;
     import java.nio.file.StandardCopyOption;
     import java.time.LocalDateTime;

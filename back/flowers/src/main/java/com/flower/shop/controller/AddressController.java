@@ -208,10 +208,6 @@ public class AddressController {
         return ResponseEntity.ok(response);
     }
 
-    // 其他原有方法保持不变...
-    // setDefaultAddress, deleteAddress, getAddressDetail, getUserAddresses 等方法
-    // 只需要确保它们正常工作即可
-
     // 设置默认地址
     @PostMapping("/set-default")
     @ResponseBody
