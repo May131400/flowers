@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -137,7 +138,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Long countByStatus(@Param("status") String status);
 
     /**
-     * 根据备注内容统计订单数量
+     * 根据备注统计订单数
      */
     @Query("SELECT COUNT(o) FROM Order o WHERE o.note LIKE %:keyword%")
     Long countByNoteContaining(@Param("keyword") String keyword);
@@ -190,5 +191,40 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT COUNT(o) FROM Order o WHERE o.status = :status AND (o.orderNumber LIKE %:keyword% OR o.recipientName LIKE %:keyword% OR o.recipientPhone LIKE %:keyword% OR o.shippingAddress LIKE %:keyword%)")
     Long countAllByStatusAndKeyword(@Param("status") String status, @Param("keyword") String keyword);
 
+    // 统计今日订单数
+    @Query("SELECT COUNT(o) FROM Order o WHERE DATE(o.createdTime) = CURRENT_DATE")
+    Long countTodayOrders();
 
+    // 统计今日收入
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE DATE(o.createdTime) = CURRENT_DATE AND o.status NOT IN ('pending', 'cancelled')")
+    Double sumTodayRevenue();
+
+    // 统计总收入
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.status NOT IN ('pending', 'cancelled')")
+    Double sumTotalRevenue();
+
+    // OrderRepository 中需要添加的方法
+    @Query("SELECT COUNT(o) FROM Order o WHERE DATE(o.createdTime) = :date AND o.status NOT IN ('cancelled')")
+    Long countByDate(@Param("date") LocalDate date);
+
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE DATE(o.createdTime) = :date AND o.status NOT IN ('pending', 'cancelled')")
+    Double sumRevenueByDate(@Param("date") LocalDate date);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE YEAR(o.createdTime) = :year AND MONTH(o.createdTime) = :month AND o.status NOT IN ('cancelled')")
+    Long countByMonth(@Param("year") int year, @Param("month") int month);
+
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE YEAR(o.createdTime) = :year AND MONTH(o.createdTime) = :month AND o.status NOT IN ('pending', 'cancelled')")
+    Double sumRevenueByMonth(@Param("year") int year, @Param("month") int month);
+
+    // 根据日期范围统计订单数
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.createdTime >= :startTime AND o.createdTime <= :endTime")
+    Long countByDateRange(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+
+    // 根据日期范围统计已支付的订单数（待处理订单）
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.status = 'paid' AND o.createdTime >= :startTime AND o.createdTime <= :endTime")
+    Long countPaidOrdersByDateRange(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+
+    // 根据日期范围统计收入
+    @Query("SELECT SUM(o.totalAmount) FROM Order o WHERE o.paymentStatus = 'paid' AND o.createdTime >= :startTime AND o.createdTime <= :endTime")
+    Double sumRevenueByDateRange(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
 }

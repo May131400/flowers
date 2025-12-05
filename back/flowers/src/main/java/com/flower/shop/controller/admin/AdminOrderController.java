@@ -1,9 +1,12 @@
-//管理员端订单控制类
 package com.flower.shop.controller.admin;
 
 import com.flower.shop.dto.OrderStatsDTO;
 import com.flower.shop.entity.Order;
+import com.flower.shop.entity.OrderItem;
 import com.flower.shop.entity.User;
+import com.flower.shop.repository.OrderItemRepository;
+import com.flower.shop.repository.OrderRepository;
+import com.flower.shop.repository.UserRepository;
 import com.flower.shop.service.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,8 +16,14 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Controller
@@ -25,6 +34,15 @@ public class AdminOrderController {
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
 
     /**
      * 检查管理员权限
@@ -172,7 +190,7 @@ public class AdminOrderController {
     }
 
     /**
-     * 管理员发货订单（不需要快递信息）
+     * 管理员发货订单
      */
     @PostMapping("/{orderId}/ship")
     @ResponseBody
@@ -188,7 +206,6 @@ public class AdminOrderController {
         }
 
         try {
-            // 直接调用只需要 orderId 的发货方法
             orderService.shipOrder(orderId);
 
             Map<String, Object> response = new HashMap<>();
@@ -204,6 +221,78 @@ public class AdminOrderController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", "发货失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 确认收货
+     */
+    @PostMapping("/{orderId}/receive")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> receiveOrder(
+            @PathVariable Long orderId,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限操作");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            orderService.confirmReceipt(orderId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "订单确认收货成功");
+
+            logger.info("管理员 {} 确认收货，订单ID: {}",
+                    getCurrentAdmin(session).getUsername(), orderId);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("确认收货失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "确认收货失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 完成订单
+     */
+    @PostMapping("/{orderId}/complete")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> completeOrder(
+            @PathVariable Long orderId,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限操作");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            orderService.completeOrder(orderId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "订单完成成功");
+
+            logger.info("管理员 {} 完成订单，订单ID: {}",
+                    getCurrentAdmin(session).getUsername(), orderId);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("完成订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "完成订单失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -247,7 +336,7 @@ public class AdminOrderController {
     }
 
     /**
-     * 管理员获取订单详情
+     * 管理员获取订单详情（修复版）
      */
     @GetMapping("/{orderId}/detail")
     @ResponseBody
@@ -263,11 +352,71 @@ public class AdminOrderController {
         }
 
         try {
-            Order order = orderService.getOrderDetail(orderId);
+            // 使用Repository直接获取订单
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+            // 获取订单项
+            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+            order.setOrderItems(orderItems);
+
+            // 手动构建返回数据，确保所有字段都被包含
+            Map<String, Object> orderMap = new HashMap<>();
+
+            // 基础信息
+            orderMap.put("id", order.getId());
+            orderMap.put("orderNumber", order.getOrderNumber());
+            orderMap.put("userId", order.getUserId());
+            orderMap.put("totalAmount", order.getTotalAmount());
+            orderMap.put("status", order.getStatus());
+            orderMap.put("paymentMethod", order.getPaymentMethod());
+            orderMap.put("paymentStatus", order.getPaymentStatus());
+            orderMap.put("shippingAddress", order.getShippingAddress());
+            orderMap.put("recipientName", order.getRecipientName());
+            orderMap.put("recipientPhone", order.getRecipientPhone());
+            orderMap.put("note", order.getNote());
+            orderMap.put("deliveryTime", order.getDeliveryTime());
+            orderMap.put("createdTime", order.getCreatedTime());
+            orderMap.put("updatedTime", order.getUpdatedTime());
+            orderMap.put("preorderId", order.getPreorderId());
+            orderMap.put("shippingNumber", order.getShippingNumber());
+            orderMap.put("shippingCompany", order.getShippingCompany());
+
+            // 取消相关信息 - 注意：数据库中没有cancel_note字段
+            orderMap.put("cancelReason", order.getCancelReason());
+            orderMap.put("cancelledBy", order.getCancelledBy());
+            orderMap.put("cancelledTime", order.getCancelledTime());
+
+            // 由于数据库中没有cancel_note字段，我们使用note字段
+            orderMap.put("cancelNote", order.getNote()); // 使用note作为取消备注
+
+            // 调试日志
+            logger.info("订单详情 - ID: {}, 状态: {}, 取消原因: {}, 取消人: {}, 取消时间: {}",
+                    orderId, order.getStatus(), order.getCancelReason(),
+                    order.getCancelledBy(), order.getCancelledTime());
+
+            // 获取用户信息
+            if (order.getUserId() != null) {
+                User user = userRepository.findById(order.getUserId()).orElse(null);
+                if (user != null) {
+                    Map<String, Object> userMap = new HashMap<>();
+                    userMap.put("id", user.getId());
+                    userMap.put("username", user.getUsername());
+                    userMap.put("name", user.getUsername());
+                    userMap.put("avatar", user.getAvatar());
+                    userMap.put("email", user.getEmail());
+                    userMap.put("phone", user.getPhone());
+                    userMap.put("role", user.getRole());
+                    orderMap.put("user", userMap);
+                }
+            }
+
+            // 订单项
+            orderMap.put("orderItems", orderItems);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("order", order);
+            response.put("order", orderMap);
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -364,6 +513,107 @@ public class AdminOrderController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", "获取预订订单列表失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 导出订单
+     */
+    @GetMapping("/export")
+    public void exportOrders(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String paymentStatus,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            HttpSession session,
+            HttpServletResponse response) throws IOException {
+
+        if (!checkAdminPermission(session)) {
+            response.sendError(403, "无权限访问");
+            return;
+        }
+
+        try {
+            // 获取筛选后的订单数据
+            Map<String, Object> orderData = orderService.getAllOrdersWithPagination(status, keyword, 1, Integer.MAX_VALUE);
+            List<Order> orders = (List<Order>) orderData.get("orders");
+
+            // 设置响应头
+            response.setContentType("text/csv");
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader("Content-Disposition", "attachment; filename=orders_export_" +
+                    LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".csv");
+
+            // 写入CSV数据
+            try (PrintWriter writer = response.getWriter()) {
+                // 写入表头
+                writer.write("\uFEFF"); // UTF-8 BOM
+                writer.write("订单号,收货人,联系电话,订单金额,订单状态,支付状态,支付方式,下单时间,配送时间,收货地址,备注,取消原因,取消人,取消时间\r\n");
+
+                // 写入数据行
+                for (Order order : orders) {
+                    writer.write(String.format("\"%s\",\"%s\",\"%s\",\"%.2f\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\r\n",
+                            order.getOrderNumber(),
+                            order.getRecipientName() != null ? order.getRecipientName() : "",
+                            order.getRecipientPhone() != null ? order.getRecipientPhone() : "",
+                            order.getTotalAmount() != null ? order.getTotalAmount().doubleValue() : 0.0,
+                            order.getStatus() != null ? order.getStatus() : "",
+                            order.getPaymentStatus() != null ? order.getPaymentStatus() : "",
+                            order.getPaymentMethod() != null ? order.getPaymentMethod() : "",
+                            order.getCreatedTime() != null ? order.getCreatedTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : "",
+                            order.getDeliveryTime() != null ? order.getDeliveryTime() : "",
+                            order.getShippingAddress() != null ? order.getShippingAddress() : "",
+                            order.getNote() != null ? order.getNote().replace("\"", "\"\"") : "",
+                            order.getCancelReason() != null ? order.getCancelReason().replace("\"", "\"\"") : "",
+                            order.getCancelledBy() != null ? order.getCancelledBy().replace("\"", "\"\"") : "",
+                            order.getCancelledTime() != null ? order.getCancelledTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : ""
+                    ));
+                }
+            }
+
+            logger.info("管理员 {} 导出订单，导出数量: {}", getCurrentAdmin(session).getUsername(), orders.size());
+
+        } catch (Exception e) {
+            logger.error("导出订单失败", e);
+            response.sendError(500, "导出订单失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 获取按时间范围的统计信息（扩展接口）
+     */
+    @GetMapping("/stats/range")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getOrderStatsByRange(
+            @RequestParam(value = "type", required = false, defaultValue = "totalOrders") String type,
+            @RequestParam(value = "range", required = false, defaultValue = "all") String range,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限访问");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            OrderStatsDTO stats = orderService.getOrderStatsByRange(type, range);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("stats", stats);
+
+            logger.info("管理员 {} 查看时间范围统计 - 类型: {}, 范围: {}",
+                    getCurrentAdmin(session).getUsername(), type, range);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("获取时间范围统计失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "获取统计信息失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }

@@ -1,45 +1,23 @@
 package com.flower.shop.dto;
 
+import lombok.Getter;
+import lombok.Setter;
+
+@Setter
+@Getter
 public class OrderStatsDTO {
     private Long totalOrders;
-    private Long pendingOrders;
+    private Long pendingOrders;  // 待处理订单 = paid订单数
     private Long paidOrders;
     private Long shippedOrders;
+    private Long receivedOrders;
     private Long completedOrders;
     private Long cancelledOrders;
+    private Long pendingPaymentOrders;  // 待支付订单 = pending订单数
     private Long reservationOrders;
     private Long todayOrders;
     private Double totalRevenue;
     private Double todayRevenue;
 
-    // Getters and Setters
-    public Long getTotalOrders() { return totalOrders; }
-    public void setTotalOrders(Long totalOrders) { this.totalOrders = totalOrders; }
-    
-    public Long getPendingOrders() { return pendingOrders; }
-    public void setPendingOrders(Long pendingOrders) { this.pendingOrders = pendingOrders; }
-    
-    public Long getPaidOrders() { return paidOrders; }
-    public void setPaidOrders(Long paidOrders) { this.paidOrders = paidOrders; }
-    
-    public Long getShippedOrders() { return shippedOrders; }
-    public void setShippedOrders(Long shippedOrders) { this.shippedOrders = shippedOrders; }
-    
-    public Long getCompletedOrders() { return completedOrders; }
-    public void setCompletedOrders(Long completedOrders) { this.completedOrders = completedOrders; }
-    
-    public Long getCancelledOrders() { return cancelledOrders; }
-    public void setCancelledOrders(Long cancelledOrders) { this.cancelledOrders = cancelledOrders; }
-    
-    public Long getReservationOrders() { return reservationOrders; }
-    public void setReservationOrders(Long reservationOrders) { this.reservationOrders = reservationOrders; }
-    
-    public Long getTodayOrders() { return todayOrders; }
-    public void setTodayOrders(Long todayOrders) { this.todayOrders = todayOrders; }
-    
-    public Double getTotalRevenue() { return totalRevenue; }
-    public void setTotalRevenue(Double totalRevenue) { this.totalRevenue = totalRevenue; }
-    
-    public Double getTodayRevenue() { return todayRevenue; }
-    public void setTodayRevenue(Double todayRevenue) { this.todayRevenue = todayRevenue; }
+    // 添加getter/setter（Lombok会自动生成）
 }

@@ -1,6 +1,9 @@
 package com.flower.shop.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Getter;
+import lombok.Setter;
 
 import javax.persistence.*;
 import java.math.BigDecimal;
@@ -9,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Setter
+@Getter
 @Entity
 @Table(name = "orders")
 public class Order {
@@ -23,14 +28,12 @@ public class Order {
     @Column(name = "user_id")
     private Long userId;
 
-    // 预订单ID字段
     @Column(name = "preorder_id", length = 100)
     private String preorderId;
 
-    // 添加用户关联，并添加 @JsonIgnore 防止循环引用
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
-    @JsonIgnore  // 添加这个注解解决循环引用问题
+    @JsonIgnore
     private User user;
 
     @Column(name = "total_amount")
@@ -55,6 +58,23 @@ public class Order {
 
     private String note;
 
+    // 取消相关字段
+    @Column(name = "cancel_reason")
+    @JsonProperty("cancelReason")
+    private String cancelReason;
+
+    @Column(name = "cancelled_by")
+    @JsonProperty("cancelledBy")
+    private String cancelledBy;
+
+    @Column(name = "cancelled_time")
+    @JsonProperty("cancelledTime")
+    private LocalDateTime cancelledTime;
+
+    // 注意：数据库中没有cancel_note字段，所以不要添加它
+    // @Column(name = "cancel_note")  // 这个字段不存在
+    // private String cancelNote;      // 不要添加这个字段
+
     @Column(name = "delivery_time")
     private String deliveryTime;
 
@@ -64,7 +84,6 @@ public class Order {
     @Column(name = "updated_time")
     private LocalDateTime updatedTime;
 
-    // 添加快递信息字段
     @Column(name = "shipping_number")
     private String shippingNumber;
 
@@ -75,107 +94,18 @@ public class Order {
     private List<OrderItem> orderItems = new ArrayList<>();
 
     @OneToMany(mappedBy = "order", fetch = FetchType.LAZY)
-    @JsonIgnore  // 添加这个注解解决循环引用问题
+    @JsonIgnore
     private List<Review> reviews = new ArrayList<>();
 
-    // 修复：修改为一对多关系，因为一个订单可能对应多个预订记录
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnore  // 添加这个注解解决循环引用问题
+    @JsonIgnore
     private List<Reservation> reservations = new ArrayList<>();
 
-    // 构造函数
     public Order() {
         this.createdTime = LocalDateTime.now();
         this.updatedTime = LocalDateTime.now();
     }
 
-    // Getter 和 Setter 方法
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public String getOrderNumber() { return orderNumber; }
-    public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
-
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
-
-    public User getUser() { return user; }
-    public void setUser(User user) { this.user = user; }
-
-    public BigDecimal getTotalAmount() { return totalAmount; }
-    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
-
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-
-    public String getPaymentMethod() { return paymentMethod; }
-    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
-
-    public String getPaymentStatus() { return paymentStatus; }
-    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
-
-    public String getShippingAddress() { return shippingAddress; }
-    public void setShippingAddress(String shippingAddress) { this.shippingAddress = shippingAddress; }
-
-    public String getRecipientName() { return recipientName; }
-    public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
-
-    public String getRecipientPhone() { return recipientPhone; }
-    public void setRecipientPhone(String recipientPhone) { this.recipientPhone = recipientPhone; }
-
-    public String getNote() { return note; }
-    public void setNote(String note) { this.note = note; }
-
-    public String getPreorderId() {
-        return preorderId;
-    }
-    public void setPreorderId(String preorderId) {
-        this.preorderId = preorderId;
-    }
-
-    public String getDeliveryTime() { return deliveryTime; }
-    public void setDeliveryTime(String deliveryTime) { this.deliveryTime = deliveryTime; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public String getShippingNumber() {
-        return shippingNumber;
-    }
-
-    public void setShippingNumber(String shippingNumber) {
-        this.shippingNumber = shippingNumber;
-    }
-
-    public String getShippingCompany() {
-        return shippingCompany;
-    }
-
-    public void setShippingCompany(String shippingCompany) {
-        this.shippingCompany = shippingCompany;
-    }
-
-    public List<OrderItem> getOrderItems() { return orderItems; }
-    public void setOrderItems(List<OrderItem> orderItems) { this.orderItems = orderItems; }
-
-    public List<Review> getReviews() {
-        return reviews;
-    }
-    public void setReviews(List<Review> reviews) {
-        this.reviews = reviews;
-    }
-
-    public List<Reservation> getReservations() {
-        return reservations;
-    }
-    public void setReservations(List<Reservation> reservations) {
-        this.reservations = reservations;
-    }
-
-    // 获取订单中不重复的商品（用于评价）
     public List<OrderItem> getUniqueItems() {
         return this.orderItems.stream()
                 .collect(Collectors.toMap(
@@ -188,8 +118,36 @@ public class Order {
                 .collect(Collectors.toList());
     }
 
-    // 辅助方法：检查是否为预订订单
     public boolean isReservationOrder() {
         return this.preorderId != null && !this.preorderId.isEmpty();
+    }
+
+    // 状态检查方法
+    public boolean isPending() {
+        return "pending".equals(status);
+    }
+
+    public boolean isPaid() {
+        return "paid".equals(status);
+    }
+
+    public boolean isShipped() {
+        return "shipped".equals(status);
+    }
+
+    public boolean isReceived() {
+        return "received".equals(status);
+    }
+
+    public boolean isCompleted() {
+        return "completed".equals(status);
+    }
+
+    public boolean isCancelled() {
+        return "cancelled".equals(status);
+    }
+
+    public String getCancelNote() {
+        return this.note; // 返回note字段作为取消备注
     }
 }

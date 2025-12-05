@@ -6,7 +6,6 @@
     <title>订单管理 - 梦幻花坊</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
     <link th:href="@{/css/order-management.css}" rel="stylesheet">
 </head>
@@ -31,7 +30,7 @@
         <a class="admin-nav-link" href="/admin/categories">
             <i class="fas fa-tags"></i>鲜花分类管理
         </a>
-        <a class="admin-nav-link" href="/admin/orders">
+        <a class="admin-nav-link active" href="/admin/orders">
             <i class="fas fa-shopping-cart"></i>订单管理
         </a>
         <a class="admin-nav-link" href="/admin/announcements">
@@ -70,15 +69,24 @@
         <div class="col-md-3">
             <div class="card stat-card">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h3 id="totalOrders" class="card-title">0</h3>
-                            <p class="card-text">总订单数</p>
+                            <span class="stat-label">总订单数</span>
+                            <div class="time-filter-dropdown mt-1">
+                                <select class="form-select form-select-sm stat-time-select" data-stat-type="totalOrders">
+                                    <option value="today">今天</option>
+                                    <option value="yesterday">昨天</option>
+                                    <option value="week">本周</option>
+                                    <option value="all" selected>全部</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="align-self-center">
                             <i class="fas fa-shopping-cart fa-2x text-primary"></i>
                         </div>
                     </div>
+                    <h3 id="totalOrders" class="card-title">0</h3>
+                    <div class="stat-change" id="totalOrdersChange">+0%</div>
                 </div>
             </div>
         </div>
@@ -86,15 +94,22 @@
         <div class="col-md-3">
             <div class="card stat-card">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h3 id="todayOrders" class="card-title">0</h3>
-                            <p class="card-text">今日订单</p>
+                            <span class="stat-label">今日订单</span>
+                            <div class="time-filter-dropdown mt-1">
+                                <select class="form-select form-select-sm stat-time-select" data-stat-type="todayOrders">
+                                    <option value="today" selected>今天</option>
+                                    <option value="yesterday">昨天</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="align-self-center">
                             <i class="fas fa-calendar-day fa-2x text-success"></i>
                         </div>
                     </div>
+                    <h3 id="todayOrders" class="card-title">0</h3>
+                    <div class="stat-change" id="todayOrdersChange">+0%</div>
                 </div>
             </div>
         </div>
@@ -102,15 +117,22 @@
         <div class="col-md-3">
             <div class="card stat-card">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h3 id="pendingOrders" class="card-title">0</h3>
-                            <p class="card-text">待处理</p>
+                            <span class="stat-label">待处理</span>
+                            <div class="time-filter-dropdown mt-1">
+                                <select class="form-select form-select-sm stat-time-select" data-stat-type="pendingOrders">
+                                    <option value="today">今天</option>
+                                    <option value="all" selected>全部</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="align-self-center">
                             <i class="fas fa-clock fa-2x text-warning"></i>
                         </div>
                     </div>
+                    <h3 id="pendingOrders" class="card-title">0</h3>
+                    <div class="stat-change" id="pendingChange">+0%</div>
                 </div>
             </div>
         </div>
@@ -118,15 +140,24 @@
         <div class="col-md-3">
             <div class="card stat-card">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h3 id="totalRevenue" class="card-title">¥0</h3>
-                            <p class="card-text">总收入</p>
+                            <span class="stat-label">总收入</span>
+                            <div class="time-filter-dropdown mt-1">
+                                <select class="form-select form-select-sm stat-time-select" data-stat-type="totalRevenue">
+                                    <option value="today">今天</option>
+                                    <option value="week">本周</option>
+                                    <option value="month">本月</option>
+                                    <option value="all" selected>全部</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="align-self-center">
                             <i class="fas fa-money-bill-wave fa-2x text-info"></i>
                         </div>
                     </div>
+                    <h3 id="totalRevenue" class="card-title">¥0</h3>
+                    <div class="stat-change" id="revenueChange">+0%</div>
                 </div>
             </div>
         </div>
@@ -158,24 +189,43 @@
                                     <label for="statusFilter" class="form-label">订单状态</label>
                                     <select class="form-select" id="statusFilter">
                                         <option value="">所有状态</option>
-                                        <option value="PENDING">待支付</option>
-                                        <option value="PAID">已支付</option>
-                                        <option value="SHIPPED">已发货</option>
-                                        <option value="DELIVERED">已完成</option>
-                                        <option value="CANCELLED">已取消</option>
+                                        <option value="pending">待支付</option>
+                                        <option value="paid">已支付</option>
+                                        <option value="shipped">已发货</option>
+                                        <option value="received">已收货</option>
+                                        <option value="completed">已完成</option>
+                                        <option value="cancelled">已取消</option>
                                     </select>
                                 </div>
                                 <div class="col-6">
-                                    <label for="paymentFilter" class="form-label">支付状态</label>
-                                    <select class="form-select" id="paymentFilter">
-                                        <option value="">所有状态</option>
-                                        <option value="PAID">已支付</option>
-                                        <option value="UNPAID">未支付</option>
-                                        <option value="REFUNDED">已退款</option>
+                                    <label for="orderTypeFilter" class="form-label">订单类型</label>
+                                    <select class="form-select" id="orderTypeFilter">
+                                        <option value="">所有类型</option>
+                                        <option value="normal">普通订单</option>
+                                        <option value="reservation">预订订单</option>
                                     </select>
                                 </div>
                                 <div class="col-12">
-                                    <label for="dateRange" class="form-label">时间范围</label>
+                                    <label class="form-label mb-2">时间范围</label>
+                                    <div class="btn-group btn-group-sm w-100 time-range-group" role="group">
+                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeToday" value="today">
+                                        <label class="btn btn-outline-primary" for="timeRangeToday">今天</label>
+
+                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeYesterday" value="yesterday">
+                                        <label class="btn btn-outline-primary" for="timeRangeYesterday">昨天</label>
+
+                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeWeek" value="week" checked>
+                                        <label class="btn btn-outline-primary" for="timeRangeWeek">本周</label>
+
+                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeMonth" value="month">
+                                        <label class="btn btn-outline-primary" for="timeRangeMonth">本月</label>
+
+                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeYear" value="year">
+                                        <label class="btn btn-outline-primary" for="timeRangeYear">本年</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label for="dateRange" class="form-label">自定义时间</label>
                                     <div class="input-group">
                                         <input type="date" class="form-control" id="startDate" placeholder="开始日期">
                                         <span class="input-group-text">至</span>
@@ -195,113 +245,34 @@
                             </div>
                         </div>
                     </div>
-                    <button class="admin-btn-outline" onclick="exportOrders()">
+                    <button class="admin-btn-outline" id="exportBtn">
                         <i class="fas fa-download me-2"></i>导出
                     </button>
                 </div>
             </div>
 
             <!-- 消息提示容器 -->
-            <div id="alertContainer"></div>
+            <div id="alertContainer" class="position-relative"></div>
 
             <div class="table-responsive">
-                <table id="ordersTable" class="table table-hover table-sm">
+                <table id="ordersTable" class="table table-hover">
                     <thead>
                     <tr>
-                        <th width="140">订单号</th>
-                        <th width="120">用户信息</th>
-                        <th width="100">订单金额</th>
-                        <th width="100">订单状态</th>
-                        <th width="100">支付状态</th>
-                        <th width="120">下单时间</th>
-                        <th width="160">操作</th>
+                        <th width="180">订单号</th>
+                        <th width="140">用户信息</th>
+                        <th width="100">金额</th>
+                        <th width="100">状态</th>
+                        <th width="140">时间</th>
+                        <th width="180">操作</th>
                     </tr>
                     </thead>
-                    <tbody>
-                    <tr th:each="order : ${orders}" th:if="${order != null}">
-                        <td>
-                            <div class="order-number">
-                                <strong th:text="${order?.orderNumber} ?: '未知订单'">ORD20241122001</strong>
-                                <div class="order-items-count small text-muted"
-                                     th:text="'共' + ${#lists.size(order?.orderItems)} + '件商品'">
-                                    共3件商品
-                                </div>
-                                <div th:if="${order?.preorderId}" class="reservation-badge small">
-                                    <i class="fas fa-calendar-check me-1"></i>预订订单
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="user-info">
-                                <div class="user-name" th:text="${order?.recipientName} ?: '未知用户'">张三</div>
-                                <div class="user-phone small text-muted" th:text="${order?.recipientPhone} ?: '未知电话'">13800138001</div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="order-amount" th:text="'¥' + ${order?.totalAmount}">¥298.00</div>
-                        </td>
-                        <td>
-                            <span th:switch="${order?.status}">
-                                <span th:case="'待支付'" class="status-badge status-pending">待支付</span>
-                                <span th:case="'已支付'" class="status-badge status-paid">已支付</span>
-                                <span th:case="'已发货'" class="status-badge status-shipped">已发货</span>
-                                <span th:case="'已完成'" class="status-badge status-delivered">已完成</span>
-                                <span th:case="'已取消'" class="status-badge status-cancelled">已取消</span>
-                                <span th:case="*" class="status-badge status-unknown">未知</span>
-                            </span>
-                        </td>
-                        <td>
-                            <span th:switch="${order?.paymentStatus}">
-                                <span th:case="'未支付'" class="payment-badge payment-unpaid">未支付</span>
-                                <span th:case="'已支付'" class="payment-badge payment-paid">已支付</span>
-                                <span th:case="'已退款'" class="payment-badge payment-refunded">已退款</span>
-                                <span th:case="*" class="payment-badge payment-unknown">未知</span>
-                            </span>
-                        </td>
-                        <td th:text="${order?.createdTime != null} ? ${#temporals.format(order.createdTime, 'yyyy-MM-dd HH:mm')} : '未知'"
-                            class="small">2024-11-22 10:30</td>
-                        <td>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button class="btn btn-outline-primary action-btn view-btn"
-                                        th:data-order-id="${order?.id}"
-                                        title="查看详情">
-                                    <i class="fas fa-eye"></i>
-                                </button>
-                                <button th:if="${order?.status == '已支付'}"
-                                        class="btn btn-outline-success action-btn ship-btn"
-                                        th:data-order-id="${order?.id}"
-                                        th:data-order-number="${order?.orderNumber}"
-                                        title="发货">
-                                    <i class="fas fa-shipping-fast"></i>
-                                </button>
-                                <button th:if="${order?.status == '已发货'}"
-                                        class="btn btn-outline-info action-btn complete-btn"
-                                        th:data-order-id="${order?.id}"
-                                        th:data-order-number="${order?.orderNumber}"
-                                        title="完成订单">
-                                    <i class="fas fa-check-circle"></i>
-                                </button>
-                                <button th:if="${order?.status == '待支付' || order?.status == '已支付'}"
-                                        class="btn btn-outline-danger action-btn cancel-btn"
-                                        th:data-order-id="${order?.id}"
-                                        th:data-order-number="${order?.orderNumber}"
-                                        title="取消订单">
-                                    <i class="fas fa-times"></i>
-                                </button>
-                                <button class="btn btn-outline-secondary action-btn delete-btn"
-                                        th:data-order-id="${order?.id}"
-                                        th:data-order-number="${order?.orderNumber}"
-                                        title="删除订单">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <!-- 如果没有订单数据时显示 -->
-                    <tr th:if="${#lists.isEmpty(orders)}">
-                        <td colspan="7" class="text-center text-muted py-4">
-                            <i class="fas fa-shopping-cart fa-2x mb-2 d-block"></i>
-                            暂无订单数据
+                    <tbody id="ordersTableBody">
+                    <!-- 订单行将通过JS动态生成 -->
+                    <tr id="noOrdersRow" style="display: none;">
+                        <td colspan="6" class="text-center text-muted py-4">
+                            <i class="fas fa-shopping-cart fa-3x mb-2 d-block opacity-50"></i>
+                            <h5>暂无订单数据</h5>
+                            <p class="small">尝试调整筛选条件或刷新页面</p>
                         </td>
                     </tr>
                     </tbody>
@@ -311,7 +282,7 @@
             <!-- 分页控件 -->
             <div class="d-flex justify-content-between align-items-center mt-3">
                 <div class="text-muted small">
-                    显示第 <span id="startRecord">1</span> 到 <span id="endRecord">5</span> 条，共 <span id="totalRecords">0</span> 条记录
+                    显示第 <span id="startRecord">1</span> 到 <span id="endRecord">8</span> 条，共 <span id="totalRecords">0</span> 条记录
                 </div>
                 <nav>
                     <ul class="pagination pagination-sm mb-0" id="paginationContainer">
@@ -325,120 +296,208 @@
 
 <!-- 订单详情模态框 -->
 <div class="modal fade" id="orderDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header">
+            <div class="modal-header sticky-top bg-white">
                 <h5 class="modal-title" id="orderDetailsModalLabel">
                     <i class="fas fa-file-invoice me-2"></i>订单详情 - <span id="orderNumber"></span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="row">
+                <div class="row g-4">
                     <!-- 左侧：订单基本信息 -->
-                    <div class="col-md-6">
-                        <div class="order-info-section">
-                            <h6 class="section-title">订单信息</h6>
-                            <div class="info-grid">
-                                <div class="info-item">
-                                    <label>订单号:</label>
-                                    <span id="detailOrderNumber">ORD20241122001</span>
+                    <div class="col-lg-6">
+                        <div class="order-detail-section">
+                            <!-- 基本信息卡片 -->
+                            <div class="card shadow-sm mb-4">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-info-circle me-2"></i>订单信息
+                                    </h6>
                                 </div>
-                                <div class="info-item">
-                                    <label>下单时间:</label>
-                                    <span id="detailOrderTime">2024-11-22 10:30:15</span>
-                                </div>
-                                <div class="info-item">
-                                    <label>订单状态:</label>
-                                    <span id="detailOrderStatus" class="status-badge status-pending">待支付</span>
-                                </div>
-                                <div class="info-item">
-                                    <label>支付状态:</label>
-                                    <span id="detailPaymentStatus" class="payment-badge payment-unpaid">未支付</span>
-                                </div>
-                                <div class="info-item">
-                                    <label>支付方式:</label>
-                                    <span id="detailPaymentMethod">微信支付</span>
-                                </div>
-                                <div class="info-item">
-                                    <label>订单金额:</label>
-                                    <span id="detailOrderAmount" class="order-amount">¥298.00</span>
+                                <div class="card-body">
+                                    <div class="info-grid">
+                                        <div class="info-item">
+                                            <label>订单号:</label>
+                                            <span id="detailOrderNumber" class="text-primary fw-bold">ORD20241122001</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>下单时间:</label>
+                                            <span id="detailOrderTime" class="text-muted">2024-11-22 10:30:15</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>订单状态:</label>
+                                            <span id="detailOrderStatus" class="status-badge status-pending">待支付</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>支付方式:</label>
+                                            <span id="detailPaymentMethod" class="text-success">微信支付</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>订单金额:</label>
+                                            <span id="detailOrderAmount" class="order-amount fw-bold">¥298.00</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="shipping-info-section mt-4">
-                            <h6 class="section-title">收货信息</h6>
-                            <div class="info-grid">
-                                <div class="info-item">
-                                    <label>收货人:</label>
-                                    <span id="detailRecipient">张三</span>
+                            <!-- 收货信息卡片 -->
+                            <div class="card shadow-sm mb-4">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-truck me-2"></i>收货信息
+                                    </h6>
                                 </div>
-                                <div class="info-item">
-                                    <label>联系电话:</label>
-                                    <span id="detailPhone">13800138001</span>
+                                <div class="card-body">
+                                    <div class="info-grid">
+                                        <div class="info-item">
+                                            <label>收货人:</label>
+                                            <span id="detailRecipient">张三</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>联系电话:</label>
+                                            <span id="detailPhone">13800138001</span>
+                                        </div>
+                                        <div class="info-item full-width">
+                                            <label>收货地址:</label>
+                                            <span id="detailAddress">北京市朝阳区xxx街道xxx号</span>
+                                        </div>
+                                        <div class="info-item full-width" id="deliveryTimeSection" style="display: none;">
+                                            <label>配送时间:</label>
+                                            <span id="detailDeliveryTime" class="text-warning"></span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="info-item full-width">
-                                    <label>收货地址:</label>
-                                    <span id="detailAddress">北京市朝阳区xxx街道xxx号</span>
+                            </div>
+
+                            <!-- 取消信息卡片（仅当订单已取消时显示） -->
+                            <div class="card shadow-sm mb-4" id="cancelInfoSection" style="display: none;">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0 text-danger">
+                                        <i class="fas fa-times-circle me-2"></i>取消信息
+                                    </h6>
                                 </div>
-                                <div class="info-item full-width" id="deliveryTimeSection" style="display: none;">
-                                    <label>配送时间:</label>
-                                    <span id="detailDeliveryTime"></span>
+                                <div class="card-body">
+                                    <div class="info-grid">
+                                        <div class="info-item">
+                                            <label>取消原因:</label>
+                                            <span id="detailCancelReason" class="text-danger">用户取消</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>取消人:</label>
+                                            <span id="detailCancelledBy" class="text-danger">用户</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>取消时间:</label>
+                                            <span id="detailCancelTime" class="text-danger">2024-01-01 10:30:00</span>
+                                        </div>
+                                        <div class="info-item full-width">
+                                            <label>取消备注:</label>
+                                            <span id="detailCancelNote" class="text-muted">用户要求取消</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 预订信息卡片（仅当是预订订单时显示） -->
+                            <div class="card shadow-sm mb-4" id="reservationInfoSection" style="display: none;">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0 text-info">
+                                        <i class="fas fa-calendar-star me-2"></i>预订信息
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="info-grid">
+                                        <div class="info-item">
+                                            <label>预订ID:</label>
+                                            <span id="detailPreorderId" class="text-info">RES20241122001</span>
+                                        </div>
+                                        <div class="info-item full-width">
+                                            <label>预订备注:</label>
+                                            <span id="detailReservationNote">请尽快配送，谢谢！</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 订单备注卡片 -->
+                            <div class="card shadow-sm">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-sticky-note me-2"></i>订单备注
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="detailRemark" class="text-muted">无备注</div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- 右侧：商品清单 -->
-                    <div class="col-md-6">
-                        <div class="order-items-section">
-                            <h6 class="section-title">商品清单</h6>
-                            <div id="orderItemsList" class="order-items-list">
-                                <!-- 商品项将通过JS动态生成 -->
-                            </div>
+                    <div class="col-lg-6">
+                        <div class="order-detail-section">
+                            <!-- 商品清单卡片 -->
+                            <div class="card shadow-sm h-100">
+                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-boxes me-2"></i>商品清单
+                                        <small class="text-muted ms-2" id="itemsCount">(共 0 件商品)</small>
+                                    </h6>
+                                    <span class="badge bg-primary" id="totalItemsCount">0件</span>
+                                </div>
+                                <div class="card-body p-0 d-flex flex-column" style="min-height: 300px;">
+                                    <!-- 商品列表（可滚动区域） -->
+                                    <div id="orderItemsList" class="order-items-list flex-grow-1" style="overflow-y: auto; max-height: 400px;">
+                                        <!-- 商品项将通过JS动态生成 -->
+                                    </div>
 
-                            <div class="order-summary mt-3">
-                                <div class="summary-item">
-                                    <span>商品总额:</span>
-                                    <span id="subtotalAmount">¥298.00</span>
-                                </div>
-                                <div class="summary-item">
-                                    <span>运费:</span>
-                                    <span id="shippingFee">¥0.00</span>
-                                </div>
-                                <div class="summary-item total">
-                                    <span>实付金额:</span>
-                                    <span id="totalAmount" class="order-amount">¥298.00</span>
-                                </div>
-                            </div>
-
-                            <div class="order-notes mt-3">
-                                <h6 class="section-title">订单备注</h6>
-                                <div id="detailRemark" class="notes-content">
-                                    请尽快配送，谢谢！
+                                    <!-- 订单汇总（固定底部） -->
+                                    <div class="order-summary border-top p-3 bg-light">
+                                        <div class="summary-item">
+                                            <span>商品总额:</span>
+                                            <span id="subtotalAmount" class="fw-medium">¥298.00</span>
+                                        </div>
+                                        <div class="summary-item">
+                                            <span>运费:</span>
+                                            <span id="shippingFee" class="fw-medium">¥0.00</span>
+                                        </div>
+                                        <div class="summary-item">
+                                            <span>优惠:</span>
+                                            <span id="discountAmount" class="fw-medium text-success">¥0.00</span>
+                                        </div>
+                                        <div class="summary-item total">
+                                            <span class="fw-bold">实付金额:</span>
+                                            <span id="totalAmount" class="order-amount fw-bold">¥298.00</span>
+                                        </div>
+                                        <div class="summary-item mt-2 small text-muted">
+                                            <span>支付状态:</span>
+                                            <span id="paymentStatusBadge" class="badge bg-success ms-2">已支付</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer sticky-bottom bg-white border-top">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                     <i class="fas fa-times me-1"></i>关闭
-                </button>
-                <button type="button" class="btn btn-outline-primary" onclick="printOrder()">
-                    <i class="fas fa-print me-1"></i>打印订单
                 </button>
                 <div class="action-buttons">
                     <button id="shipOrderBtn" class="btn btn-success" style="display: none;">
                         <i class="fas fa-shipping-fast me-1"></i>发货
                     </button>
-                    <button id="completeOrderBtn" class="btn btn-info" style="display: none;">
-                        <i class="fas fa-check-circle me-1"></i>完成订单
+                    <button id="receiveOrderBtn" class="btn btn-info" style="display: none;">
+                        <i class="fas fa-check-circle me-1"></i>确认收货
                     </button>
                     <button id="cancelOrderBtn" class="btn btn-danger" style="display: none;">
                         <i class="fas fa-times me-1"></i>取消订单
+                    </button>
+                    <button id="deleteOrderBtn" class="btn btn-outline-secondary" style="display: none;">
+                        <i class="fas fa-trash me-1"></i>删除订单
                     </button>
                 </div>
             </div>
@@ -469,24 +528,24 @@
     </div>
 </div>
 
-<!-- 完成订单确认模态框 -->
-<div class="modal fade" id="completeConfirmModal" tabindex="-1" aria-labelledby="completeConfirmModalLabel" aria-hidden="true">
+<!-- 确认收货模态框 -->
+<div class="modal fade" id="receiveConfirmModal" tabindex="-1" aria-labelledby="receiveConfirmModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="completeConfirmModalLabel">确认完成订单</h5>
+                <h5 class="modal-title" id="receiveConfirmModalLabel">确认收货</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>确定要将订单 <strong id="completeOrderNumber"></strong> 标记为已完成吗？</p>
+                <p>确定要将订单 <strong id="receiveOrderNumber"></strong> 标记为已收货吗？</p>
                 <div class="alert alert-info">
                     <i class="fas fa-info-circle me-2"></i>
-                    完成订单后，订单状态将变为"已完成"，用户可以进行评价。
+                    确认收货后，用户可以评价商品，订单将进入"已收货"状态。
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-info" id="confirmCompleteBtn">确认完成</button>
+                <button type="button" class="btn btn-info" id="confirmReceiveBtn">确认收货</button>
             </div>
         </div>
     </div>
@@ -503,12 +562,25 @@
             <div class="modal-body">
                 <p>确定要取消订单 <strong id="cancelOrderNumber"></strong> 吗？</p>
                 <div class="mb-3">
-                    <label for="cancelReason" class="form-label">取消原因（可选）</label>
-                    <textarea class="form-control" id="cancelReason" rows="3" placeholder="请输入取消订单的原因..."></textarea>
+                    <label for="cancelReasonSelect" class="form-label">取消原因 *</label>
+                    <select class="form-select" id="cancelReasonSelect" required>
+                        <option value="">请选择取消原因</option>
+                        <option value="user_cancel">用户取消</option>
+                        <option value="timeout">超时未支付</option>
+                        <option value="stock_out">缺货/库存不足</option>
+                        <option value="price_error">价格错误</option>
+                        <option value="address_error">地址错误无法配送</option>
+                        <option value="user_request">用户要求取消</option>
+                        <option value="other">其他原因</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="cancelNote" class="form-label">补充说明（可选）</label>
+                    <textarea class="form-control" id="cancelNote" rows="2" placeholder="请补充说明取消原因..."></textarea>
                 </div>
                 <div class="alert alert-warning">
                     <i class="fas fa-exclamation-triangle me-2"></i>
-                    此操作不可撤销，如果订单已支付将会自动退款。
+                    此操作将恢复商品库存。如果订单已支付，将会自动退款。
                 </div>
             </div>
             <div class="modal-footer">
@@ -519,10 +591,37 @@
     </div>
 </div>
 
+<!-- 删除订单确认模态框 -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteConfirmModalLabel">删除订单</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>确定要永久删除订单 <strong id="deleteOrderNumber"></strong> 吗？</p>
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>警告：</strong>此操作不可撤销！订单及其所有数据将被永久删除，包括订单项和支付记录。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 全局加载遮罩 -->
+<div id="loadingOverlay" class="loading-overlay" style="display: none;">
+    <div class="loading-spinner"></div>
+    <div class="mt-3">处理中，请稍候...</div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
 <script th:src="@{/js/order-management.js}"></script>
 </body>
 </html>
