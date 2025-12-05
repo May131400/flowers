@@ -1,44 +1,48 @@
 package com.flower.shop.controller;
 
 import com.flower.shop.service.BackupService;
-import com.flower.shop.service.SystemLogService;
-import com.flower.shop.utils.Result;
+import com.flower.shop.utils.AuthUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import javax.servlet.http.HttpSession;
+import java.util.HashMap;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/admin/backup")
 public class BackupController {
 
-    @Autowired
-    private BackupService backupService;
+    private static final Logger logger = LoggerFactory.getLogger(BackupController.class);
 
     @Autowired
-    private SystemLogService systemLogService;
+    private BackupService backupService;
 
     /**
      * 创建备份
      */
     @PostMapping("/create")
-    public Result createBackup() {
-        try {
-            // 修复：调用返回Map的方法
-            Map<String, Object> result = backupService.createBackup();
-            boolean success = (Boolean) result.get("success");
+    public ResponseEntity<Map<String, Object>> createBackup(HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
 
-            if (success) {
-                systemLogService.logBackupOperation("创建备份", "系统完整备份", true);
-                return Result.success("备份创建成功", result);
-            } else {
-                systemLogService.logBackupOperation("创建备份", "系统完整备份", false);
-                return Result.error("备份创建失败: " + result.get("message"));
-            }
+        // 检查权限 - 使用工具类
+        if (!AuthUtil.checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
+        }
+
+        try {
+            Map<String, Object> backupResult = backupService.createBackup();
+            return ResponseEntity.ok(backupResult);
         } catch (Exception e) {
-            systemLogService.logBackupOperation("创建备份", "系统完整备份", false);
-            return Result.error("备份创建失败: " + e.getMessage());
+            logger.error("创建备份失败", e);
+            result.put("success", false);
+            result.put("message", "创建备份失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(result);
         }
     }
 
@@ -46,43 +50,25 @@ public class BackupController {
      * 获取备份列表
      */
     @GetMapping("/list")
-    public Result getBackupList() {
-        try {
-            // 修复：调用返回Map的方法
-            Map<String, Object> result = backupService.getBackupList();
-            boolean success = (Boolean) result.get("success");
+    public ResponseEntity<Map<String, Object>> getBackupList(HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
 
-            if (success) {
-                List<Map<String, Object>> backups = (List<Map<String, Object>>) result.get("backups");
-                return Result.success("获取备份列表成功", backups);
-            } else {
-                return Result.error("获取备份列表失败: " + result.get("message"));
-            }
-        } catch (Exception e) {
-            return Result.error("获取备份列表失败: " + e.getMessage());
+        // 检查权限 - 使用工具类
+        if (!AuthUtil.checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
         }
-    }
 
-    /**
-     * 恢复备份
-     */
-    @PostMapping("/restore/{backupId}")
-    public Result restoreBackup(@PathVariable String backupId) {
         try {
-            // 修复：调用返回Map的方法
-            Map<String, Object> result = backupService.restoreBackup(backupId);
-            boolean success = (Boolean) result.get("success");
-
-            if (success) {
-                systemLogService.logBackupOperation("恢复备份", "备份ID: " + backupId, true);
-                return Result.success("数据恢复成功", result);
-            } else {
-                systemLogService.logBackupOperation("恢复备份", "备份ID: " + backupId, false);
-                return Result.error("数据恢复失败: " + result.get("message"));
-            }
+            result.put("success", true);
+            result.put("backups", backupService.getBackupList());
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
-            systemLogService.logBackupOperation("恢复备份", "备份ID: " + backupId, false);
-            return Result.error("数据恢复失败: " + e.getMessage());
+            logger.error("获取备份列表失败", e);
+            result.put("success", false);
+            result.put("message", "获取备份列表失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(result);
         }
     }
 
@@ -90,45 +76,44 @@ public class BackupController {
      * 删除备份
      */
     @DeleteMapping("/delete/{backupId}")
-    public Result deleteBackup(@PathVariable String backupId) {
-        try {
-            // 修复：调用返回Map的方法
-            Map<String, Object> result = backupService.deleteBackup(backupId);
-            boolean success = (Boolean) result.get("success");
+    public ResponseEntity<Map<String, Object>> deleteBackup(@PathVariable Long backupId, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
 
-            if (success) {
-                systemLogService.logBackupOperation("删除备份", "备份ID: " + backupId, true);
-                return Result.success("备份删除成功", result);
-            } else {
-                systemLogService.logBackupOperation("删除备份", "备份ID: " + backupId, false);
-                return Result.error("备份删除失败: " + result.get("message"));
-            }
+        // 检查权限 - 使用工具类
+        if (!AuthUtil.checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
+        }
+
+        try {
+            Map<String, Object> deleteResult = backupService.deleteBackup(backupId);
+            return ResponseEntity.ok(deleteResult);
         } catch (Exception e) {
-            systemLogService.logBackupOperation("删除备份", "备份ID: " + backupId, false);
-            return Result.error("备份删除失败: " + e.getMessage());
+            logger.error("删除备份失败", e);
+            result.put("success", false);
+            result.put("message", "删除备份失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(result);
         }
     }
 
     /**
-     * 下载备份
+     * 下载备份文件
      */
     @GetMapping("/download/{backupId}")
-    public Result downloadBackup(@PathVariable String backupId) {
-        try {
-            // 修复：调用返回Map的方法
-            Map<String, Object> result = backupService.downloadBackup(backupId);
-            boolean success = (Boolean) result.get("success");
+    public ResponseEntity<?> downloadBackup(@PathVariable Long backupId, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
 
-            if (success) {
-                systemLogService.logBackupOperation("下载备份", "备份ID: " + backupId, true);
-                return Result.success("开始下载备份文件", result);
-            } else {
-                systemLogService.logBackupOperation("下载备份", "备份ID: " + backupId, false);
-                return Result.error("下载备份失败: " + result.get("message"));
-            }
-        } catch (Exception e) {
-            systemLogService.logBackupOperation("下载备份", "备份ID: " + backupId, false);
-            return Result.error("下载备份失败: " + e.getMessage());
+        // 检查权限 - 使用工具类
+        if (!AuthUtil.checkAdminPermission(session)) {
+            result.put("success", false);
+            result.put("message", "权限不足");
+            return ResponseEntity.status(403).body(result);
         }
+
+        // 这里实现文件下载逻辑
+        result.put("success", false);
+        result.put("message", "文件下载功能暂未实现");
+        return ResponseEntity.ok(result);
     }
 }

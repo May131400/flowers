@@ -4,11 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>系统设置 - 梦幻花坊</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
-    <link th:href="@{/css/settings.css}" rel="stylesheet">
 
+    <!-- 使用国内的BootCDN资源 -->
+    <!-- Staticfile CDN -->
+    <link href="https://cdn.staticfile.org/bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.staticfile.org/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.staticfile.org/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdn.staticfile.org/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+
+    <!-- 自定义CSS -->
+    <link th:href="@{/css/admin-layout.css}" rel="stylesheet">
+    <link th:href="@{/css/settings-management.css}" rel="stylesheet">
+
+    <!-- 预加载关键资源 -->
+    <link rel="preconnect" href="https://cdn.bootcdn.net">
+    <link rel="dns-prefetch" href="https://cdn.bootcdn.net">
 </head>
 <body>
 <!-- 统一侧边栏 -->
@@ -461,8 +471,12 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- 使用国内的BootCDN资源 -->
+<!-- jQuery 3.6.0 -->
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<!-- Bootstrap Bundle JS -->
+<script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+
 <script>
     // 全局变量
     let currentBackupFile = null;
@@ -471,16 +485,17 @@
 
     // 页面加载时初始化设置
     document.addEventListener('DOMContentLoaded', function() {
-        // 加载所有设置
-        loadAllSettings();
+        console.log('系统设置页面已加载，开始加载数据...');
 
-        // 加载备份列表
-        loadBackupList();
-
-        // 加载日志
-        refreshLogs();
-
-        console.log('系统设置页面已加载');
+        // 延迟加载，让页面先显示
+        setTimeout(() => {
+            // 加载所有设置
+            loadAllSettings();
+            // 加载备份列表
+            loadBackupList();
+            // 加载日志
+            refreshLogs();
+        }, 500); // 延迟500ms，让页面先渲染出来
     });
 
     // 加载所有设置
@@ -490,20 +505,70 @@
         try {
             // 加载基本设置
             console.log('请求基本设置...');
-            const basicResponse = await fetch('/admin/settings/basic');
+            const basicResponse = await fetch('/admin/settings/basic', {
+                credentials: 'include'
+            });
             console.log('基本设置响应状态:', basicResponse.status);
 
             if (basicResponse.ok) {
                 const basicSettings = await basicResponse.json();
                 console.log('基本设置数据:', basicSettings);
-                if (basicSettings.success) {
-                    populateBasicSettings(basicSettings.data);
+                if (basicSettings.success !== false) {
+                    populateBasicSettings(basicSettings);
+                } else {
+                    console.error('基本设置加载失败:', basicSettings.message);
                 }
             } else {
                 console.error('基本设置请求失败:', basicResponse.status);
+                if (basicResponse.status === 403) {
+                    showMessage('权限不足，请重新登录', 'error');
+                }
             }
 
-            // 同样的调试信息添加到其他设置加载...
+            // 加载支付设置
+            console.log('请求支付设置...');
+            const paymentResponse = await fetch('/admin/settings/payment', {
+                credentials: 'include'
+            });
+            console.log('支付设置响应状态:', paymentResponse.status);
+
+            if (paymentResponse.ok) {
+                const paymentSettings = await paymentResponse.json();
+                console.log('支付设置数据:', paymentSettings);
+                if (paymentSettings.success !== false) {
+                    populatePaymentSettings(paymentSettings);
+                }
+            }
+
+            // 加载通知设置
+            console.log('请求通知设置...');
+            const notificationResponse = await fetch('/admin/settings/notification', {
+                credentials: 'include'
+            });
+            console.log('通知设置响应状态:', notificationResponse.status);
+
+            if (notificationResponse.ok) {
+                const notificationSettings = await notificationResponse.json();
+                console.log('通知设置数据:', notificationSettings);
+                if (notificationSettings.success !== false) {
+                    populateNotificationSettings(notificationSettings);
+                }
+            }
+
+            // 加载备份设置
+            console.log('请求备份设置...');
+            const backupResponse = await fetch('/admin/settings/backup', {
+                credentials: 'include'
+            });
+            console.log('备份设置响应状态:', backupResponse.status);
+
+            if (backupResponse.ok) {
+                const backupSettings = await backupResponse.json();
+                console.log('备份设置数据:', backupSettings);
+                if (backupSettings.success !== false) {
+                    populateBackupSettings(backupSettings);
+                }
+            }
 
         } catch (error) {
             console.error('加载设置失败:', error);
@@ -515,56 +580,59 @@
     function populateBasicSettings(settings) {
         if (!settings) return;
 
-        document.getElementById('shopName').value = settings.shopName || '梦幻花坊';
-        document.getElementById('shopPhone').value = settings.shopPhone || '400-888-9999';
-        document.getElementById('shopEmail').value = settings.shopEmail || 'service@dreamflower.com';
-        document.getElementById('businessHours').value = settings.businessHours || '08:00 - 22:00';
-        document.getElementById('shopAddress').value = settings.shopAddress || '北京市朝阳区xxx街道xxx号';
-        document.getElementById('shopDescription').value = settings.shopDescription || '专业提供各类鲜花、花束、花篮定制服务，为您传递美好情感。';
-        document.getElementById('deliveryRange').value = settings.deliveryRange || 10;
-        document.getElementById('deliveryFee').value = settings.deliveryFee || 0;
-        document.getElementById('freeDeliveryThreshold').value = settings.freeDeliveryThreshold || 199;
-        document.getElementById('deliveryTime').value = settings.deliveryTime || 2;
+        console.log('填充基本设置:', settings);
+
+        if (settings.shopName !== undefined) document.getElementById('shopName').value = settings.shopName || '梦幻花坊';
+        if (settings.shopPhone !== undefined) document.getElementById('shopPhone').value = settings.shopPhone || '400-888-9999';
+        if (settings.shopEmail !== undefined) document.getElementById('shopEmail').value = settings.shopEmail || 'service@dreamflower.com';
+        if (settings.businessHours !== undefined) document.getElementById('businessHours').value = settings.businessHours || '08:00 - 22:00';
+        if (settings.shopAddress !== undefined) document.getElementById('shopAddress').value = settings.shopAddress || '北京市朝阳区xxx街道xxx号';
+        if (settings.shopDescription !== undefined) document.getElementById('shopDescription').value = settings.shopDescription || '专业提供各类鲜花、花束、花篮定制服务，为您传递美好情感。';
+        if (settings.deliveryRange !== undefined) document.getElementById('deliveryRange').value = settings.deliveryRange || 10;
+        if (settings.deliveryFee !== undefined) document.getElementById('deliveryFee').value = settings.deliveryFee || 0;
+        if (settings.freeDeliveryThreshold !== undefined) document.getElementById('freeDeliveryThreshold').value = settings.freeDeliveryThreshold || 199;
+        if (settings.deliveryTime !== undefined) document.getElementById('deliveryTime').value = settings.deliveryTime || 2;
     }
 
     // 填充支付设置
     function populatePaymentSettings(settings) {
         if (!settings) return;
 
-        document.getElementById('wechatPay').checked = settings.wechatPay || false;
-        document.getElementById('alipay').checked = settings.alipay || false;
-        document.getElementById('bankCard').checked = settings.bankCard || false;
-        document.getElementById('cod').checked = settings.cod || false;
-        document.getElementById('wechatMerchantId').value = settings.wechatMerchantId || '';
-        document.getElementById('alipayMerchantId').value = settings.alipayMerchantId || '';
-        document.getElementById('paymentCallback').value = settings.paymentCallback || '';
+        console.log('填充支付设置:', settings);
+
+        if (settings.wechatPay !== undefined) document.getElementById('wechatPay').checked = settings.wechatPay === true || settings.wechatPay === 'true';
+        if (settings.alipay !== undefined) document.getElementById('alipay').checked = settings.alipay === true || settings.alipay === 'true';
+        if (settings.bankCard !== undefined) document.getElementById('bankCard').checked = settings.bankCard === true || settings.bankCard === 'true';
+        if (settings.cod !== undefined) document.getElementById('cod').checked = settings.cod === true || settings.cod === 'true';
     }
 
     // 填充通知设置
     function populateNotificationSettings(settings) {
         if (!settings) return;
 
-        document.getElementById('newOrderNotify').checked = settings.newOrderNotify || false;
-        document.getElementById('paymentSuccessNotify').checked = settings.paymentSuccessNotify || false;
-        document.getElementById('shippingNotify').checked = settings.shippingNotify || false;
-        document.getElementById('stockAlertNotify').checked = settings.stockAlertNotify || false;
-        document.getElementById('smtpServer').value = settings.smtpServer || '';
-        document.getElementById('smtpPort').value = settings.smtpPort || 465;
-        document.getElementById('smtpEmail').value = settings.smtpEmail || '';
-        // 密码字段不预填充
+        console.log('填充通知设置:', settings);
+
+        if (settings.newOrderNotify !== undefined) document.getElementById('newOrderNotify').checked = settings.newOrderNotify === true || settings.newOrderNotify === 'true';
+        if (settings.paymentSuccessNotify !== undefined) document.getElementById('paymentSuccessNotify').checked = settings.paymentSuccessNotify === true || settings.paymentSuccessNotify === 'true';
+        if (settings.shippingNotify !== undefined) document.getElementById('shippingNotify').checked = settings.shippingNotify === true || settings.shippingNotify === 'true';
+        if (settings.stockAlertNotify !== undefined) document.getElementById('stockAlertNotify').checked = settings.stockAlertNotify === true || settings.stockAlertNotify === 'true';
+        if (settings.soundAlert !== undefined) document.getElementById('soundAlert').checked = settings.soundAlert === true || settings.soundAlert === 'true';
     }
 
     // 填充备份设置
     function populateBackupSettings(settings) {
         if (!settings) return;
 
-        document.getElementById('backupFrequency').value = settings.backupFrequency || 'weekly';
-        document.getElementById('backupTime').value = settings.backupTime || '02:00';
-        document.getElementById('backupRetention').value = settings.backupRetention || 30;
+        console.log('填充备份设置:', settings);
+
+        if (settings.backupFrequency !== undefined) document.getElementById('backupFrequency').value = settings.backupFrequency || 'weekly';
+        if (settings.backupTime !== undefined) document.getElementById('backupTime').value = settings.backupTime || '02:00';
+        if (settings.backupRetention !== undefined) document.getElementById('backupRetention').value = settings.backupRetention || 30;
     }
 
     // 保存基本设置
     async function saveBasicSettings() {
+        console.log('开始保存基本设置...');
         const saveBtn = document.getElementById('saveBasicBtn');
         const originalText = saveBtn.innerHTML;
 
@@ -584,30 +652,41 @@
                 deliveryTime: parseInt(document.getElementById('deliveryTime').value)
             };
 
+            console.log('要保存的设置:', settings);
+            console.log('发送请求到:', '/admin/settings/basic');
+
             // 验证必填字段
             if (!settings.shopName || !settings.shopPhone || !settings.shopEmail) {
                 showMessage('请填写所有必填字段', 'error');
                 return;
             }
 
-            // 修复：添加 await 关键字
             const response = await fetch('/admin/settings/basic', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(settings)
+                body: JSON.stringify(settings),
+                credentials: 'include'
             });
 
+            console.log('响应状态:', response.status);
+            console.log('响应headers:', [...response.headers.entries()]);
+
             const data = await response.json();
+            console.log('响应数据:', data);
 
             if (data.success) {
                 showMessage('基本设置保存成功', 'success');
+                // 保存成功后重新加载设置
+                setTimeout(() => {
+                    loadAllSettings();
+                }, 1000);
             } else {
                 showMessage('保存失败: ' + data.message, 'error');
             }
         } catch (error) {
-            console.error('Error:', error);
+            console.error('保存失败:', error);
             showMessage('保存失败，请重试', 'error');
         } finally {
             setButtonLoading(saveBtn, false, originalText);
@@ -616,6 +695,7 @@
 
     // 保存支付设置
     async function savePaymentSettings() {
+        console.log('开始保存支付设置...');
         const saveBtn = document.getElementById('savePaymentBtn');
         const originalText = saveBtn.innerHTML;
 
@@ -626,21 +706,22 @@
                 wechatPay: document.getElementById('wechatPay').checked,
                 alipay: document.getElementById('alipay').checked,
                 bankCard: document.getElementById('bankCard').checked,
-                cod: document.getElementById('cod').checked,
-                wechatMerchantId: document.getElementById('wechatMerchantId').value,
-                alipayMerchantId: document.getElementById('alipayMerchantId').value,
-                paymentCallback: document.getElementById('paymentCallback').value
+                cod: document.getElementById('cod').checked
             };
+
+            console.log('要保存的支付设置:', settings);
 
             const response = await fetch('/admin/settings/payment', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(settings)
+                body: JSON.stringify(settings),
+                credentials: 'include'
             });
 
             const data = await response.json();
+            console.log('支付设置保存响应:', data);
 
             if (data.success) {
                 showMessage('支付设置保存成功', 'success');
@@ -657,6 +738,7 @@
 
     // 保存通知设置
     async function saveNotificationSettings() {
+        console.log('开始保存通知设置...');
         const saveBtn = document.getElementById('saveNotificationBtn');
         const originalText = saveBtn.innerHTML;
 
@@ -668,27 +750,22 @@
                 paymentSuccessNotify: document.getElementById('paymentSuccessNotify').checked,
                 shippingNotify: document.getElementById('shippingNotify').checked,
                 stockAlertNotify: document.getElementById('stockAlertNotify').checked,
-                smtpServer: document.getElementById('smtpServer').value,
-                smtpPort: parseInt(document.getElementById('smtpPort').value),
-                smtpEmail: document.getElementById('smtpEmail').value,
-                smtpPassword: document.getElementById('smtpPassword').value
+                soundAlert: document.getElementById('soundAlert').checked
             };
 
-            // 验证SMTP设置
-            if (!settings.smtpServer || !settings.smtpPort || !settings.smtpEmail) {
-                showMessage('请填写完整的SMTP设置', 'error');
-                return;
-            }
+            console.log('要保存的通知设置:', settings);
 
             const response = await fetch('/admin/settings/notification', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(settings)
+                body: JSON.stringify(settings),
+                credentials: 'include'
             });
 
             const data = await response.json();
+            console.log('通知设置保存响应:', data);
 
             if (data.success) {
                 showMessage('通知设置保存成功', 'success');
@@ -705,6 +782,7 @@
 
     // 保存备份设置
     async function saveBackupSettings() {
+        console.log('开始保存备份设置...');
         const saveBtn = document.getElementById('saveBackupBtn');
         const originalText = saveBtn.innerHTML;
 
@@ -717,15 +795,19 @@
                 backupRetention: parseInt(document.getElementById('backupRetention').value)
             };
 
+            console.log('要保存的备份设置:', settings);
+
             const response = await fetch('/admin/settings/backup', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(settings)
+                body: JSON.stringify(settings),
+                credentials: 'include'
             });
 
             const data = await response.json();
+            console.log('备份设置保存响应:', data);
 
             if (data.success) {
                 showMessage('备份设置保存成功', 'success');
@@ -753,13 +835,15 @@
             setButtonLoading(createBtn, true);
 
             const response = await fetch('/admin/backup/create', {
-                method: 'POST'
+                method: 'POST',
+                credentials: 'include'
             });
 
             const data = await response.json();
+            console.log('备份创建响应:', data);
 
             if (data.success) {
-                showMessage('备份创建成功', 'success');
+                showMessage('备份创建成功: ' + data.backupName, 'success');
                 // 重新加载备份列表
                 loadBackupList();
             } else {
@@ -776,7 +860,9 @@
     // 加载备份列表
     async function loadBackupList() {
         try {
-            const response = await fetch('/admin/backup/list');
+            const response = await fetch('/admin/backup/list', {
+                credentials: 'include'
+            });
             const data = await response.json();
 
             if (data.success) {
@@ -827,12 +913,199 @@
         backupList.innerHTML = html;
     }
 
-    // 下载备份
+    // 刷新日志
+    async function refreshLogs() {
+        const refreshBtn = document.getElementById('refreshLogsBtn');
+        const originalText = refreshBtn.innerHTML;
+
+        try {
+            setButtonLoading(refreshBtn, true);
+
+            const level = document.getElementById('logLevel').value;
+            const timeRange = document.getElementById('logTimeRange').value;
+
+            currentLogPage = 1;
+
+            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`, {
+                credentials: 'include'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                updateLogDisplay(data.logs);
+                showMessage('日志已刷新', 'success');
+            } else {
+                showMessage('加载日志失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('刷新失败，请重试', 'error');
+        } finally {
+            setButtonLoading(refreshBtn, false, originalText);
+        }
+    }
+
+    // 设置按钮加载状态
+    function setButtonLoading(button, isLoading, originalText = null) {
+        if (isLoading) {
+            button.disabled = true;
+            button.classList.add('loading');
+            button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        } else {
+            button.disabled = false;
+            button.classList.remove('loading');
+            if (originalText) {
+                button.innerHTML = originalText;
+            }
+        }
+    }
+
+    // 显示消息
+    function showMessage(message, type) {
+        // 移除现有的消息
+        const existingAlerts = document.querySelectorAll('.alert-dismissible');
+        existingAlerts.forEach(alert => alert.remove());
+
+        const alertClass = type === 'error' ? 'danger' : (type === 'warning' ? 'warning' : 'success');
+        const iconClass = type === 'error' ? 'fa-exclamation-circle' : (type === 'warning' ? 'fa-exclamation-triangle' : 'fa-check-circle');
+
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${alertClass} alert-dismissible fade show`;
+        alert.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+        `;
+        alert.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(alert);
+
+        // 自动移除消息
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.parentNode.removeChild(alert);
+            }
+        }, 5000);
+    }
+
+    // 更新日志显示
+    function updateLogDisplay(logs) {
+        const logList = document.getElementById('logList');
+        logList.innerHTML = '';
+
+        if (!logs || logs.length === 0) {
+            logList.innerHTML = '<p class="text-muted text-center">暂无日志记录</p>';
+            return;
+        }
+
+        appendLogDisplay(logs);
+
+        // 重置加载更多按钮
+        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.innerHTML = '<i class="fas fa-arrow-down me-2"></i>加载更多';
+    }
+
+    // 追加日志显示
+    function appendLogDisplay(logs) {
+        const logList = document.getElementById('logList');
+
+        logs.forEach(log => {
+            const logItem = document.createElement('div');
+            logItem.className = `log-item log-${log.level}`;
+            logItem.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>[${log.level.toUpperCase()}]</strong>
+                    <small>${log.timestamp}</small>
+                </div>
+                <div>${log.message}</div>
+            `;
+            logList.appendChild(logItem);
+        });
+    }
+
+    // 加载更多日志
+    async function loadMoreLogs() {
+        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
+        const originalText = loadMoreBtn.innerHTML;
+
+        try {
+            setButtonLoading(loadMoreBtn, true);
+
+            const level = document.getElementById('logLevel').value;
+            const timeRange = document.getElementById('logTimeRange').value;
+
+            currentLogPage++;
+
+            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`, {
+                credentials: 'include'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                appendLogDisplay(data.logs);
+                if (data.logs.length < logsPerPage) {
+                    loadMoreBtn.disabled = true;
+                    loadMoreBtn.innerHTML = '<i class="fas fa-check me-2"></i>已加载全部';
+                }
+            } else {
+                showMessage('加载更多日志失败: ' + data.message, 'error');
+                currentLogPage--;
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('加载失败，请重试', 'error');
+            currentLogPage--;
+        } finally {
+            setButtonLoading(loadMoreBtn, false, originalText);
+        }
+    }
+
+    // 清空日志
+    async function clearLogs() {
+        if (!confirm('确定要清空所有系统日志吗？此操作不可撤销！')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/admin/logs/clear', {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('日志已清空', 'success');
+                refreshLogs();
+            } else {
+                showMessage('清空日志失败: ' + data.message, 'error');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('清空失败，请重试', 'error');
+        }
+    }
+
+    // 导出日志
+    function exportLogs() {
+        const level = document.getElementById('logLevel').value;
+        const timeRange = document.getElementById('logTimeRange').value;
+
+        window.open(`/admin/logs/export?level=${level}&hours=${timeRange}`, '_blank');
+    }
+
+    // 其他缺失的函数
     function downloadBackup(backupId) {
         window.open(`/admin/backup/download/${backupId}`, '_blank');
     }
 
-    // 准备恢复备份
     function prepareRestore(backupId) {
         currentBackupFile = backupId;
         showRestoreModal();
@@ -850,7 +1123,9 @@
     // 加载恢复备份列表
     async function loadRestoreBackupList() {
         try {
-            const response = await fetch('/admin/backup/list');
+            const response = await fetch('/admin/backup/list', {
+                credentials: 'include'
+            });
             const data = await response.json();
 
             if (data.success) {
@@ -924,7 +1199,8 @@
 
         try {
             const response = await fetch(`/admin/backup/restore/${backupId}`, {
-                method: 'POST'
+                method: 'POST',
+                credentials: 'include'
             });
 
             const data = await response.json();
@@ -954,7 +1230,8 @@
 
         try {
             const response = await fetch(`/admin/backup/delete/${backupId}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                credentials: 'include'
             });
 
             const data = await response.json();
@@ -972,188 +1249,6 @@
         }
     }
 
-    // 刷新日志
-    async function refreshLogs() {
-        const refreshBtn = document.getElementById('refreshLogsBtn');
-        const originalText = refreshBtn.innerHTML;
-
-        try {
-            setButtonLoading(refreshBtn, true);
-
-            const level = document.getElementById('logLevel').value;
-            const timeRange = document.getElementById('logTimeRange').value;
-
-            currentLogPage = 1;
-
-            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`);
-            const data = await response.json();
-
-            if (data.success) {
-                updateLogDisplay(data.logs);
-                showMessage('日志已刷新', 'success');
-            } else {
-                showMessage('加载日志失败: ' + data.message, 'error');
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            showMessage('刷新失败，请重试', 'error');
-        } finally {
-            setButtonLoading(refreshBtn, false, originalText);
-        }
-    }
-
-    // 加载更多日志
-    async function loadMoreLogs() {
-        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
-        const originalText = loadMoreBtn.innerHTML;
-
-        try {
-            setButtonLoading(loadMoreBtn, true);
-
-            const level = document.getElementById('logLevel').value;
-            const timeRange = document.getElementById('logTimeRange').value;
-
-            currentLogPage++;
-
-            const response = await fetch(`/admin/logs?level=${level}&hours=${timeRange}&page=${currentLogPage}&limit=${logsPerPage}`);
-            const data = await response.json();
-
-            if (data.success) {
-                appendLogDisplay(data.logs);
-                if (data.logs.length < logsPerPage) {
-                    loadMoreBtn.disabled = true;
-                    loadMoreBtn.innerHTML = '<i class="fas fa-check me-2"></i>已加载全部';
-                }
-            } else {
-                showMessage('加载更多日志失败: ' + data.message, 'error');
-                currentLogPage--;
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            showMessage('加载失败，请重试', 'error');
-            currentLogPage--;
-        } finally {
-            setButtonLoading(loadMoreBtn, false, originalText);
-        }
-    }
-
-    // 更新日志显示
-    function updateLogDisplay(logs) {
-        const logList = document.getElementById('logList');
-        logList.innerHTML = '';
-
-        if (!logs || logs.length === 0) {
-            logList.innerHTML = '<p class="text-muted text-center">暂无日志记录</p>';
-            return;
-        }
-
-        appendLogDisplay(logs);
-
-        // 重置加载更多按钮
-        const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
-        loadMoreBtn.disabled = false;
-        loadMoreBtn.innerHTML = '<i class="fas fa-arrow-down me-2"></i>加载更多';
-    }
-
-    // 追加日志显示
-    function appendLogDisplay(logs) {
-        const logList = document.getElementById('logList');
-
-        logs.forEach(log => {
-            const logItem = document.createElement('div');
-            logItem.className = `log-item log-${log.level}`;
-            logItem.innerHTML = `
-                <div class="d-flex justify-content-between">
-                    <strong>[${log.level.toUpperCase()}]</strong>
-                    <small>${log.timestamp}</small>
-                </div>
-                <div>${log.message}</div>
-            `;
-            logList.appendChild(logItem);
-        });
-    }
-
-    // 清空日志
-    async function clearLogs() {
-        if (!confirm('确定要清空所有系统日志吗？此操作不可撤销！')) {
-            return;
-        }
-
-        try {
-            const response = await fetch('/admin/logs/clear', {
-                method: 'DELETE'
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                showMessage('日志已清空', 'success');
-                refreshLogs();
-            } else {
-                showMessage('清空日志失败: ' + data.message, 'error');
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            showMessage('清空失败，请重试', 'error');
-        }
-    }
-
-    // 导出日志
-    function exportLogs() {
-        const level = document.getElementById('logLevel').value;
-        const timeRange = document.getElementById('logTimeRange').value;
-
-        window.open(`/admin/logs/export?level=${level}&hours=${timeRange}`, '_blank');
-    }
-
-    // 设置按钮加载状态
-    function setButtonLoading(button, isLoading, originalText = null) {
-        if (isLoading) {
-            button.disabled = true;
-            button.classList.add('loading');
-            button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
-        } else {
-            button.disabled = false;
-            button.classList.remove('loading');
-            if (originalText) {
-                button.innerHTML = originalText;
-            }
-        }
-    }
-
-    // 显示消息
-    function showMessage(message, type) {
-        // 移除现有的消息
-        const existingAlerts = document.querySelectorAll('.alert-dismissible');
-        existingAlerts.forEach(alert => alert.remove());
-
-        const alertClass = type === 'error' ? 'danger' : (type === 'warning' ? 'warning' : 'success');
-        const iconClass = type === 'error' ? 'fa-exclamation-circle' : (type === 'warning' ? 'fa-exclamation-triangle' : 'fa-check-circle');
-
-        const alert = document.createElement('div');
-        alert.className = `alert alert-${alertClass} alert-dismissible fade show`;
-        alert.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 9999;
-            min-width: 300px;
-        `;
-        alert.innerHTML = `
-            <i class="fas ${iconClass} me-2"></i>
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-
-        document.body.appendChild(alert);
-
-        // 自动移除消息
-        setTimeout(() => {
-            if (alert.parentNode) {
-                alert.parentNode.removeChild(alert);
-            }
-        }, 5000);
-    }
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 package com.flower.shop.controller;
 
-import com.flower.shop.entity.User;
 import com.flower.shop.service.SystemSettingService;
+import com.flower.shop.utils.AuthUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,52 +23,137 @@ public class AdminSettingsController {
     @Autowired
     private SystemSettingService systemSettingService;
 
-    // 管理员权限检查
-    private boolean checkAdminPermission(HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        return user != null && "admin".equals(user.getRole()) && "active".equals(user.getStatus());
-    }
-
-    private User getCurrentAdmin(HttpSession session) {
-        return (User) session.getAttribute("user");
-    }
-
     // 系统设置页面
     @GetMapping("/settings")
     public String settings(HttpSession session, Model model) {
-        if (!checkAdminPermission(session)) {
+        if (!AuthUtil.checkAdminPermission(session)) {
             return "redirect:/login?role=admin&error=请以管理员身份登录";
         }
 
-        User admin = getCurrentAdmin(session);
-        model.addAttribute("admin", admin);
+        model.addAttribute("admin", AuthUtil.getCurrentAdmin(session));
 
-        // 可以在这里加载系统设置数据
-        // model.addAttribute("basicSettings", systemSettingService.getBasicSettings());
+        // 加载所有系统设置数据
+        model.addAttribute("basicSettings", systemSettingService.getBasicSettings());
+        model.addAttribute("paymentSettings", systemSettingService.getPaymentSettings());
+        model.addAttribute("notificationSettings", systemSettingService.getNotificationSettings());
+        model.addAttribute("backupSettings", systemSettingService.getBackupSettings());
 
-        return "admin/settings";
+        return "admin/settings-management";
     }
 
     @PostMapping("/settings/basic")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveBasicSettings(@RequestBody Map<String, Object> settings, HttpSession session) {
+        return saveSettings("basic", settings, session);
+    }
+
+    @PostMapping("/settings/payment")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> savePaymentSettings(@RequestBody Map<String, Object> settings, HttpSession session) {
+        return saveSettings("payment", settings, session);
+    }
+
+    @PostMapping("/settings/notification")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveNotificationSettings(@RequestBody Map<String, Object> settings, HttpSession session) {
+        return saveSettings("notification", settings, session);
+    }
+
+    @PostMapping("/settings/backup")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveBackupSettings(@RequestBody Map<String, Object> settings, HttpSession session) {
+        return saveSettings("backup", settings, session);
+    }
+
+    // 获取设置的方法
+    @GetMapping("/settings/basic")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getBasicSettings(HttpSession session) {
+        return getSettings("basic", session);
+    }
+
+    @GetMapping("/settings/payment")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getPaymentSettings(HttpSession session) {
+        return getSettings("payment", session);
+    }
+
+    @GetMapping("/settings/notification")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getNotificationSettings(HttpSession session) {
+        return getSettings("notification", session);
+    }
+
+    @GetMapping("/settings/backup")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getBackupSettings(HttpSession session) {
+        return getSettings("backup", session);
+    }
+
+    // 统一的获取设置方法
+    private ResponseEntity<Map<String, Object>> getSettings(String type, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        if (!checkAdminPermission(session)) {
+        try {
+            Map<String, Object> settings;
+            switch (type) {
+                case "basic":
+                    settings = systemSettingService.getBasicSettings();
+                    break;
+                case "payment":
+                    settings = systemSettingService.getPaymentSettings();
+                    break;
+                case "notification":
+                    settings = systemSettingService.getNotificationSettings();
+                    break;
+                case "backup":
+                    settings = systemSettingService.getBackupSettings();
+                    break;
+                default:
+                    settings = new HashMap<>();
+            }
+
+            // 直接将设置数据作为响应返回
+            result.putAll(settings);
+            result.put("success", true);
+            logger.info("获取{}设置成功，返回数据: {}", type, settings.keySet());
+
+        } catch (Exception e) {
+            logger.error("获取{}设置失败", type, e);
             result.put("success", false);
-            result.put("message", "权限不足");
-            return ResponseEntity.status(403).body(result);
+            result.put("message", "获取设置失败: " + e.getMessage());
         }
 
-        try {
-            // 调用原来的系统设置服务
-            systemSettingService.saveBasicSettings(settings);
+        return ResponseEntity.ok(result);
+    }
 
-            logger.info("管理员保存系统设置: {}", settings);
+    // 统一的保存设置方法
+    private ResponseEntity<Map<String, Object>> saveSettings(String type, Map<String, Object> settings, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            logger.info("开始保存{}设置: {}", type, settings);
+
+            switch (type) {
+                case "basic":
+                    systemSettingService.saveBasicSettings(settings);
+                    break;
+                case "payment":
+                    systemSettingService.savePaymentSettings(settings);
+                    break;
+                case "notification":
+                    systemSettingService.saveNotificationSettings(settings);
+                    break;
+                case "backup":
+                    systemSettingService.saveBackupSettings(settings);
+                    break;
+            }
+
+            logger.info("管理员保存{}设置成功: {}", type, settings);
             result.put("success", true);
-            result.put("message", "系统设置保存成功");
+            result.put("message", type + "设置保存成功");
         } catch (Exception e) {
-            logger.error("保存系统设置失败", e);
+            logger.error("保存{}设置失败", type, e);
             result.put("success", false);
             result.put("message", "保存失败: " + e.getMessage());
         }

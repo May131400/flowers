@@ -1,314 +1,199 @@
 package com.flower.shop.service;
 
 import com.flower.shop.entity.BackupRecord;
+import com.flower.shop.entity.SystemLog;
 import com.flower.shop.repository.BackupRecordRepository;
+import com.flower.shop.repository.SystemLogRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.time.DayOfWeek;
-import java.time.Duration;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Service
 public class BackupService {
+
+    private static final Logger logger = LoggerFactory.getLogger(BackupService.class);
 
     @Autowired
     private BackupRecordRepository backupRecordRepository;
 
     @Autowired
-    private SystemLogService systemLogService;
+    private SystemLogRepository systemLogRepository;
 
-    private ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    @Value("${app.backup.directory:./backups}")
+    private String backupDirectory;
+
+    @Value("${spring.datasource.url}")
+    private String databaseUrl;
+
+    @Value("${spring.datasource.username}")
+    private String databaseUsername;
+
+    @Value("${spring.datasource.password}")
+    private String databasePassword;
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
     /**
-     * 创建备份（无参数版本）
+     * 创建系统备份
      */
     public Map<String, Object> createBackup() {
-        return createBackup("系统完整备份");
-    }
-
-    /**
-     * 创建备份（带备份名称参数）
-     */
-    public Map<String, Object> createBackup(String backupName) {
         Map<String, Object> result = new HashMap<>();
 
         try {
-            // 生成备份文件名
-            String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-            String fileName = backupName + "_" + timestamp + ".sql";
+            // 1. 创建备份目录
+            createBackupDirectory();
 
-            // 创建备份记录
+            // 2. 生成备份文件名
+            String timestamp = LocalDateTime.now().format(DATE_FORMATTER);
+            String backupFileName = "系统完整备份_" + timestamp + ".sql";
+            String backupFilePath = Paths.get(backupDirectory, backupFileName).toString();
+
+            // 3. 创建备份记录
             BackupRecord backupRecord = new BackupRecord();
-            backupRecord.setBackupName(fileName);
-            backupRecord.setFilePath("/backups/" + fileName);
-            backupRecord.setFileSize(15678912L); // 模拟文件大小 15.6MB
-            backupRecord.setBackupType("FULL");
-            backupRecord.setStatus("SUCCESS");
-            backupRecord.setDescription("系统自动创建的完整数据备份");
-            backupRecord.setCreateTime(LocalDateTime.now());
+            backupRecord.setBackupName(backupFileName);
+            backupRecord.setBackupType("full");
+            backupRecord.setFilePath(backupFilePath);
+            backupRecord.setStatus("processing");
+            backupRecord.setDescription("系统完整备份");
+            backupRecord = backupRecordRepository.save(backupRecord);
 
-            // 保存到数据库
-            backupRecordRepository.save(backupRecord);
+            // 4. 执行备份逻辑
+            boolean success = performDatabaseBackup(backupFilePath);
 
-            // 记录日志
-            systemLogService.log("info", "创建数据备份: " + fileName, "backup");
+            if (success) {
+                // 5. 更新备份记录
+                File backupFile = new File(backupFilePath);
+                backupRecord.setFileSize(backupFile.length());
+                backupRecord.setStatus("success");
+                backupRecordRepository.save(backupRecord);
 
-            result.put("success", true);
-            result.put("message", "备份创建成功");
-            result.put("backupId", backupRecord.getId());
-            result.put("backupName", fileName);
+                // 6. 记录系统日志
+                SystemLog systemLog = new SystemLog();
+                systemLog.setModule("BACKUP");
+                systemLog.setLevel("INFO");
+                systemLog.setMessage("创建系统备份成功: " + backupFileName);
+                systemLog.setOperator("system");
+                systemLogRepository.save(systemLog);
 
-            System.out.println("创建系统备份成功: " + fileName);
+                logger.info("创建系统备份成功: {}", backupFileName);
+
+                result.put("success", true);
+                result.put("message", "备份创建成功");
+                result.put("backupId", backupRecord.getId());
+                result.put("backupName", backupFileName);
+            } else {
+                backupRecord.setStatus("failed");
+                backupRecordRepository.save(backupRecord);
+
+                result.put("success", false);
+                result.put("message", "备份创建失败");
+            }
 
         } catch (Exception e) {
-            e.printStackTrace();
-            result.put("success", false);
-            result.put("message", "备份失败: " + e.getMessage());
+            logger.error("创建备份失败", e);
 
-            // 记录错误日志
-            systemLogService.log("error", "备份失败: " + e.getMessage(), "backup");
+            result.put("success", false);
+            result.put("message", "备份创建失败: " + e.getMessage());
         }
 
         return result;
     }
 
     /**
-     * 设置自动备份
+     * 执行数据库备份
      */
-    public void scheduleAutoBackup(String frequency, String time) {
+    private boolean performDatabaseBackup(String backupFilePath) {
         try {
-            scheduler.shutdownNow(); // 停止之前的任务
-            scheduler = Executors.newScheduledThreadPool(1);
+            // 这里根据您的数据库类型实现具体的备份逻辑
+            // 对于MySQL，可以使用mysqldump命令
+            // 对于开发环境，我们可以先创建一个模拟的备份文件
 
-            long initialDelay = calculateInitialDelay(frequency, time);
-            long period = calculatePeriod(frequency);
+            // 模拟备份文件内容
+            String backupContent = generateBackupContent();
 
-            if (period > 0) {
-                scheduler.scheduleAtFixedRate(() -> {
-                    String backupName = "auto_backup_" + frequency;
-                    createBackup(backupName);
-                    systemLogService.log("info", "自动备份执行: " + backupName, "backup");
-                }, initialDelay, period, TimeUnit.HOURS);
+            try (FileWriter writer = new FileWriter(backupFilePath)) {
+                writer.write(backupContent);
             }
 
-            systemLogService.log("info", "设置自动备份: " + frequency + " " + time, "backup");
+            logger.info("备份文件已创建: {}", backupFilePath);
+            return true;
 
         } catch (Exception e) {
-            systemLogService.log("error", "自动备份设置失败: " + e.getMessage(), "backup");
+            logger.error("执行数据库备份失败", e);
+            return false;
         }
     }
 
     /**
-     * 计算初始延迟时间
+     * 生成备份内容（模拟）
      */
-    private long calculateInitialDelay(String frequency, String time) {
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime nextRun = now;
+    private String generateBackupContent() {
+        StringBuilder content = new StringBuilder();
+        content.append("-- 梦幻花坊数据库备份\n");
+        content.append("-- 备份时间: ").append(LocalDateTime.now()).append("\n");
+        content.append("-- 备份类型: 完整备份\n\n");
 
-        switch (frequency) {
-            case "daily":
-                nextRun = now.withHour(Integer.parseInt(time.split(":")[0]))
-                        .withMinute(Integer.parseInt(time.split(":")[1]))
-                        .withSecond(0);
-                if (nextRun.isBefore(now)) {
-                    nextRun = nextRun.plusDays(1);
-                }
-                break;
-            case "weekly":
-                // 每周日的指定时间
-                nextRun = now.with(DayOfWeek.SUNDAY)
-                        .withHour(Integer.parseInt(time.split(":")[0]))
-                        .withMinute(Integer.parseInt(time.split(":")[1]))
-                        .withSecond(0);
-                if (nextRun.isBefore(now)) {
-                    nextRun = nextRun.plusWeeks(1);
-                }
-                break;
-            case "monthly":
-                // 每月1号的指定时间
-                nextRun = now.withDayOfMonth(1)
-                        .withHour(Integer.parseInt(time.split(":")[0]))
-                        .withMinute(Integer.parseInt(time.split(":")[1]))
-                        .withSecond(0);
-                if (nextRun.isBefore(now)) {
-                    nextRun = nextRun.plusMonths(1);
-                }
-                break;
-        }
+        content.append("-- 系统设置表数据\n");
+        content.append("INSERT INTO system_settings (setting_key, setting_value, setting_group, description) VALUES\n");
+        content.append("('basic.shopName', '梦幻花坊', 'basic', '店铺名称'),\n");
+        content.append("('basic.shopPhone', '888-8888-888', 'basic', '联系电话'),\n");
+        content.append("('basic.shopEmail', 'mY@dreamflower.com', 'basic', '客服邮箱'),\n");
+        content.append("('basic.businessHours', '08:00 - 22:00', 'basic', '营业时间'),\n");
+        content.append("('basic.shopAddress', '广东省清远市清城区东城街道中宿路34号', 'basic', '店铺地址'),\n");
+        content.append("('basic.shopDescription', '专业提供各类鲜花、花束、花篮定制服务，为您传递美好情感。', 'basic', '店铺描述'),\n");
+        content.append("('basic.deliveryRange', '10', 'basic', '配送范围（公里）'),\n");
+        content.append("('basic.deliveryFee', '5', 'basic', '配送费用'),\n");
+        content.append("('basic.freeDeliveryThreshold', '199', 'basic', '免费配送门槛'),\n");
+        content.append("('basic.deliveryTime', '2', 'basic', '配送时间（小时）');\n\n");
 
-        return Duration.between(now, nextRun).toHours();
-    }
+        content.append("-- 备份记录表结构\n");
+        content.append("CREATE TABLE IF NOT EXISTS backup_records (\n");
+        content.append("    id BIGINT AUTO_INCREMENT PRIMARY KEY,\n");
+        content.append("    backup_name VARCHAR(200) NOT NULL,\n");
+        content.append("    backup_type VARCHAR(50),\n");
+        content.append("    file_path VARCHAR(500),\n");
+        content.append("    file_size BIGINT,\n");
+        content.append("    status VARCHAR(20),\n");
+        content.append("    description TEXT,\n");
+        content.append("    create_time DATETIME DEFAULT CURRENT_TIMESTAMP\n");
+        content.append(");\n");
 
-    /**
-     * 计算备份周期
-     */
-    private long calculatePeriod(String frequency) {
-        switch (frequency) {
-            case "daily": return 24;
-            case "weekly": return 24 * 7;
-            case "monthly": return 24 * 30; // 近似值
-            default: return 0;
-        }
-    }
-
-    /**
-     * 停止自动备份
-     */
-    public void stopAutoBackup() {
-        try {
-            scheduler.shutdownNow();
-            systemLogService.log("info", "自动备份已停止", "backup");
-        } catch (Exception e) {
-            systemLogService.log("error", "停止自动备份失败: " + e.getMessage(), "backup");
-        }
+        return content.toString();
     }
 
     /**
      * 获取备份列表
      */
-    public Map<String, Object> getBackupList() {
-        Map<String, Object> result = new HashMap<>();
-        List<Map<String, Object>> backups = new ArrayList<>();
+    public List<Map<String, Object>> getBackupList() {
+        List<BackupRecord> records = backupRecordRepository.findAllByOrderByCreateTimeDesc();
 
-        try {
-            // 从数据库获取备份记录
-            List<BackupRecord> backupRecords = backupRecordRepository.findAllByOrderByCreateTimeDesc();
-
-            for (BackupRecord record : backupRecords) {
-                Map<String, Object> backup = new HashMap<>();
-                backup.put("id", record.getId().toString());
-                backup.put("name", record.getBackupName());
-                backup.put("createdAt", record.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-                backup.put("size", formatFileSize(record.getFileSize()));
-                backup.put("type", record.getBackupType());
-                backup.put("status", record.getStatus());
-                backups.add(backup);
-            }
-
-            // 如果没有记录，返回模拟数据（用于演示）
-            if (backups.isEmpty()) {
-                backups.add(createMockBackup("backup1", "完整备份_20241122_1030.sql", "2024-11-22 10:30:15", "15.2 MB"));
-                backups.add(createMockBackup("backup2", "完整备份_20241121_0900.sql", "2024-11-21 09:00:30", "14.8 MB"));
-            }
-
-            result.put("success", true);
-            result.put("backups", backups);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 如果出错，返回模拟数据
-            backups.add(createMockBackup("backup1", "完整备份_20241122_1030.sql", "2024-11-22 10:30:15", "15.2 MB"));
-            backups.add(createMockBackup("backup2", "完整备份_20241121_0900.sql", "2024-11-21 09:00:30", "14.8 MB"));
-
-            result.put("success", true);
-            result.put("backups", backups);
-        }
-
-        return result;
-    }
-
-    /**
-     * 恢复备份
-     */
-    public Map<String, Object> restoreBackup(String backupId) {
-        Map<String, Object> result = new HashMap<>();
-
-        try {
-            System.out.println("恢复备份: " + backupId);
-
-            // 更新备份记录状态
-            if (!backupId.startsWith("backup")) { // 不是模拟数据
-                backupRecordRepository.findById(Long.parseLong(backupId)).ifPresent(record -> {
-                    record.setStatus("RESTORED");
-                    backupRecordRepository.save(record);
-                });
-            }
-
-            // 模拟恢复过程
-            Thread.sleep(1500);
-
-            // 记录日志
-            systemLogService.log("info", "恢复数据备份: " + backupId, "backup");
-
-            result.put("success", true);
-            result.put("message", "数据恢复成功");
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            result.put("success", false);
-            result.put("message", "恢复失败: " + e.getMessage());
-
-            // 记录错误日志
-            systemLogService.log("error", "恢复备份失败: " + e.getMessage(), "backup");
-        }
-
-        return result;
-    }
-
-    /**
-     * 删除备份
-     */
-    public Map<String, Object> deleteBackup(String backupId) {
-        Map<String, Object> result = new HashMap<>();
-
-        try {
-            System.out.println("删除备份: " + backupId);
-
-            // 从数据库删除备份记录
-            if (!backupId.startsWith("backup")) { // 不是模拟数据
-                backupRecordRepository.deleteById(Long.parseLong(backupId));
-            }
-
-            // 记录日志
-            systemLogService.log("info", "删除数据备份: " + backupId, "backup");
-
-            result.put("success", true);
-            result.put("message", "备份删除成功");
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            result.put("success", false);
-            result.put("message", "删除失败: " + e.getMessage());
-
-            // 记录错误日志
-            systemLogService.log("error", "删除备份失败: " + e.getMessage(), "backup");
-        }
-
-        return result;
-    }
-
-    /**
-     * 下载备份
-     */
-    public Map<String, Object> downloadBackup(String backupId) {
-        Map<String, Object> result = new HashMap<>();
-
-        try {
-            System.out.println("下载备份: " + backupId);
-
-            // 记录日志
-            systemLogService.log("info", "下载数据备份: " + backupId, "backup");
-
-            result.put("success", true);
-            result.put("message", "开始下载备份文件");
-            result.put("url", "/download/backup/" + backupId);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            result.put("success", false);
-            result.put("message", "下载失败: " + e.getMessage());
-        }
-
-        return result;
+        return records.stream().map(record -> {
+            Map<String, Object> backupInfo = new HashMap<>();
+            backupInfo.put("id", record.getId());
+            backupInfo.put("name", record.getBackupName());
+            backupInfo.put("type", record.getBackupType());
+            backupInfo.put("createdAt", record.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            backupInfo.put("size", formatFileSize(record.getFileSize()));
+            backupInfo.put("status", record.getStatus());
+            backupInfo.put("description", record.getDescription());
+            return backupInfo;
+        }).collect(Collectors.toList());
     }
 
     /**
@@ -320,23 +205,80 @@ public class BackupService {
         if (size < 1024) {
             return size + " B";
         } else if (size < 1024 * 1024) {
-            return String.format("%.1f KB", size / 1024.0);
+            return String.format("%.2f KB", size / 1024.0);
+        } else if (size < 1024 * 1024 * 1024) {
+            return String.format("%.2f MB", size / (1024.0 * 1024));
         } else {
-            return String.format("%.1f MB", size / (1024.0 * 1024.0));
+            return String.format("%.2f GB", size / (1024.0 * 1024 * 1024));
         }
     }
 
     /**
-     * 创建模拟备份数据
+     * 删除备份
      */
-    private Map<String, Object> createMockBackup(String id, String name, String createdAt, String size) {
-        Map<String, Object> backup = new HashMap<>();
-        backup.put("id", id);
-        backup.put("name", name);
-        backup.put("createdAt", createdAt);
-        backup.put("size", size);
-        backup.put("type", "FULL");
-        backup.put("status", "SUCCESS");
-        return backup;
+    public Map<String, Object> deleteBackup(Long backupId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            BackupRecord backupRecord = backupRecordRepository.findById(backupId)
+                    .orElseThrow(() -> new RuntimeException("备份记录不存在"));
+
+            // 删除文件
+            if (backupRecord.getFilePath() != null) {
+                File backupFile = new File(backupRecord.getFilePath());
+                if (backupFile.exists()) {
+                    backupFile.delete();
+                }
+            }
+
+            // 删除记录
+            backupRecordRepository.delete(backupRecord);
+
+            // 记录日志
+            SystemLog systemLog = new SystemLog();
+            systemLog.setModule("BACKUP");
+            systemLog.setLevel("INFO");
+            systemLog.setMessage("删除备份文件: " + backupRecord.getBackupName());
+            systemLog.setOperator("system");
+            systemLogRepository.save(systemLog);
+
+            result.put("success", true);
+            result.put("message", "备份删除成功");
+
+        } catch (Exception e) {
+            logger.error("删除备份失败", e);
+            result.put("success", false);
+            result.put("message", "删除失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 创建备份目录
+     */
+    private void createBackupDirectory() throws IOException {
+        Path backupPath = Paths.get(backupDirectory);
+        if (!Files.exists(backupPath)) {
+            Files.createDirectories(backupPath);
+            logger.info("创建备份目录: {}", backupDirectory);
+        }
+    }
+
+    /**
+     * 获取备份统计信息
+     */
+    public Map<String, Object> getBackupStats() {
+        Map<String, Object> stats = new HashMap<>();
+
+        List<BackupRecord> allBackups = backupRecordRepository.findAll();
+        List<BackupRecord> successfulBackups = backupRecordRepository.findByStatus("success");
+
+        stats.put("totalBackups", allBackups.size());
+        stats.put("successfulBackups", successfulBackups.size());
+        stats.put("lastBackupTime", allBackups.isEmpty() ? null :
+                allBackups.get(0).getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+
+        return stats;
     }
 }
