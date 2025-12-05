@@ -55,7 +55,7 @@ public class AdminOrderController {
 
         User admin = getCurrentAdmin(session);
         model.addAttribute("admin", admin);
-        return "admin/order-management";
+        return "admin/orders-management";
     }
 
     /**
