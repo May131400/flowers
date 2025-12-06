@@ -62,15 +62,6 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
 
-    // 登录页面
-    @GetMapping("/login")
-    public String loginPage(@RequestParam(required = false) String error, Model model) {
-        if (error != null) {
-            model.addAttribute("error", error);
-        }
-        return "login";
-    }
-
     // 登录处理 - 返回JSON（用于AJAX登录）
     @PostMapping("/login")
     @ResponseBody

@@ -13,6 +13,9 @@ document.addEventListener('DOMContentLoaded', function () {
         timeRange: 'week' // 默认显示一周的数据
     };
 
+    let orderStatusWebSocket = null;
+    let orderStatusUpdateCallbacks = new Map();
+
     // 全局变量
     let currentOrderId = null;
     let currentOrderNumber = '';
@@ -113,55 +116,14 @@ document.addEventListener('DOMContentLoaded', function () {
         {value: 'other', text: '其他原因'}
     ];
 
-    // 时间范围映射（前端使用的映射）
-    const timeRangeMap = {
-        'today': {
-            text: '今天',
-            backendParam: 'today',
-            getStartDate: () => new Date()
-        },
-        'yesterday': {
-            text: '昨天',
-            backendParam: 'yesterday',
-            getStartDate: () => {
-                const date = new Date();
-                date.setDate(date.getDate() - 1);
-                return date;
-            }
-        },
-        'week': {
-            text: '本周',
-            backendParam: 'week',
-            getStartDate: () => {
-                const date = new Date();
-                const day = date.getDay();
-                const diff = date.getDate() - day + (day === 0 ? -6 : 1); // 周一是第一天
-                date.setDate(diff);
-                return date;
-            }
-        },
-        'month': {
-            text: '本月',
-            backendParam: 'month',
-            getStartDate: () => {
-                const date = new Date();
-                date.setDate(1);
-                return date;
-            }
-        },
-        'all': {
-            text: '全部',
-            backendParam: 'all',
-            getStartDate: null
-        }
-    };
-
     // 统计卡片配置
+    // 统计卡片配置 - 添加更多时间筛选选项
     const statConfigs = {
         'totalOrders': {
             elementId: 'totalOrders',
             changeElementId: 'totalOrdersChange',
             timeRange: 'all',
+            type: 'totalOrders',
             formatValue: (value) => value,
             formatChange: (change) => `${change > 0 ? '+' : ''}${change}%`
         },
@@ -169,6 +131,7 @@ document.addEventListener('DOMContentLoaded', function () {
             elementId: 'todayOrders',
             changeElementId: 'todayOrdersChange',
             timeRange: 'today',
+            type: 'todayOrders',
             formatValue: (value) => value,
             formatChange: (change) => `${change > 0 ? '+' : ''}${change}%`
         },
@@ -176,6 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
             elementId: 'pendingOrders',
             changeElementId: 'pendingChange',
             timeRange: 'all',
+            type: 'pendingOrders',
             formatValue: (value) => value,
             formatChange: (change) => `${change > 0 ? '+' : ''}${change}%`
         },
@@ -183,6 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
             elementId: 'totalRevenue',
             changeElementId: 'revenueChange',
             timeRange: 'all',
+            type: 'totalRevenue',
             formatValue: (value) => `¥${parseFloat(value).toFixed(2)}`,
             formatChange: (change) => `${change > 0 ? '+' : ''}${change}%`
         }
@@ -196,12 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 初始化页面
     function initPage() {
-
-        // 设置一个超时，确保页面不会一直卡住
-        setTimeout(() => {
-            checkAndHideAllLoading();
-        }, 5000);
-
+        setupStatCardsHeader();
         loadAllStats();
         loadOrders();
         setupEventListeners();
@@ -209,6 +169,199 @@ document.addEventListener('DOMContentLoaded', function () {
         setupStatusFilter();
         setupTimeRangeFilter();
         setupStatsEventListeners();
+        setupAutoRefresh();
+        setupOrderStatusPolling(); // 添加轮询检查
+    }
+
+    // 移除WebSocket相关函数，添加轮询函数
+    function setupOrderStatusPolling() {
+        // 每30秒检查一次订单状态更新
+        setInterval(() => {
+            checkForOrderUpdates();
+        }, 30000);
+    }
+
+    // 检查订单状态更新
+    async function checkForOrderUpdates() {
+        try {
+            // 获取当前订单列表的最新状态
+            const response = await fetch('/admin/orders/list?page=1&size=8');
+            if (!response.ok) return;
+
+            const data = await response.json();
+            if (data.success && data.orders && data.orders.length > 0) {
+                // 检查是否有订单状态发生变化
+                checkOrderStatusChanges(data.orders);
+            }
+        } catch (error) {
+            console.error('检查订单状态更新失败:', error);
+        }
+    }
+
+    // 检查订单状态变化
+    function checkOrderStatusChanges(newOrders) {
+        // 获取当前表格中的订单
+        const currentRows = document.querySelectorAll('#ordersTableBody tr[data-order-id]');
+        const updatedOrders = [];
+
+        currentRows.forEach(row => {
+            const orderId = row.getAttribute('data-order-id');
+            const currentStatus = row.querySelector('.status-badge')?.textContent;
+
+            // 查找对应的新订单
+            const newOrder = newOrders.find(order => order.id == orderId);
+            if (newOrder) {
+                const newStatus = getCombinedStatusInfo(newOrder, true).text;
+                if (currentStatus !== newStatus) {
+                    updatedOrders.push({
+                        orderId,
+                        currentStatus,
+                        newStatus,
+                        orderNumber: newOrder.orderNumber
+                    });
+                }
+            }
+        });
+
+        // 如果有订单状态变化，刷新页面
+        if (updatedOrders.length > 0) {
+            console.log('检测到订单状态变化:', updatedOrders);
+            refreshAllData();
+        }
+    }
+
+    // 刷新所有数据
+    function refreshAllData() {
+        loadAllStats();
+        loadOrders(currentPage);
+        showAlert('检测到订单状态更新，正在刷新数据...', 'info');
+    }
+
+    // 设置统计卡片头部（包含刷新按钮）
+    function setupStatCardsHeader() {
+        const statsSection = document.querySelector('.row.mt-4');
+        if (!statsSection) return;
+
+        const headerHtml = `
+            <div class="col-12 mb-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>订单统计
+                    </h5>
+                    <div class="d-flex gap-2">
+                        <div class="dropdown">
+                            <button class="admin-btn-outline btn-sm dropdown-toggle" type="button" id="refreshIntervalDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-clock me-1"></i>自动刷新
+                            </button>
+                            <ul class="dropdown-menu" aria-labelledby="refreshIntervalDropdown">
+                                <li><a class="dropdown-item" href="#" data-interval="0">不自动刷新</a></li>
+                                <li><a class="dropdown-item" href="#" data-interval="30">30秒</a></li>
+                                <li><a class="dropdown-item" href="#" data-interval="60">1分钟</a></li>
+                                <li><a class="dropdown-item" href="#" data-interval="300">5分钟</a></li>
+                                <li><a class="dropdown-item" href="#" data-interval="600">10分钟</a></li>
+                            </ul>
+                        </div>
+                        <button class="admin-btn-outline btn-sm" id="manualRefreshStatsBtn">
+                            <i class="fas fa-sync-alt me-1"></i>刷新统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        statsSection.insertAdjacentHTML('afterbegin', headerHtml);
+    }
+
+    // 设置自动刷新
+    let autoRefreshInterval = null;
+    function setupAutoRefresh() {
+        const manualRefreshBtn = document.getElementById('manualRefreshStatsBtn');
+        const refreshIntervalItems = document.querySelectorAll('#refreshIntervalDropdown + .dropdown-menu .dropdown-item');
+
+        // 手动刷新按钮
+        manualRefreshBtn.addEventListener('click', function() {
+            refreshAllStats();
+        });
+
+        // 自动刷新间隔设置
+        refreshIntervalItems.forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                const interval = parseInt(this.getAttribute('data-interval'));
+                setAutoRefreshInterval(interval);
+
+                // 更新下拉按钮文本
+                const dropdownBtn = document.getElementById('refreshIntervalDropdown');
+                let text = '自动刷新';
+                if (interval === 0) {
+                    text = '不自动刷新';
+                } else if (interval === 30) {
+                    text = '30秒';
+                } else if (interval === 60) {
+                    text = '1分钟';
+                } else if (interval === 300) {
+                    text = '5分钟';
+                } else if (interval === 600) {
+                    text = '10分钟';
+                }
+                dropdownBtn.innerHTML = `<i class="fas fa-clock me-1"></i>${text}`;
+            });
+        });
+
+        // 默认30秒刷新
+        setAutoRefreshInterval(30);
+    }
+
+    function setAutoRefreshInterval(seconds) {
+        if (autoRefreshInterval) {
+            clearInterval(autoRefreshInterval);
+        }
+
+        if (seconds > 0) {
+            autoRefreshInterval = setInterval(() => {
+                refreshAllStats();
+            }, seconds * 1000);
+        }
+    }
+
+    // 刷新所有统计
+    function refreshAllStats() {
+        loadAllStats();
+        showAlert('统计信息已刷新', 'info');
+    }
+
+    // 加载所有统计信息
+    function loadAllStats() {
+        showStatsLoading();
+
+        Promise.all([
+            fetch('/admin/orders/stats/range?type=totalOrders&range=all').then(r => r.json()),
+            fetch('/admin/orders/stats/range?type=todayOrders&range=today').then(r => r.json()),
+            fetch('/admin/orders/stats/range?type=pendingOrders&range=all').then(r => r.json()),
+            fetch('/admin/orders/stats/range?type=totalRevenue&range=all').then(r => r.json())
+        ])
+            .then(responses => {
+                const stats = {
+                    totalOrders: responses[0].success ? responses[0].stats.totalOrders : 0,
+                    todayOrders: responses[1].success ? responses[1].stats.todayOrders : 0,
+                    pendingOrders: responses[2].success ? responses[2].stats.pendingOrders : 0,
+                    totalRevenue: responses[3].success ? responses[3].stats.totalRevenue : 0
+                };
+
+                updateAllStats(stats);
+            })
+            .catch(error => {
+                console.error('加载统计信息失败:', error);
+                updateAllStats({
+                    totalOrders: 0,
+                    todayOrders: 0,
+                    pendingOrders: 0,
+                    totalRevenue: 0
+                });
+            })
+            .finally(() => {
+                hideStatsLoading();
+            });
     }
 
     // 设置日期选择器
@@ -349,50 +502,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const day = String(date.getDate()).padStart(2, '0');
         return `${year}-${month}-${day}`;
-    }
-
-    // 加载所有统计信息（一次性加载）
-    function loadAllStats() {
-        showStatsLoading();
-
-        fetch('/admin/orders/stats')
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error(`获取统计信息失败: ${response.status}`);
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (data.success) {
-                    updateAllStats(data.stats);
-                    // 将统计数据存入缓存
-                    statsCache.set('all_stats', data.stats);
-                } else {
-                    console.error('统计API返回错误:', data.message);
-                    // 即使错误也设置默认值，让页面可以正常显示
-                    updateAllStats({
-                        totalOrders: 0,
-                        todayOrders: 0,
-                        pendingOrders: 0,
-                        totalRevenue: 0
-                    });
-                }
-            })
-            .catch(error => {
-                console.error('加载统计信息失败:', error);
-                // 设置默认值
-                updateAllStats({
-                    totalOrders: 0,
-                    todayOrders: 0,
-                    pendingOrders: 0,
-                    totalRevenue: 0
-                });
-                showAlert('获取统计信息失败，请检查网络连接', 'danger');
-            })
-            .finally(() => {
-                // 确保一定会执行
-                hideStatsLoading();
-            });
     }
 
     // 更新所有统计数据
@@ -646,7 +755,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!orders || orders.length === 0) {
             tbody.innerHTML = `
-            <tr>
+            <tr id="noOrdersRow">
                 <td colspan="6" class="text-center text-muted py-4">
                     <i class="fas fa-shopping-cart fa-3x mb-2 d-block opacity-50"></i>
                     <h5>暂无订单数据</h5>
@@ -660,14 +769,14 @@ document.addEventListener('DOMContentLoaded', function () {
         orders.forEach(order => {
             const orderItemCount = order.orderItems ? order.orderItems.length : 0;
             const isReservation = isReservationOrder(order);
-            const statusInfo = getCombinedStatusInfo(order);
+            const statusInfo = getCombinedStatusInfo(order, true);
 
-            // 获取用户信息（包含头像）
+            // 获取用户信息（包含头像和名称）
             const userInfo = getUserInfo(order);
-            const userName = userInfo.name;
             const userAvatar = userInfo.avatar;
+            const userName = userInfo.name;
+            const userDisplayName = userInfo.displayName; // 新增：格式化显示名称
 
-            // 格式化时间
             const orderTime = formatFullDateTime(order.createdTime);
 
             const tr = document.createElement('tr');
@@ -686,12 +795,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="user-info">
                     <div class="user-avatar ${userAvatar ? '' : 'no-image'}">
                         ${userAvatar ?
-                `<img src="${userAvatar}" alt="${userName}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='${userName.charAt(0).toUpperCase()}';">` :
-                userName.charAt(0).toUpperCase()
+                `<img src="${userAvatar}" alt="${userName}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';">` :
+                '<i class="fas fa-user"></i>'
             }
                     </div>
                     <div class="user-details">
-                        <div class="user-name">${userName}</div>
+                        <div class="user-name">
+                            ${userDisplayName || '未知用户'}
+                        </div>
+                        ${order.recipientName ? `
+                            <div class="user-address text-muted small">
+                                <i class="fas fa-map-marker-alt me-1"></i>${order.recipientName}
+                            </div>
+                        ` : ''}
                     </div>
                 </div>
             </td>
@@ -699,7 +815,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="amount">¥${order.totalAmount?.toFixed(2) || '0.00'}</div>
             </td>
             <td>
-                <span class="status-badge ${statusInfo.class}">${statusInfo.text}</span>
+                <span class="status-badge ${statusInfo.class}">
+                    ${statusInfo.text}
+                </span>
             </td>
             <td>
                 <div class="order-time">${orderTime}</div>
@@ -716,21 +834,48 @@ document.addEventListener('DOMContentLoaded', function () {
         bindOrderActionEvents();
     }
 
-    // 获取用户信息（包含头像）
+    // 获取用户信息函数
     function getUserInfo(order) {
-        let userName = '用户';
+        let userName = '';
         let userAvatar = null;
+        let displayName = '';
 
+        // 1. 优先从user对象获取信息
         if (order.user) {
-            userName = order.user.username || order.user.name || `用户${order.userId}`;
-            userAvatar = order.user.avatar || order.user.imageUrl || null;
-        } else if (order.recipientName) {
-            userName = order.recipientName;
-        } else if (order.userId) {
-            userName = `用户${order.userId}`;
+            userName = order.user.username || order.user.name || '';
+            userAvatar = order.user.avatar || null;
+
+            // 格式化显示名称："S songjiang" 格式
+            if (userName) {
+                const firstLetter = userName.charAt(0).toUpperCase();
+                displayName = `${firstLetter} ${userName}`;
+            }
         }
 
-        return {name: userName, avatar: userAvatar};
+        // 2. 如果没有用户信息但有userId
+        else if (order.userId) {
+            // 可以尝试获取用户信息，或者显示用户ID
+            displayName = `用户 ${order.userId}`;
+        }
+
+        // 3. 使用收货人信息作为备选
+        else if (order.recipientName) {
+            displayName = order.recipientName;
+            if (order.recipientPhone) {
+                displayName += ` (${order.recipientPhone})`;
+            }
+        }
+
+        // 4. 都没有则显示未知
+        else {
+            displayName = '未知用户';
+        }
+
+        return {
+            name: userName,
+            avatar: userAvatar,
+            displayName: displayName
+        };
     }
 
     // 判断是否为预订订单
@@ -741,36 +886,42 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // 获取合并的状态信息
-    function getCombinedStatusInfo(order) {
+    function getCombinedStatusInfo(order, forList = true) {
         let status = order.status;
         let cancelReason = order.cancelReason;
         let cancelledBy = order.cancelledBy;
 
-        // 如果是取消状态，根据取消原因和取消人区分
+        // 如果是列表显示（forList为true），只显示简单的"已取消"
+        if (forList && status === 'cancelled') {
+            return {
+                text: '已取消',
+                class: 'status-badge status-cancelled',
+                icon: 'fas fa-times-circle',
+                canCancel: false,
+                canShip: false,
+                canReceive: false,
+                canDelete: true
+            };
+        }
+
+        // 如果是详情显示，显示详细分类
         if (status === 'cancelled') {
-            if (cancelledBy === 'user' || (cancelReason && cancelReason.includes('用户'))) {
+            if (cancelledBy === 'user') {
                 return combinedStatusMap.cancelled_user;
             } else if (cancelledBy === 'admin') {
                 return combinedStatusMap.cancelled_admin;
-            } else if (cancelledBy === 'system' || (cancelReason && cancelReason.includes('超时'))) {
+            } else if (cancelledBy === 'system') {
                 return combinedStatusMap.cancelled_system;
+            } else if (cancelReason && cancelReason.includes('超时')) {
+                return combinedStatusMap.cancelled_system;
+            } else if (cancelReason && cancelReason.includes('用户')) {
+                return combinedStatusMap.cancelled_user;
             }
+            // 默认返回通用的已取消状态
+            return combinedStatusMap.cancelled;
         }
 
         return combinedStatusMap[status] || combinedStatusMap.pending;
-    }
-
-    // 获取用户姓名
-    function getUserName(order) {
-        // 尝试从不同地方获取用户信息
-        if (order.user && order.user.username) {
-            return order.user.username;
-        } else if (order.recipientName) {
-            return order.recipientName;
-        } else if (order.userId) {
-            return `用户${order.userId}`;
-        }
-        return '未知用户';
     }
 
     // 格式化完整日期时间
@@ -934,22 +1085,11 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     }
 
-    // 显示订单详情（修复取消信息显示问题）
+    // 显示订单详情
     function displayOrderDetails(order) {
-        const statusInfo = getCombinedStatusInfo(order);
-        const userName = getUserName(order);
+        const statusInfo = getCombinedStatusInfo(order, false);
         const isReservation = isReservationOrder(order);
         const isCancelled = order.status === 'cancelled';
-
-        console.log('订单详情数据:', order);
-        console.log('取消信息检查:', {
-            status: order.status,
-            isCancelled: isCancelled,
-            cancelReason: order.cancelReason,
-            cancelledBy: order.cancelledBy,
-            cancelNote: order.cancelNote,
-            cancelledTime: order.cancelledTime
-        });
 
         // 更新模态框标题
         document.getElementById('orderNumber').textContent = order.orderNumber;
@@ -957,32 +1097,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // 基本信息
         document.getElementById('detailOrderTime').textContent = formatFullDateTime(order.createdTime);
-        document.getElementById('detailOrderStatus').innerHTML =
-            `<span class="${statusInfo.class}">${statusInfo.text}</span>`;
+
+        // 订单状态（现在在卡片头部显示）
+        const statusBadge = document.getElementById('detailOrderStatus');
+        statusBadge.className = `status-badge ${statusInfo.class}`;
+        statusBadge.textContent = statusInfo.text;
 
         // 支付信息
         document.getElementById('detailPaymentMethod').textContent = order.paymentMethod || '未支付';
-        document.getElementById('detailOrderAmount').textContent = '¥' + (order.totalAmount?.toFixed(2) || '0.00');
 
-        // 支付状态显示
-        const paymentStatusBadge = document.getElementById('paymentStatusBadge');
-        if (order.paymentStatus === 'paid') {
-            paymentStatusBadge.textContent = '已支付';
-            paymentStatusBadge.className = 'badge bg-success';
-        } else if (order.paymentStatus === 'refunded') {
-            paymentStatusBadge.textContent = '已退款';
-            paymentStatusBadge.className = 'badge bg-warning';
-        } else {
-            paymentStatusBadge.textContent = '未支付';
-            paymentStatusBadge.className = 'badge bg-secondary';
-        }
+        // 金额信息
+        document.getElementById('detailOrderAmount').textContent = `¥${order.totalAmount?.toFixed(2) || '0.00'}`;
 
-        // 用户信息
-        document.getElementById('detailRecipient').textContent = order.recipientName || userName;
-        document.getElementById('detailPhone').textContent = order.recipientPhone || '未知';
-        document.getElementById('detailAddress').textContent = order.shippingAddress || '无';
+        // 收货人信息 - 直接从订单表获取
+        document.getElementById('detailRecipient').textContent = order.recipientName || '未填写';
+        document.getElementById('detailPhone').textContent = order.recipientPhone || '未填写';
 
-        // 配送时间（预订订单）
+        // 收货地址 - 使用订单表中的shippingAddress
+        let shippingAddress = order.shippingAddress || '未填写地址';
+        document.getElementById('detailAddress').textContent = shippingAddress;
+
+        // 配送时间
         const deliveryTimeSection = document.getElementById('deliveryTimeSection');
         if (order.deliveryTime) {
             deliveryTimeSection.style.display = 'block';
@@ -991,59 +1126,21 @@ document.addEventListener('DOMContentLoaded', function () {
             deliveryTimeSection.style.display = 'none';
         }
 
-        // 修复：智能判断取消信息
+        // 取消信息显示
         const cancelInfoSection = document.getElementById('cancelInfoSection');
 
         if (isCancelled) {
             cancelInfoSection.style.display = 'block';
 
-            // 取消原因详细显示
-            let cancelReasonText = order.cancelReason || '未指定';
+            // 使用智能判断函数获取取消信息
+            const cancellationInfo = getCancellationInfo(order);
 
-            // 将后端返回的英文取消原因转换为中文显示
-            if (cancelReasonText === 'user_cancel') {
-                cancelReasonText = '用户取消';
-            } else if (cancelReasonText === 'timeout') {
-                cancelReasonText = '超时未支付';
-            } else if (cancelReasonText === 'stock_out') {
-                cancelReasonText = '缺货/库存不足';
-            } else if (cancelReasonText === 'price_error') {
-                cancelReasonText = '价格错误';
-            } else if (cancelReasonText === 'address_error') {
-                cancelReasonText = '地址错误无法配送';
-            } else if (cancelReasonText === 'user_request') {
-                cancelReasonText = '用户要求取消';
-            } else if (cancelReasonText === 'other') {
-                cancelReasonText = '其他原因';
-            }
+            document.getElementById('detailCancelReason').textContent = cancellationInfo.reason;
+            document.getElementById('detailCancelledBy').textContent = cancellationInfo.by;
+            document.getElementById('detailCancelTime').textContent = formatFullDateTime(cancellationInfo.time);
+            document.getElementById('detailCancelNote').textContent = cancellationInfo.note || '无';
 
-            document.getElementById('detailCancelReason').textContent = cancelReasonText;
-
-            // 取消人详细显示
-            let cancelledByText = order.cancelledBy || '系统';
-            if (order.cancelledBy === 'user') {
-                cancelledByText = order.user ? `用户 ${order.user.username} (ID:${order.userId})` : `用户 (ID:${order.userId})`;
-            } else if (order.cancelledBy === 'admin') {
-                cancelledByText = '商家/管理员';
-            } else if (order.cancelledBy === 'system') {
-                cancelledByText = '系统';
-            }
-
-            document.getElementById('detailCancelledBy').textContent = cancelledByText;
-
-            // 取消时间
-            const cancelTime = order.cancelledTime || order.updatedTime;
-            document.getElementById('detailCancelTime').textContent = cancelTime ? formatFullDateTime(cancelTime) : '未知';
-
-            // 取消备注
-            document.getElementById('detailCancelNote').textContent = order.cancelNote || '无';
-
-            console.log('取消信息已显示:', {
-                reason: cancelReasonText,
-                by: cancelledByText,
-                time: document.getElementById('detailCancelTime').textContent,
-                note: document.getElementById('detailCancelNote').textContent
-            });
+            console.log('显示取消信息:', cancellationInfo);
         } else {
             cancelInfoSection.style.display = 'none';
             console.log('订单未取消，不显示取消信息');
@@ -1096,6 +1193,64 @@ document.addEventListener('DOMContentLoaded', function () {
         // 显示模态框
         const modal = new bootstrap.Modal(document.getElementById('orderDetailsModal'));
         modal.show();
+    }
+
+    // 智能判断取消信息的函数
+    function getCancellationInfo(order) {
+        const result = {
+            reason: '未指定',
+            by: '系统',
+            time: order.updatedTime || order.createdTime,
+            note: order.note || ''
+        };
+
+        // 如果有取消原因，使用它
+        if (order.cancelReason) {
+            // 映射取消原因代码为中文
+            const reasonMap = {
+                'user_cancel': '用户取消',
+                'timeout': '超时未支付',
+                'stock_out': '缺货/库存不足',
+                'price_error': '价格错误',
+                'address_error': '地址错误无法配送',
+                'user_request': '用户要求取消',
+                'other': '其他原因'
+            };
+            result.reason = reasonMap[order.cancelReason] || order.cancelReason;
+        }
+
+        // 如果有取消人信息，使用它
+        if (order.cancelledBy) {
+            if (order.cancelledBy === 'user') {
+                result.by = order.user ? `用户 ${order.user.username} (ID:${order.userId})` : `用户 (ID:${order.userId})`;
+            } else if (order.cancelledBy === 'admin') {
+                // 尝试获取当前管理员用户名
+                const adminName = document.querySelector('.admin-navbar .admin-username')?.textContent ||
+                    document.querySelector('.admin-navbar-right span')?.textContent ||
+                    '管理员';
+                result.by = `商家 ${adminName}`;
+            } else if (order.cancelledBy === 'system') {
+                result.by = '系统';
+            } else {
+                result.by = order.cancelledBy;
+            }
+        } else {
+            // 根据取消原因推断取消人
+            if (result.reason.includes('用户')) {
+                result.by = '用户';
+            } else if (result.reason.includes('超时')) {
+                result.by = '系统';
+            } else {
+                result.by = '管理员';
+            }
+        }
+
+        // 使用取消时间
+        if (order.cancelledTime) {
+            result.time = order.cancelledTime;
+        }
+
+        return result;
     }
 
     // 显示订单商品清单
@@ -1258,7 +1413,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.show();
     }
 
-    // 发货订单 - 优化异步处理
+    // 发货订单
     async function shipOrder() {
         showModalLoading('shipConfirmModal');
 
@@ -1296,7 +1451,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 确认收货 - 优化异步处理
+    // 确认收货
     async function receiveOrder() {
         showModalLoading('receiveConfirmModal');
 
@@ -1335,7 +1490,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 取消订单 - 优化异步处理
+    // 取消订单
     async function cancelOrder() {
         const cancelReason = document.getElementById('cancelReasonSelect').value;
         const cancelNote = document.getElementById('cancelNote').value;
@@ -1389,7 +1544,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 删除订单 - 优化异步处理
+    // 删除订单
     async function deleteOrder() {
         showModalLoading('deleteConfirmModal');
 
@@ -1658,17 +1813,6 @@ document.addEventListener('DOMContentLoaded', function () {
         window.open(`/admin/orders/export?${params.toString()}`, '_blank');
     }
 
-    // 加载相关函数
-    function showGlobalLoading() {
-        const loadingOverlay = document.getElementById('loadingOverlay');
-        if (loadingOverlay) loadingOverlay.style.display = 'flex';
-    }
-
-    function hideGlobalLoading() {
-        const loadingOverlay = document.getElementById('loadingOverlay');
-        if (loadingOverlay) loadingOverlay.style.display = 'none';
-    }
-
     function showTableLoading() {
         const tbody = document.querySelector('#ordersTable tbody');
         if (tbody) {
@@ -1696,18 +1840,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const loadingRows = tbody.querySelectorAll('.loading-row');
             loadingRows.forEach(row => row.remove());
         }
-    }
-
-    // 添加一个全局的检查函数
-    function checkAndHideAllLoading() {
-        // 隐藏统计加载状态
-        hideStatsLoading();
-
-        // 隐藏表格加载状态
-        hideTableLoading();
-
-        // 隐藏全局加载遮罩
-        hideGlobalLoading();
     }
 
     function showModalLoading(modalId) {
@@ -1770,5 +1902,179 @@ document.addEventListener('DOMContentLoaded', function () {
                 modal.hide();
             }
         }
+    }
+
+    // 设置WebSocket连接
+    function setupWebSocketConnection() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/api/ws/order-status`;
+        // 或者如果您的WebSocket配置不同，可能是：
+        // const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+        try {
+            orderStatusWebSocket = new WebSocket(wsUrl);
+
+            orderStatusWebSocket.onopen = function() {
+                console.log('WebSocket连接已建立');
+            };
+
+            orderStatusWebSocket.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleOrderStatusUpdate(data);
+                } catch (error) {
+                    console.error('解析WebSocket消息失败:', error);
+                }
+            };
+
+            orderStatusWebSocket.onerror = function(error) {
+                console.error('WebSocket错误:', error);
+            };
+
+            orderStatusWebSocket.onclose = function() {
+                console.log('WebSocket连接已关闭');
+                // 5秒后尝试重连
+                setTimeout(setupWebSocketConnection, 5000);
+            };
+        } catch (error) {
+            console.error('WebSocket连接失败:', error);
+        }
+    }
+
+    // 处理订单状态更新
+    function handleOrderStatusUpdate(data) {
+        if (data.type === 'order_status_update' && data.order) {
+            const updatedOrder = data.order;
+            const orderId = updatedOrder.id;
+
+            // 更新表格中的订单行
+            updateOrderRowInTable(orderId, updatedOrder);
+
+            // 如果当前打开的详情是此订单，更新详情
+            if (currentOrderId === orderId && document.getElementById('orderDetailsModal').classList.contains('show')) {
+                displayOrderDetails(updatedOrder);
+            }
+
+            // 刷新统计数据
+            refreshAllStats();
+
+            // 显示通知
+            showStatusUpdateNotification(updatedOrder);
+        }
+    }
+
+    // 更新表格中的订单行
+    function updateOrderRowInTable(orderId, order) {
+        const row = document.querySelector(`tr[data-order-id="${orderId}"]`) ||
+            document.querySelector(`.btn-view[data-order-id="${orderId}"]`)?.closest('tr');
+
+        if (row) {
+            const orderItemCount = order.orderItems ? order.orderItems.length : 0;
+            const isReservation = isReservationOrder(order);
+            const statusInfo = getCombinedStatusInfo(order, true);
+            const userInfo = getUserInfo(order);
+            const orderTime = formatFullDateTime(order.createdTime);
+
+            // 更新用户信息单元格
+            const userCell = row.querySelector('td:nth-child(2)');
+            if (userCell) {
+                const userAvatar = userInfo.avatar;
+                const userDisplayName = userInfo.displayName;
+
+                userCell.innerHTML = `
+                <div class="user-info">
+                    <div class="user-avatar ${userAvatar ? '' : 'no-image'}">
+                        ${userAvatar ?
+                    `<img src="${userAvatar}" alt="${userInfo.name}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';">` :
+                    '<i class="fas fa-user"></i>'
+                }
+                    </div>
+                    <div class="user-details">
+                        <div class="user-name">
+                            ${userDisplayName || '未知用户'}
+                        </div>
+                        ${order.recipientName ? `
+                            <div class="user-address text-muted small">
+                                <i class="fas fa-map-marker-alt me-1"></i>${order.recipientName}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            }
+
+            // 更新状态单元格
+            const statusCell = row.querySelector('td:nth-child(4)');
+            if (statusCell) {
+                statusCell.innerHTML = `<span class="status-badge ${statusInfo.class}">${statusInfo.text}</span>`;
+            }
+
+            // 更新操作按钮
+            const actionCell = row.querySelector('td:nth-child(6)');
+            if (actionCell) {
+                actionCell.innerHTML = `
+                <div class="action-buttons">
+                    ${getActionButtons(order, statusInfo)}
+                </div>
+            `;
+                bindOrderActionEventsForRow(actionCell);
+            }
+
+            // 添加更新动画效果
+            row.classList.add('updated');
+            setTimeout(() => row.classList.remove('updated'), 1000);
+        }
+    }
+
+    // 为单行绑定操作事件
+    function bindOrderActionEventsForRow(cell) {
+        const buttons = cell.querySelectorAll('.action-btn');
+        buttons.forEach(btn => {
+            const orderId = btn.getAttribute('data-order-id');
+            const orderNumber = btn.getAttribute('data-order-number');
+
+            if (btn.classList.contains('btn-view')) {
+                btn.addEventListener('click', () => viewOrderDetails(orderId));
+            } else if (btn.classList.contains('btn-ship')) {
+                btn.addEventListener('click', () => {
+                    currentOrderId = orderId;
+                    currentOrderNumber = orderNumber;
+                    showShipConfirmModal();
+                });
+            }
+            // ... 其他按钮事件绑定
+        });
+    }
+
+    // 显示状态更新通知
+    function showStatusUpdateNotification(order) {
+        const notification = document.createElement('div');
+        notification.className = 'status-update-notification';
+        notification.innerHTML = `
+        <div class="notification-content">
+            <i class="fas fa-sync-alt me-2"></i>
+            <span>订单 ${order.orderNumber} 状态已更新为：${getStatusText(order.status)}</span>
+            <button class="btn-close" onclick="this.parentElement.parentElement.remove()"></button>
+        </div>
+    `;
+
+        const container = document.getElementById('alertContainer');
+        if (container) {
+            container.appendChild(notification);
+            setTimeout(() => notification.remove(), 5000);
+        }
+    }
+
+// 获取状态文本
+    function getStatusText(status) {
+        const statusMap = {
+            'pending': '待支付',
+            'paid': '已支付',
+            'shipped': '已发货',
+            'received': '已收货',
+            'completed': '已完成',
+            'cancelled': '已取消'
+        };
+        return statusMap[status] || status;
     }
 });

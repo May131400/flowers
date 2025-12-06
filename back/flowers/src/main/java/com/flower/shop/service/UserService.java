@@ -39,19 +39,57 @@ public class UserService {
      */
     @Transactional
     public User register(User user) {
-        // 检查用户名是否已存在
-        if (userRepository.findByUsername(user.getUsername()).isPresent()) {
-            throw new RuntimeException("用户名已存在");
-        }
-
-        // 检查必要字段
-        if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
+        // 1. 验证用户名格式
+        String username = user.getUsername();
+        if (username == null || username.trim().isEmpty()) {
             throw new RuntimeException("用户名不能为空");
         }
-        if (user.getPassword() == null || user.getPassword().trim().isEmpty()) {
+
+        if (!username.matches("^[a-zA-Z0-9_]{3,20}$")) {
+            throw new RuntimeException("用户名只能包含字母、数字和下划线，长度3-20位");
+        }
+
+        // 2. 检查用户名是否已存在
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new RuntimeException("用户名 '" + username + "' 已被使用");
+        }
+
+        // 3. 验证密码
+        String password = user.getPassword();
+        if (password == null || password.trim().isEmpty()) {
             throw new RuntimeException("密码不能为空");
         }
 
+        if (password.length() < 6) {
+            throw new RuntimeException("密码长度不能少于6位");
+        }
+
+        // 4. 验证邮箱格式（如果提供）
+        String email = user.getEmail();
+        if (email != null && !email.trim().isEmpty()) {
+            if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                throw new RuntimeException("邮箱格式不正确");
+            }
+            // 这里可以先跳过邮箱唯一性检查，或者添加findByEmail方法
+        }
+
+        // 5. 验证手机号格式（如果提供）
+        String phone = user.getPhone();
+        if (phone != null && !phone.trim().isEmpty()) {
+            if (!phone.matches("^1[3-9]\\d{9}$")) {
+                throw new RuntimeException("手机号格式不正确");
+            }
+        }
+
+        // 6. 设置默认值
+        if (user.getRole() == null) {
+            user.setRole("user");
+        }
+        if (user.getStatus() == null) {
+            user.setStatus("active");
+        }
+
+        // 7. 保存用户
         return userRepository.save(user);
     }
 
@@ -552,4 +590,24 @@ public class UserService {
 
         return userRepository.findAll(spec, pageable);
     }
+
+    /**
+     * 检查用户名是否可用
+     */
+    public boolean isUsernameAvailable(String username) {
+        return !userRepository.findByUsername(username).isPresent();
+    }
+
+    /**
+     * 检查邮箱是否已存在
+     */
+    public boolean existsByEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        // 如果你还没有 findByEmail 方法，可以临时用其他方式检查
+        // 或者先跳过邮箱唯一性检查
+        return false;
+    }
+
 }

@@ -352,7 +352,7 @@ public class AdminOrderController {
         }
 
         try {
-            // 使用Repository直接获取订单
+            // 使用Repository获取订单（先不连接用户表）
             Order order = orderRepository.findById(orderId)
                     .orElseThrow(() -> new RuntimeException("订单不存在"));
 
@@ -360,7 +360,16 @@ public class AdminOrderController {
             List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
             order.setOrderItems(orderItems);
 
-            // 手动构建返回数据，确保所有字段都被包含
+            // 获取用户信息
+            User user = null;
+            if (order.getUserId() != null) {
+                user = userRepository.findById(order.getUserId()).orElse(null);
+                if (user != null) {
+                    order.setUser(user);
+                }
+            }
+
+            // 手动构建返回数据
             Map<String, Object> orderMap = new HashMap<>();
 
             // 基础信息
@@ -382,33 +391,29 @@ public class AdminOrderController {
             orderMap.put("shippingNumber", order.getShippingNumber());
             orderMap.put("shippingCompany", order.getShippingCompany());
 
-            // 取消相关信息 - 注意：数据库中没有cancel_note字段
+            // 取消相关信息
             orderMap.put("cancelReason", order.getCancelReason());
             orderMap.put("cancelledBy", order.getCancelledBy());
             orderMap.put("cancelledTime", order.getCancelledTime());
-
-            // 由于数据库中没有cancel_note字段，我们使用note字段
             orderMap.put("cancelNote", order.getNote()); // 使用note作为取消备注
 
             // 调试日志
-            logger.info("订单详情 - ID: {}, 状态: {}, 取消原因: {}, 取消人: {}, 取消时间: {}",
+            logger.info("订单详情 - ID: {}, 状态: {}, 取消原因: {}, 取消人: {}, 取消时间: {}, note字段: {}",
                     orderId, order.getStatus(), order.getCancelReason(),
-                    order.getCancelledBy(), order.getCancelledTime());
+                    order.getCancelledBy(), order.getCancelledTime(), order.getNote());
 
-            // 获取用户信息
-            if (order.getUserId() != null) {
-                User user = userRepository.findById(order.getUserId()).orElse(null);
-                if (user != null) {
-                    Map<String, Object> userMap = new HashMap<>();
-                    userMap.put("id", user.getId());
-                    userMap.put("username", user.getUsername());
-                    userMap.put("name", user.getUsername());
-                    userMap.put("avatar", user.getAvatar());
-                    userMap.put("email", user.getEmail());
-                    userMap.put("phone", user.getPhone());
-                    userMap.put("role", user.getRole());
-                    orderMap.put("user", userMap);
-                }
+            // 用户信息
+            if (user != null) {
+                Map<String, Object> userMap = new HashMap<>();
+                userMap.put("id", user.getId());
+                userMap.put("username", user.getUsername());
+                userMap.put("name", user.getUsername()); // 兼容前端
+                userMap.put("avatar", user.getAvatar());
+                userMap.put("email", user.getEmail());
+                userMap.put("phone", user.getPhone());
+                userMap.put("role", user.getRole());
+                userMap.put("address", user.getAddress());
+                orderMap.put("user", userMap);
             }
 
             // 订单项

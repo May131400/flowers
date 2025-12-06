@@ -3,141 +3,743 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>用户注册 - 鲜花商城</title>
+    <title>注册 - 梦幻花坊</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
-            background: linear-gradient(135deg, #e91e63, #ad1457);
+            background: linear-gradient(135deg, #7b8cde 0%, #a56fc3 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            justify-content: center;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            padding: 15px;
+            position: relative;
         }
-        .register-container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
-            overflow: hidden;
-            max-width: 450px;
+
+        /* 简约背景 */
+        .bg-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
+                    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.1) 0%, transparent 40%),
+                    radial-gradient(circle at 80% 70%, rgba(255, 255, 255, 0.08) 0%, transparent 40%);
+            pointer-events: none;
+        }
+
+        /* 小花朵装饰 */
+        .flower-deco {
+            position: fixed;
+            opacity: 0.05;
+            z-index: -1;
+        }
+
+        .flower-1 {
+            top: 10%;
+            left: 5%;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle at 40% 40%, #7b8cde, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .flower-2 {
+            bottom: 10%;
+            right: 5%;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle at 60% 60%, #a56fc3, transparent 70%);
+            border-radius: 50%;
+        }
+
+        /* 注册容器 - 更小更紧凑 */
+        .register-wrapper {
             width: 100%;
+            max-width: 380px;
+            position: relative;
         }
+
+        .register-card {
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 16px;
+            padding: 35px 30px;
+            box-shadow:
+                    0 15px 40px rgba(0, 0, 0, 0.12),
+                    0 0 0 1px rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* 头部样式 */
         .register-header {
-            background: linear-gradient(135deg, #e91e63, #ad1457);
-            color: white;
-            padding: 30px;
             text-align: center;
+            margin-bottom: 28px;
         }
-        .register-body {
-            padding: 40px;
+
+        .register-logo {
+            font-size: 2.8rem;
+            color: #7b8cde;
+            margin-bottom: 12px;
+            display: inline-block;
+            text-shadow: 0 3px 10px rgba(123, 140, 222, 0.2);
+            background: linear-gradient(135deg, #7b8cde, #a56fc3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
-        .form-control {
+
+        .register-title {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .register-subtitle {
+            font-size: 0.9rem;
+            color: #666;
+            font-weight: 400;
+        }
+
+        /* 表单样式 */
+        .register-form {
+            margin-bottom: 25px;
+        }
+
+        .form-field {
+            margin-bottom: 18px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 15px;
+            color: #8a94a6;
+            font-size: 1rem;
+            z-index: 1;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding: 14px 15px 14px 45px;
+            border: 1.5px solid #dee2e6;
             border-radius: 10px;
-            padding: 12px 15px;
-            border: 2px solid #e9ecef;
-            margin-bottom: 15px;
+            font-size: 0.95rem;
+            background: #fff;
+            transition: all 0.2s ease;
+            color: #333;
+            font-family: inherit;
         }
-        .form-control:focus {
-            border-color: #e91e63;
-            box-shadow: 0 0 0 0.2rem rgba(233, 30, 99, 0.25);
+
+        .input-wrapper input:focus {
+            outline: none;
+            border-color: #7b8cde;
+            box-shadow: 0 0 0 3px rgba(123, 140, 222, 0.1);
         }
-        .btn-register {
-            background: linear-gradient(135deg, #e91e63, #ad1457);
+
+        .input-wrapper input::placeholder {
+            color: #8a94a6;
+            font-size: 0.9rem;
+        }
+
+        /* 验证提示 */
+        .field-error {
+            font-size: 0.8rem;
+            color: #e74c3c;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            opacity: 0;
+            height: 0;
+            transition: all 0.2s ease;
+        }
+
+        .field-error.show {
+            opacity: 1;
+            height: auto;
+            margin-top: 6px;
+        }
+
+        .field-error i {
+            font-size: 0.75rem;
+        }
+
+        .input-wrapper.error input {
+            border-color: #e74c3c;
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-3px); }
+            40%, 80% { transform: translateX(3px); }
+        }
+
+        /* 注册按钮 */
+        .submit-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #7b8cde, #a56fc3);
+            color: white;
             border: none;
             border-radius: 10px;
-            padding: 12px;
-            font-weight: 600;
-            color: white;
-            width: 100%;
-            margin-bottom: 15px;
-            transition: all 0.3s ease;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 8px;
+            font-family: inherit;
+            position: relative;
+            overflow: hidden;
         }
-        .btn-register:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(233, 30, 99, 0.4);
+
+        .submit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 15px rgba(123, 140, 222, 0.3);
         }
+
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-text {
+            display: block;
+            transition: opacity 0.2s ease;
+        }
+
+        .btn-loader {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease;
+        }
+
+        .submit-btn.loading .btn-text {
+            opacity: 0;
+        }
+
+        .submit-btn.loading .btn-loader {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* 底部链接 */
+        .form-footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid rgba(222, 226, 230, 0.6);
+        }
+
         .login-link {
-            color: #e91e63;
+            color: #7b8cde;
             text-decoration: none;
             font-weight: 500;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
         }
+
         .login-link:hover {
+            color: #a56fc3;
             text-decoration: underline;
+        }
+
+        /* 消息提示 */
+        .message-alert {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 18px;
+            border-radius: 8px;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideIn 0.3s ease;
+            z-index: 1000;
+            max-width: 320px;
+            font-size: 0.9rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .message-alert.error {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+        }
+
+        .message-alert.success {
+            background: linear-gradient(135deg, #27ae60, #229954);
+        }
+
+        .message-alert i {
+            font-size: 0.9rem;
+        }
+
+        /* 动画 */
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes spin {
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        /* 响应式 */
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+
+            .register-card {
+                padding: 30px 20px;
+                border-radius: 14px;
+            }
+
+            .register-logo {
+                font-size: 2.4rem;
+            }
+
+            .register-title {
+                font-size: 1.4rem;
+            }
+
+            .input-wrapper input {
+                padding: 12px 12px 12px 40px;
+                font-size: 0.9rem;
+            }
+
+            .submit-btn {
+                padding: 12px;
+                font-size: 0.95rem;
+            }
+
+            .message-alert {
+                right: 15px;
+                left: 15px;
+                max-width: none;
+                top: 15px;
+            }
+
+            .flower-deco {
+                display: none;
+            }
         }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="register-container">
-                <div class="register-header">
-                    <h2><i class="fas fa-flower"></i> 梦幻花坊</h2>
-                    <p class="mb-0">创建您的账户</p>
+<!-- 背景装饰 -->
+<div class="bg-overlay"></div>
+<div class="flower-deco flower-1"></div>
+<div class="flower-deco flower-2"></div>
+
+<div class="register-wrapper">
+    <div class="register-card">
+        <!-- 头部 -->
+        <div class="register-header">
+            <div class="register-logo">
+                <i class="fas fa-seedling"></i>
+            </div>
+            <h2 class="register-title">注册新账户</h2>
+            <p class="register-subtitle">加入梦幻花坊，开启花艺之旅</p>
+        </div>
+
+        <!-- 注册表单 -->
+        <form action="/register" method="post" class="register-form" id="registerForm">
+            <!-- 错误消息显示 -->
+            <div th:if="${error}" class="message-alert error" style="position: relative; margin-bottom: 20px; max-width: none;">
+                <i class="fas fa-exclamation-circle"></i>
+                <span th:text="${error}"></span>
+                <button type="button" onclick="this.parentElement.remove()"
+                        style="background: none; border: none; color: white; cursor: pointer; margin-left: auto;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="form-field">
+                <div class="input-wrapper">
+                    <i class="fas fa-user"></i>
+                    <input type="text" name="username" placeholder="用户名（3-20位字母数字）" required
+                           th:value="${username ?: ''}"
+                           oninput="validateUsername(this); checkUsernameAvailability(this.value)">
                 </div>
-                <div class="register-body">
-                    <!-- 错误消息 -->
-                    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <span th:text="${error}"></span>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-
-                    <form th:action="@{/register}" method="post">
-                        <div class="mb-3">
-                            <label for="username" class="form-label">用户名</label>
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-user"></i></span>
-                                <input type="text" class="form-control" id="username" name="username"
-                                       placeholder="请输入用户名" required>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="password" class="form-label">密码</label>
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                                <input type="password" class="form-control" id="password" name="password"
-                                       placeholder="请输入密码" required>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="email" class="form-label">邮箱</label>
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-envelope"></i></span>
-                                <input type="email" class="form-control" id="email" name="email"
-                                       placeholder="请输入邮箱（可选）">
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="phone" class="form-label">电话</label>
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-phone"></i></span>
-                                <input type="tel" class="form-control" id="phone" name="phone"
-                                       placeholder="请输入电话（可选）">
-                            </div>
-                        </div>
-
-                        <button type="submit" class="btn btn-register">
-                            <i class="fas fa-user-plus"></i> 注册
-                        </button>
-
-                        <div class="text-center">
-                            <p class="mb-0">已有账号？
-                                <a th:href="@{/user/login}" class="login-link">
-                                    <i class="fas fa-sign-in-alt"></i> 立即登录
-                                </a>
-                            </p>
-                        </div>
-                    </form>
+                <div class="field-error" id="usernameError">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>3-20位字母、数字或下划线</span>
                 </div>
             </div>
+
+            <div class="form-field">
+                <div class="input-wrapper">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" name="password" placeholder="密码（6位以上）" required
+                           oninput="validatePassword(this)">
+                </div>
+                <div class="field-error" id="passwordError">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>密码至少需要6位</span>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <div class="input-wrapper">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" name="confirmPassword" placeholder="确认密码" required
+                           oninput="validateConfirmPassword(this)">
+                </div>
+                <div class="field-error" id="confirmPasswordError">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>两次输入的密码不一致</span>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <div class="input-wrapper">
+                    <i class="fas fa-envelope"></i>
+                    <input type="email" name="email" placeholder="邮箱（可选）"
+                           th:value="${email ?: ''}"
+                           oninput="validateEmail(this)">
+                </div>
+                <div class="field-error" id="emailError">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>请输入有效的邮箱地址</span>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <div class="input-wrapper">
+                    <i class="fas fa-phone"></i>
+                    <input type="tel" name="phone" placeholder="手机号（可选）"
+                           th:value="${phone ?: ''}"
+                           oninput="validatePhone(this)">
+                </div>
+                <div class="field-error" id="phoneError">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>请输入有效的手机号码</span>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn">
+                <span class="btn-text">注册</span>
+                <div class="btn-loader">
+                    <div class="spinner"></div>
+                </div>
+            </button>
+        </form>
+
+        <!-- 底部链接 -->
+        <div class="form-footer">
+            <p style="font-size: 0.9rem; color: #666;">已有账户？
+                <a href="/login" class="login-link">返回登录</a>
+            </p>
         </div>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let passwordValue = '';
+    let confirmPasswordValue = '';
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // 系统消息处理
+        const error = "[[${error}]]";
+        const success = "[[${param.success}]]";
+
+        if (error) {
+            showMessage(error, 'error');
+        }
+        if (success) {
+            showMessage(success, 'success');
+        }
+
+        // 初始化值
+        const passwordInput = document.querySelector('input[name="password"]');
+        const confirmInput = document.querySelector('input[name="confirmPassword"]');
+
+        if (passwordInput) {
+            passwordValue = passwordInput.value;
+            if (passwordValue.length > 0) {
+                validatePassword(passwordInput);
+            }
+        }
+
+        if (confirmInput) {
+            confirmPasswordValue = confirmInput.value;
+            if (confirmPasswordValue.length > 0) {
+                validateConfirmPasswordImmediate();
+            }
+        }
+
+        // 表单提交
+        const registerForm = document.getElementById('registerForm');
+        const submitBtn = document.querySelector('.submit-btn');
+
+        if (registerForm && submitBtn) {
+            registerForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                if (!validateAllFields()) {
+                    showMessage('请正确填写所有必填项', 'error');
+                    return;
+                }
+
+                submitBtn.classList.add('loading');
+                // 直接提交表单
+                this.submit();
+            });
+        }
+    });
+
+    function showMessage(message, type) {
+        const existingMsg = document.querySelector('.message-alert:not([style*="position: relative"])');
+        if (existingMsg) {
+            existingMsg.remove();
+        }
+
+        const alert = document.createElement('div');
+        alert.className = `message-alert ${type}`;
+        alert.innerHTML = `
+            <i class="fas fa-${type === 'error' ? 'exclamation-circle' : 'check-circle'}"></i>
+            <span>${message}</span>
+        `;
+
+        document.body.appendChild(alert);
+
+        setTimeout(() => {
+            if (alert.parentElement) {
+                alert.remove();
+            }
+        }, 3000);
+    }
+
+    // 验证用户名
+    async function validateUsername(input) {
+        const value = input.value.trim();
+        const errorElement = document.getElementById('usernameError');
+        const parent = input.closest('.input-wrapper');
+
+        if (value.length === 0) {
+            parent?.classList.remove('error');
+            errorElement?.classList.remove('show');
+            return false;
+        }
+
+        // 基础验证
+        const basicValid = /^[a-zA-Z0-9_]{3,20}$/.test(value);
+
+        if (!basicValid) {
+            parent?.classList.add('error');
+            if (errorElement) {
+                errorElement.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>3-20位字母、数字或下划线</span>';
+                errorElement.classList.add('show');
+            }
+            return false;
+        }
+
+        parent?.classList.remove('error');
+        errorElement?.classList.remove('show');
+        return true;
+    }
+
+    // 验证密码
+    function validatePassword(input) {
+        const value = input.value;
+        passwordValue = value;
+        const errorElement = document.getElementById('passwordError');
+        const parent = input.closest('.input-wrapper');
+
+        if (value.length === 0) {
+            parent?.classList.remove('error');
+            errorElement?.classList.remove('show');
+            return false;
+        }
+
+        const isValid = value.length >= 6;
+
+        if (parent) {
+            if (!isValid) {
+                parent.classList.add('error');
+                errorElement?.classList.add('show');
+            } else {
+                parent.classList.remove('error');
+                errorElement?.classList.remove('show');
+            }
+        }
+
+        if (confirmPasswordValue.length > 0) {
+            validateConfirmPasswordImmediate();
+        }
+
+        return isValid;
+    }
+
+    // 验证确认密码
+    function validateConfirmPassword(input) {
+        confirmPasswordValue = input.value;
+        return validateConfirmPasswordImmediate();
+    }
+
+    // 立即验证确认密码
+    function validateConfirmPasswordImmediate() {
+        const confirmInput = document.querySelector('input[name="confirmPassword"]');
+        const errorElement = document.getElementById('confirmPasswordError');
+        const parent = confirmInput?.closest('.input-wrapper');
+
+        if (!confirmInput || confirmPasswordValue.length === 0) {
+            parent?.classList.remove('error');
+            errorElement?.classList.remove('show');
+            return false;
+        }
+
+        const isValid = confirmPasswordValue === passwordValue;
+
+        if (parent) {
+            if (!isValid) {
+                parent.classList.add('error');
+                errorElement?.classList.add('show');
+            } else {
+                parent.classList.remove('error');
+                errorElement?.classList.remove('show');
+            }
+        }
+
+        return isValid;
+    }
+
+    // 验证邮箱
+    function validateEmail(input) {
+        const value = input.value.trim();
+        const errorElement = document.getElementById('emailError');
+        const parent = input.closest('.input-wrapper');
+
+        if (value.length === 0) {
+            parent?.classList.remove('error');
+            errorElement?.classList.remove('show');
+            return true;
+        }
+
+        const isValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+        if (parent) {
+            if (!isValid) {
+                parent.classList.add('error');
+                errorElement?.classList.add('show');
+            } else {
+                parent.classList.remove('error');
+                errorElement?.classList.remove('show');
+            }
+        }
+
+        return isValid;
+    }
+
+    // 验证电话
+    function validatePhone(input) {
+        const value = input.value.trim();
+        const errorElement = document.getElementById('phoneError');
+        const parent = input.closest('.input-wrapper');
+
+        if (value.length === 0) {
+            parent?.classList.remove('error');
+            errorElement?.classList.remove('show');
+            return true;
+        }
+
+        const isValid = /^1[3-9]\d{9}$/.test(value);
+
+        if (parent) {
+            if (!isValid) {
+                parent.classList.add('error');
+                errorElement?.classList.add('show');
+            } else {
+                parent.classList.remove('error');
+                errorElement?.classList.remove('show');
+            }
+        }
+
+        return isValid;
+    }
+
+    // 验证所有字段
+    function validateAllFields() {
+        const usernameValid = validateUsername(document.querySelector('input[name="username"]'));
+        const passwordValid = validatePassword(document.querySelector('input[name="password"]'));
+        const confirmInput = document.querySelector('input[name="confirmPassword"]');
+        let confirmPasswordValid = false;
+
+        if (confirmInput && confirmInput.value.length > 0) {
+            confirmPasswordValid = validateConfirmPasswordImmediate();
+        }
+
+        const emailValid = validateEmail(document.querySelector('input[name="email"]'));
+        const phoneValid = validatePhone(document.querySelector('input[name="phone"]'));
+
+        return usernameValid && passwordValid && confirmPasswordValid && emailValid && phoneValid;
+    }
+
+    // 检查用户名是否可用
+    function checkUsernameAvailability(username) {
+        if (username.length < 3 || username.length > 20) {
+            return;
+        }
+
+        // 检查用户名格式
+        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+            return;
+        }
+
+        fetch(`/api/user/check-username?username=${encodeURIComponent(username)}`)
+            .then(response => response.json())
+            .then(data => {
+                const errorElement = document.getElementById('usernameError');
+                const parent = document.querySelector('input[name="username"]').closest('.input-wrapper');
+
+                if (!data.available) {
+                    parent?.classList.add('error');
+                    if (errorElement) {
+                        errorElement.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>用户名已被使用</span>';
+                        errorElement.classList.add('show');
+                    }
+                } else {
+                    parent?.classList.remove('error');
+                    errorElement?.classList.remove('show');
+                }
+            })
+            .catch(error => console.error('检查用户名失败:', error));
+    }
+
+</script>
 </body>
 </html>

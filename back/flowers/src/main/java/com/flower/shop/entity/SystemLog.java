@@ -1,8 +1,13 @@
 package com.flower.shop.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import javax.persistence.*;
 import java.time.LocalDateTime;
 
+@Setter
+@Getter
 @Entity
 @Table(name = "system_logs")
 public class SystemLog {
@@ -40,61 +45,5 @@ public class SystemLog {
         this.module = module;
         this.operator = operator;
     }
-    
-    // Getter 和 Setter 方法
-    public Long getId() {
-        return id;
-    }
-    
-    public void setId(Long id) {
-        this.id = id;
-    }
-    
-    public String getLevel() {
-        return level;
-    }
-    
-    public void setLevel(String level) {
-        this.level = level;
-    }
-    
-    public String getMessage() {
-        return message;
-    }
-    
-    public void setMessage(String message) {
-        this.message = message;
-    }
-    
-    public String getModule() {
-        return module;
-    }
-    
-    public void setModule(String module) {
-        this.module = module;
-    }
-    
-    public String getOperator() {
-        return operator;
-    }
-    
-    public void setOperator(String operator) {
-        this.operator = operator;
-    }
-    
-    public String getIpAddress() {
-        return ipAddress;
-    }
-    
-    public void setIpAddress(String ipAddress) {
-        this.ipAddress = ipAddress;
-    }
-    
-    public LocalDateTime getCreateTime() {
-        return createTime;
-    }
-    
-    public void setCreateTime(LocalDateTime createTime) {
-        this.createTime = createTime;
-    }
+
 }

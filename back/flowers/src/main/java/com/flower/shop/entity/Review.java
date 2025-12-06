@@ -1,14 +1,18 @@
 package com.flower.shop.entity;
 
+import lombok.Getter;
+
 import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
 @Entity
 @Table(name = "reviews")
 public class Review {
 
+    // Getter和Setter方法
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -63,45 +67,32 @@ public class Review {
         this.updatedTime = LocalDateTime.now();
     }
 
-    // Getter和Setter方法
-    public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
-    public Order getOrder() { return order; }
     public void setOrder(Order order) { this.order = order; }
 
-    public Flower getFlower() { return flower; }
     public void setFlower(Flower flower) { this.flower = flower; }
 
-    public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
 
-    public String getFlowerName() { return flowerName; }
     public void setFlowerName(String flowerName) { this.flowerName = flowerName; }
 
-    public Integer getRating() { return rating; }
     public void setRating(Integer rating) { this.rating = rating; }
 
-    public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }
 
-    public List<ReviewImage> getReviewImages() { return reviewImages; }
     public void setReviewImages(List<ReviewImage> reviewImages) {
         this.reviewImages = reviewImages;
     }
 
-    public List<String> getImages() { return images; }
     public void setImages(List<String> images) {
         this.images = images;
         this.hasImages = images != null && !images.isEmpty();
     }
 
-    public Boolean getHasImages() { return hasImages; }
     public void setHasImages(Boolean hasImages) { this.hasImages = hasImages; }
 
-    public LocalDateTime getCreatedTime() { return createdTime; }
     public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
 
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
     public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
 }

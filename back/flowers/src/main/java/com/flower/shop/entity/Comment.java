@@ -3,13 +3,17 @@ package com.flower.shop.entity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Getter;
+import lombok.Setter;
 
 import javax.persistence.*;
 import java.time.LocalDateTime;
 
+@Setter
+@Getter
 @Entity
 @Table(name = "comments")
-@JsonInclude(JsonInclude.Include.NON_NULL) // 忽略 null 值
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class Comment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -94,49 +98,6 @@ public class Comment {
         this.replyToUserName = replyToUserName;
         this.rating = null; // 回复没有评分
     }
-
-    // getter 和 setter 方法
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public Long getFlowerId() { return flowerId; }
-    public void setFlowerId(Long flowerId) { this.flowerId = flowerId; }
-
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
-
-    public String getUserName() { return userName; }
-    public void setUserName(String userName) { this.userName = userName; }
-
-    public String getContent() { return content; }
-    public void setContent(String content) { this.content = content; }
-
-    public Integer getRating() { return rating; }
-    public void setRating(Integer rating) { this.rating = rating; }
-
-    public Integer getLikeCount() { return likeCount; }
-    public void setLikeCount(Integer likeCount) { this.likeCount = likeCount; }
-
-    public Integer getDislikeCount() { return dislikeCount; }
-    public void setDislikeCount(Integer dislikeCount) { this.dislikeCount = dislikeCount; }
-
-    public LocalDateTime getCreateTime() { return createTime; }
-    public void setCreateTime(LocalDateTime createTime) { this.createTime = createTime; }
-
-    public Long getParentId() { return parentId; }
-    public void setParentId(Long parentId) { this.parentId = parentId; }
-
-    public Long getReplyToUserId() { return replyToUserId; }
-    public void setReplyToUserId(Long replyToUserId) { this.replyToUserId = replyToUserId; }
-
-    public String getReplyToUserName() { return replyToUserName; }
-    public void setReplyToUserName(String replyToUserName) { this.replyToUserName = replyToUserName; }
-
-    public String getLikedUsers() { return likedUsers; }
-    public void setLikedUsers(String likedUsers) { this.likedUsers = likedUsers; }
-
-    public String getDislikedUsers() { return dislikedUsers; }
-    public void setDislikedUsers(String dislikedUsers) { this.dislikedUsers = dislikedUsers; }
 
     // 业务方法
     public void incrementLikeCount() {

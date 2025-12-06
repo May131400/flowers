@@ -24,4 +24,11 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     // 使用Specification进行分页查询
     Page<User> findAll(Specification<User> spec, Pageable pageable);
+
+    Optional<User> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+
+
+
 }
