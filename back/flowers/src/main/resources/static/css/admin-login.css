@@ -1,0 +1,718 @@
+/* admin-login.css - 管理员登录相关样式 */
+
+/* 重置基本样式 */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: linear-gradient(135deg,
+    rgba(20, 25, 45, 0.95) 0%,
+    rgba(30, 35, 55, 0.95) 50%,
+    rgba(15, 20, 40, 0.95) 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    padding: 20px;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* 科技感背景装饰 */
+.admin-bg-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background:
+            radial-gradient(circle at 10% 20%, rgba(102, 126, 234, 0.15) 0%, transparent 30%),
+            radial-gradient(circle at 90% 80%, rgba(118, 75, 162, 0.15) 0%, transparent 30%),
+            linear-gradient(135deg,
+            rgba(0, 0, 0, 0.3) 0%,
+            transparent 50%,
+            rgba(0, 0, 0, 0.3) 100%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.admin-grid-pattern {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image:
+            linear-gradient(rgba(102, 126, 234, 0.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(102, 126, 234, 0.05) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.admin-login-container {
+    width: 100%;
+    max-width: 420px;
+    position: relative;
+    z-index: 1;
+}
+
+.admin-login-card {
+    background: linear-gradient(145deg,
+    rgba(25, 30, 50, 0.95) 0%,
+    rgba(35, 40, 60, 0.95) 100%);
+    border: 2px solid rgba(102, 126, 234, 0.4);
+    border-radius: 20px;
+    padding: 50px 40px;
+    box-shadow:
+            0 25px 50px rgba(0, 0, 0, 0.4),
+            0 0 0 2px rgba(102, 126, 234, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+}
+
+.admin-login-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: linear-gradient(135deg,
+    #667eea 0%,
+    #764ba2 50%,
+    #667eea 100%);
+    border-radius: 20px 20px 0 0;
+    animation: gradientShift 3s ease infinite;
+    background-size: 200% 200%;
+}
+
+@keyframes gradientShift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+/* 品牌标识 - 管理员风格 */
+.admin-brand-section {
+    text-align: center;
+    margin-bottom: 45px;
+    position: relative;
+}
+
+.admin-brand-logo {
+    font-size: 4rem;
+    color: transparent;
+    background: linear-gradient(135deg,
+    #667eea 0%,
+    #ffffff 50%,
+    #764ba2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    margin-bottom: 20px;
+    animation: glow 3s ease-in-out infinite alternate;
+    text-shadow: 0 0 30px rgba(102, 126, 234, 0.5);
+}
+
+@keyframes glow {
+    from { text-shadow: 0 0 20px rgba(102, 126, 234, 0.5); }
+    to { text-shadow: 0 0 40px rgba(118, 75, 162, 0.7); }
+}
+
+.admin-brand-title {
+    color: #fff;
+    font-size: 2.2rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff, #e2e8f0);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    letter-spacing: 1px;
+}
+
+.admin-brand-subtitle {
+    color: #a0aec0;
+    font-size: 1rem;
+    font-weight: 300;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    position: relative;
+    display: inline-block;
+    padding: 0 20px;
+}
+
+.admin-brand-subtitle::before,
+.admin-brand-subtitle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 30px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #667eea);
+}
+
+.admin-brand-subtitle::before {
+    left: 0;
+}
+
+.admin-brand-subtitle::after {
+    right: 0;
+    background: linear-gradient(90deg, #667eea, transparent);
+}
+
+/* 管理员表单样式 */
+.admin-login-form {
+    margin-top: 10px;
+}
+
+.admin-input-group {
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.admin-input-icon {
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #667eea;
+    font-size: 1.2rem;
+    z-index: 1;
+    transition: all 0.3s ease;
+    text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+}
+
+.admin-form-input {
+    width: 100%;
+    padding: 18px 20px 18px 55px;
+    background: rgba(15, 20, 35, 0.7);
+    border: 2px solid rgba(102, 126, 234, 0.3);
+    border-radius: 12px;
+    font-size: 1rem;
+    color: #fff;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    transition: all 0.3s ease;
+    letter-spacing: 0.5px;
+}
+
+.admin-form-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow:
+            0 0 0 3px rgba(102, 126, 234, 0.2),
+            inset 0 0 10px rgba(102, 126, 234, 0.1);
+    background: rgba(20, 25, 45, 0.9);
+}
+
+.admin-form-input:focus + .admin-input-icon {
+    color: #fff;
+    transform: translateY(-50%) scale(1.2);
+    text-shadow: 0 0 20px rgba(102, 126, 234, 0.8);
+}
+
+.admin-form-input::placeholder {
+    color: #718096;
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+}
+
+/* 管理员登录按钮 */
+.admin-login-btn {
+    width: 100%;
+    padding: 18px;
+    background: linear-gradient(135deg,
+    #667eea 0%,
+    #764ba2 50%,
+    #667eea 100%);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    box-shadow:
+            0 6px 20px rgba(102, 126, 234, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    margin-top: 10px;
+    background-size: 200% 200%;
+    animation: gradientShift 3s ease infinite;
+}
+
+.admin-login-btn:hover {
+    transform: translateY(-3px);
+    box-shadow:
+            0 10px 30px rgba(102, 126, 234, 0.6),
+            inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    letter-spacing: 2px;
+}
+
+.admin-login-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.2),
+            transparent
+    );
+    transition: left 0.7s ease;
+}
+
+.admin-login-btn:hover::before {
+    left: 100%;
+}
+
+/* 安全提示 */
+.admin-security-note {
+    text-align: center;
+    margin-top: 25px;
+    padding: 15px;
+    background: rgba(102, 126, 234, 0.1);
+    border-radius: 10px;
+    border-left: 3px solid #667eea;
+}
+
+.admin-security-note p {
+    color: #a0aec0;
+    font-size: 0.85rem;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.admin-security-note i {
+    color: #667eea;
+    font-size: 1rem;
+}
+
+/* 返回用户登录链接 */
+.back-to-user-section {
+    text-align: center;
+    margin-top: 25px;
+    padding-top: 25px;
+    border-top: 1px solid rgba(102, 126, 234, 0.3);
+}
+
+.back-to-user-link {
+    color: #a0aec0;
+    text-decoration: none;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.05);
+    transition: all 0.3s ease;
+}
+
+.back-to-user-link:hover {
+    color: #fff;
+    background: rgba(102, 126, 234, 0.2);
+    text-decoration: none;
+}
+
+/* ========== 返回用户登录按钮（管理员页面上） ========== */
+.user-entry-container {
+    position: fixed;
+    top: 25px;
+    left: 25px;
+    z-index: 9999;
+    pointer-events: auto;
+}
+
+.user-entry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    background: linear-gradient(135deg,
+    rgba(74, 144, 226, 0.9),
+    rgba(98, 189, 209, 0.9));
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow:
+            0 8px 25px rgba(74, 144, 226, 0.4),
+            0 0 0 1px rgba(255, 255, 255, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+.user-entry-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.3),
+            transparent
+    );
+    transition: left 0.7s ease;
+}
+
+.user-entry-btn:hover {
+    background: linear-gradient(135deg,
+    rgba(62, 122, 191, 0.95),
+    rgba(78, 168, 187, 0.95));
+    transform: translateY(-3px);
+    box-shadow:
+            0 15px 35px rgba(74, 144, 226, 0.6),
+            0 0 0 2px rgba(255, 255, 255, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.user-entry-btn:hover::before {
+    left: 100%;
+}
+
+.user-icon {
+    font-size: 18px;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transition: all 0.3s ease;
+}
+
+.user-entry-btn:hover .user-icon {
+    transform: scale(1.2);
+    color: white;
+}
+
+/* ========================
+   管理员消息弹窗样式
+   ======================== */
+
+/* 消息弹窗容器 - 固定在右上方 */
+.admin-floating-alerts {
+    position: fixed;
+    top: 80px; /* 为返回按钮留出空间 */
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 400px;
+    pointer-events: none;
+}
+
+/* 单个消息弹窗 */
+.admin-floating-alert {
+    background: rgba(25, 30, 50, 0.95);
+    border-radius: 12px;
+    padding: 16px 20px;
+    box-shadow:
+            0 10px 30px rgba(0, 0, 0, 0.3),
+            0 0 0 1px rgba(102, 126, 234, 0.3);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(102, 126, 234, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: adminSlideInRight 0.4s ease forwards;
+    transform: translateX(120%);
+    opacity: 0;
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    border-left: 4px solid transparent;
+}
+
+/* 不同类型消息的颜色 */
+.admin-floating-alert.success {
+    border-left-color: #28a745;
+    background: linear-gradient(135deg,
+    rgba(40, 167, 69, 0.95),
+    rgba(33, 136, 56, 0.95));
+    color: white;
+}
+
+.admin-floating-alert.error {
+    border-left-color: #dc3545;
+    background: linear-gradient(135deg,
+    rgba(220, 53, 69, 0.95),
+    rgba(200, 35, 51, 0.95));
+    color: white;
+}
+
+.admin-floating-alert.info {
+    border-left-color: #17a2b8;
+    background: linear-gradient(135deg,
+    rgba(23, 162, 184, 0.95),
+    rgba(19, 132, 150, 0.95));
+    color: white;
+}
+
+.admin-floating-alert.warning {
+    border-left-color: #ffc107;
+    background: linear-gradient(135deg,
+    rgba(255, 193, 7, 0.95),
+    rgba(224, 168, 0, 0.95));
+    color: #212529;
+}
+
+/* 消息图标 */
+.admin-floating-alert .alert-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+    width: 24px;
+    text-align: center;
+}
+
+.admin-floating-alert.success .alert-icon {
+    color: #90ee90;
+}
+
+.admin-floating-alert.error .alert-icon {
+    color: #ffb6b6;
+}
+
+.admin-floating-alert.info .alert-icon {
+    color: #a0e7ff;
+}
+
+.admin-floating-alert.warning .alert-icon {
+    color: #ffd166;
+}
+
+/* 消息内容 */
+.admin-floating-alert .alert-content {
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.admin-floating-alert .alert-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    font-size: 15px;
+}
+
+.admin-floating-alert .alert-message {
+    font-size: 13px;
+    opacity: 0.9;
+}
+
+/* 关闭按钮 */
+.admin-floating-alert .alert-close {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    padding: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    margin-left: 8px;
+}
+
+.admin-floating-alert .alert-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+}
+
+.admin-floating-alert.warning .alert-close {
+    color: rgba(0, 0, 0, 0.6);
+}
+
+.admin-floating-alert.warning .alert-close:hover {
+    background: rgba(0, 0, 0, 0.1);
+    color: #000;
+}
+
+/* 进度条（自动消失用） */
+.admin-floating-alert .alert-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.3);
+    transform-origin: left;
+    animation: progressShrink 5s linear forwards;
+}
+
+.admin-floating-alert.warning .alert-progress {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+/* 动画 */
+@keyframes adminSlideInRight {
+    from {
+        transform: translateX(120%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes adminSlideOutRight {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(120%);
+        opacity: 0;
+    }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    .admin-brand-logo {
+        font-size: 3rem;
+    }
+
+    .admin-brand-title {
+        font-size: 1.8rem;
+    }
+
+    .admin-brand-subtitle {
+        font-size: 0.9rem;
+        letter-spacing: 1px;
+    }
+
+    .admin-form-input {
+        padding: 15px 20px 15px 50px;
+    }
+
+    .admin-login-card {
+        padding: 35px 25px;
+    }
+
+    /* 移动端返回按钮调整 */
+    .user-entry-container {
+        top: 20px;
+        left: 20px;
+        text-align: center;
+    }
+
+    .user-entry-btn {
+        padding: 10px 16px;
+        font-size: 14px;
+        gap: 8px;
+        display: inline-flex;
+        justify-content: center;
+        width: auto;
+    }
+
+    /* 移动端消息弹窗调整 */
+    .admin-floating-alerts {
+        top: 70px;
+        right: 15px;
+        left: 15px;
+        max-width: none;
+    }
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 15px;
+    }
+
+    .admin-login-card {
+        padding: 30px 20px;
+        border-radius: 15px;
+    }
+
+    .admin-brand-logo {
+        font-size: 2.5rem;
+    }
+
+    .admin-brand-title {
+        font-size: 1.5rem;
+    }
+
+    .admin-brand-subtitle {
+        font-size: 0.8rem;
+        letter-spacing: 1px;
+    }
+
+    .admin-form-input {
+        padding: 12px 16px 12px 45px;
+    }
+
+    .admin-login-btn {
+        padding: 15px;
+        font-size: 1rem;
+    }
+
+    /* 移动端返回按钮调整 */
+    .user-entry-container {
+        top: 15px;
+        left: 15px;
+    }
+
+    .user-entry-btn {
+        padding: 8px 14px;
+        font-size: 13px;
+        gap: 6px;
+        border-radius: 25px;
+    }
+
+    .user-entry-btn:hover {
+        transform: translateY(-2px);
+    }
+
+    /* 移动端消息弹窗调整 */
+    .admin-floating-alerts {
+        top: 65px;
+        right: 10px;
+        left: 10px;
+        max-width: none;
+    }
+
+    .admin-floating-alert {
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .admin-floating-alert .alert-icon {
+        font-size: 18px;
+    }
+
+    .admin-floating-alert .alert-content {
+        font-size: 13px;
+    }
+
+    .back-to-user-link {
+        font-size: 0.85rem;
+        padding: 6px 12px;
+    }
+}

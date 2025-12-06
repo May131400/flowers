@@ -383,43 +383,6 @@
         updateCartCount();
     });
 
-        // 方案1：延迟加载非关键资源
-        window.addEventListener('load', function() {
-        console.log('主内容已加载，开始加载次要资源');
-
-        // 延迟加载轮播图
-        setTimeout(function() {
-        var carouselImages = document.querySelectorAll('.carousel-item img');
-        carouselImages.forEach(function(img) {
-        var src = img.getAttribute('data-src') || img.src;
-        img.src = src;
-    });
-    }, 1000);
-    });
-
-        // 方案2：性能监控
-        var startTime = performance.now();
-        window.addEventListener('load', function() {
-        var loadTime = performance.now() - startTime;
-        console.log('页面加载时间: ' + loadTime + 'ms');
-
-        if (loadTime > 3000) { // 超过3秒
-        console.warn('页面加载过慢，建议清理缓存');
-    }
-    });
-
-        // 方案3：阻止Bootstrap错误影响页面
-        try {
-        // 安全初始化轮播图
-        if (typeof bootstrap !== 'undefined') {
-        var carouselElement = document.getElementById('mainCarousel');
-        if (carouselElement) {
-        new bootstrap.Carousel(carouselElement);
-    }
-    }
-    } catch (e) {
-        console.log('轮播图初始化失败，但不影响主要功能');
-    }
 </script>
 </body>
 </html>

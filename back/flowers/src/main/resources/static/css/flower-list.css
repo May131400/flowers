@@ -1,18 +1,5 @@
 /* flower-list.css - 用户端-鲜花列表界面css样式 */
 
-body::before {
-    content: 'flower-list.css 已加载';
-    position: fixed;
-    top: 10px;
-    left: 10px;
-    background: #28a745;
-    color: white;
-    padding: 5px 10px;
-    border-radius: 4px;
-    font-size: 12px;
-    z-index: 9999;
-}
-
 :root {
     --primary-color: #e91e63;
     --primary-dark: #c2185b;

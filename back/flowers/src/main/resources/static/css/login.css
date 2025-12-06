@@ -1,3 +1,6 @@
+/* login.css - 用户登录相关样式 */
+
+/* 重置基本样式 */
 * {
     margin: 0;
     padding: 0;
@@ -79,6 +82,7 @@ body {
     box-shadow: 0 12px 35px rgba(255, 255, 255, 0.12);
 }
 
+/* 登录容器 */
 .login-container {
     width: 100%;
     max-width: 420px;
@@ -344,6 +348,84 @@ body {
     text-decoration: underline;
 }
 
+/* ========== 管理员入口按钮（用户页面上） ========== */
+.admin-entry-container {
+    position: fixed;
+    top: 25px;
+    right: 25px;
+    z-index: 9999;
+    pointer-events: auto;
+}
+
+.admin-entry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    background: linear-gradient(135deg,
+    rgba(102, 126, 234, 0.9),
+    rgba(118, 75, 162, 0.9));
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow:
+            0 8px 25px rgba(102, 126, 234, 0.4),
+            0 0 0 1px rgba(255, 255, 255, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+.admin-entry-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.3),
+            transparent
+    );
+    transition: left 0.7s ease;
+}
+
+.admin-entry-btn:hover {
+    background: linear-gradient(135deg,
+    rgba(87, 111, 213, 0.95),
+    rgba(103, 65, 137, 0.95));
+    transform: translateY(-3px);
+    box-shadow:
+            0 15px 35px rgba(102, 126, 234, 0.6),
+            0 0 0 2px rgba(255, 255, 255, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.admin-entry-btn:hover::before {
+    left: 100%;
+}
+
+.admin-icon {
+    font-size: 18px;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transition: all 0.3s ease;
+}
+
+.admin-entry-btn:hover .admin-icon {
+    transform: scale(1.2);
+    color: white;
+}
+
 /* ========================
    右上角消息弹窗样式
    ======================== */
@@ -577,6 +659,22 @@ body {
 
     .flower-bg {
         display: none;
+    }
+
+    /* 移动端管理员入口调整 */
+    .admin-entry-container {
+        top: 20px;
+        right: 20px;
+        text-align: center;
+    }
+
+    .admin-entry-btn {
+        padding: 10px 16px;
+        font-size: 14px;
+        gap: 8px;
+        display: inline-flex;
+        justify-content: center;
+        width: auto;
     }
 
     /* 移动端消息弹窗调整 */

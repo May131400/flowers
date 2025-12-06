@@ -53,21 +53,29 @@ public class AdminController {
         User user = (User) session.getAttribute("user");
         if (user == null) return false;
         if ("disabled".equals(user.getStatus())) return false;
-        String userRole = user.getRole();
-        return userRole != null && userRole.toLowerCase().contains("admin");
+        // 🔥 严格检查：必须是admin角色
+        return "admin".equals(user.getRole());
     }
 
+    // ============ 管理员仪表盘和API ============
 
-    // 管理员仪表盘
+    // 管理员仪表盘页面（严格权限检查）
     @GetMapping("/dashboard")
     public String dashboard(HttpSession session, Model model) {
         User user = (User) session.getAttribute("user");
         if (user == null) {
+            return "redirect:/admin/login";
+        }
+
+        // 🔥 严格检查：必须是admin角色
+        if (!"admin".equals(user.getRole())) {
+            // 不是管理员，重定向到用户登录页面
             return "redirect:/login";
         }
 
-        if (!user.getRole().toLowerCase().contains("admin")) {
-            return "redirect:/flower/list";
+        if ("disabled".equals(user.getStatus())) {
+            session.invalidate();
+            return "redirect:/admin/login?error=您的账户已被禁用";
         }
 
         model.addAttribute("admin", user);
@@ -84,7 +92,6 @@ public class AdminController {
             stats.setTodayRevenue(orderService.getTodayRevenue());
         } catch (Exception e) {
             logger.error("获取统计数据失败", e);
-            // 设置默认值
         }
 
         model.addAttribute("stats", stats);

@@ -19,32 +19,35 @@ public class LoginController {
     @Autowired
     private UserService userService;
 
-    // 根路径直接重定向到登录页面
+    // 根路径直接重定向到用户登录页面
     @GetMapping("/")
     public String home() {
         return "redirect:/login";
     }
 
-    // 统一登录页面 - 支持多个路径
+    // ==================== 用户登录相关 ====================
+
+    // 用户登录页面 - 只能登录普通用户
     @GetMapping({"/login", "/user/login"})
-    public String loginPage(@RequestParam(required = false) String error,
-                            @RequestParam(required = false) String logout,
-                            Model model) {
+    public String userLoginPage(@RequestParam(required = false) String error,
+                                @RequestParam(required = false) String logout,
+                                Model model) {
         if (error != null) {
             model.addAttribute("error", "用户名或密码错误");
         }
         if (logout != null) {
             model.addAttribute("logout", "您已成功退出登录");
         }
-        return "login";
+        return "login";  // 返回用户登录模板
     }
 
-    // 处理登录请求
+    // 处理用户登录请求 - 只能登录普通用户
     @PostMapping("/login")
-    public String login(@RequestParam String username,
-                        @RequestParam String password,
-                        HttpSession session,
-                        Model model) {
+    public String userLogin(@RequestParam String username,
+                            @RequestParam String password,
+                            HttpSession session,
+                            Model model,
+                            RedirectAttributes redirectAttributes) {
         User user = userService.findByUsername(username).orElse(null);
 
         if (user != null && user.getPassword().equals(password)) {
@@ -54,21 +57,102 @@ public class LoginController {
                 return "login";
             }
 
+            // 🔥 关键修改：用户入口只能登录普通用户
+            if ("admin".equals(user.getRole())) {
+                model.addAttribute("error", "管理员账户请从管理员入口登录");
+                return "login";
+            }
+
             session.setAttribute("user", user);
             session.setAttribute("currentUser", user);
             session.setAttribute("username", user.getUsername());
             session.setAttribute("role", user.getRole());
 
-            if ("admin".equals(user.getRole())) {
-                return "redirect:/admin/dashboard";
-            } else {
-                return "redirect:/flower/list";
-            }
+            // 普通用户重定向到用户页面
+            return "redirect:/flower/list";
         } else {
             model.addAttribute("error", "用户名或密码错误");
             return "login";
         }
     }
+
+    // 用户退出登录
+    @GetMapping("/logout")
+    public String userLogout(HttpSession session, RedirectAttributes redirectAttributes) {
+        session.removeAttribute("user");
+        session.removeAttribute("currentUser");
+        session.removeAttribute("username");
+        session.removeAttribute("role");
+        session.invalidate();
+
+        redirectAttributes.addFlashAttribute("logout", true);
+        return "redirect:/login";
+    }
+
+    // ==================== 管理员登录相关 ====================
+
+    // 管理员登录页面 - 只能登录管理员账户
+    @GetMapping("/admin/login")
+    public String adminLoginPage(@RequestParam(required = false) String error,
+                                 @RequestParam(required = false) String logout,
+                                 Model model) {
+        if (error != null) {
+            model.addAttribute("error", error);
+        }
+        if (logout != null) {
+            model.addAttribute("logout", "您已成功退出登录");
+        }
+        return "admin-login";  // 返回管理员登录模板
+    }
+
+    // 处理管理员登录请求 - 只能登录管理员账户
+    @PostMapping("/admin/login")
+    public String adminLogin(@RequestParam String username,
+                             @RequestParam String password,
+                             HttpSession session,
+                             Model model,
+                             RedirectAttributes redirectAttributes) {
+        User user = userService.findByUsername(username).orElse(null);
+
+        if (user != null && user.getPassword().equals(password)) {
+            // 检查用户状态
+            if ("disabled".equals(user.getStatus())) {
+                model.addAttribute("error", "你的账号已被锁定");
+                return "admin-login";
+            }
+
+            // 🔥 关键修改：管理员入口只能登录管理员
+            if (!"admin".equals(user.getRole())) {
+                model.addAttribute("error", "普通用户请从用户入口登录");
+                return "admin-login";
+            }
+
+            session.setAttribute("user", user);
+            session.setAttribute("currentUser", user);
+            session.setAttribute("username", user.getUsername());
+            session.setAttribute("role", user.getRole());
+
+            return "redirect:/admin/dashboard";
+        } else {
+            model.addAttribute("error", "管理员用户名或密码错误");
+            return "admin-login";
+        }
+    }
+
+    // 管理员退出登录
+    @GetMapping("/admin/logout")
+    public String adminLogout(HttpSession session, RedirectAttributes redirectAttributes) {
+        session.removeAttribute("user");
+        session.removeAttribute("currentUser");
+        session.removeAttribute("username");
+        session.removeAttribute("role");
+        session.invalidate();
+
+        redirectAttributes.addFlashAttribute("logout", true);
+        return "redirect:/admin/login";
+    }
+
+    // ==================== 用户注册相关 ====================
 
     // 显示注册页面
     @GetMapping("/register")
@@ -76,7 +160,7 @@ public class LoginController {
         return "register";
     }
 
-    // 处理注册请求 - 使用RedirectAttributes传递成功消息
+    // 处理注册请求 - 注册的只能是普通用户
     @PostMapping("/register")
     public String register(@RequestParam String username,
                            @RequestParam String password,
@@ -108,7 +192,7 @@ public class LoginController {
             user.setPassword(password);
             user.setEmail(email);
             user.setPhone(phone);
-            user.setRole("user");
+            user.setRole("user"); // 🔥 只能是普通用户角色
             user.setStatus("active");
 
             User registeredUser = userService.register(user);
@@ -138,6 +222,8 @@ public class LoginController {
         }
     }
 
+    // ==================== API接口 ====================
+
     // 检查用户名是否可用
     @GetMapping("/api/user/check-username")
     @ResponseBody
@@ -148,20 +234,8 @@ public class LoginController {
         return response;
     }
 
-    // 退出登录
-    @GetMapping("/logout")
-    public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
-        session.removeAttribute("user");
-        session.removeAttribute("currentUser");
-        session.removeAttribute("username");
-        session.removeAttribute("role");
-        session.invalidate();
+    // ==================== 重定向辅助方法 ====================
 
-        redirectAttributes.addFlashAttribute("logout", true);
-        return "redirect:/login";
-    }
-
-    // 重定向路径
     @GetMapping("/redirect/user/login")
     public String redirectUserLogin(HttpServletRequest request) {
         String queryString = request.getQueryString();
@@ -171,6 +245,6 @@ public class LoginController {
     @GetMapping("/redirect/admin/login")
     public String redirectAdminLogin(HttpServletRequest request) {
         String queryString = request.getQueryString();
-        return "redirect:/login?role=admin" + (queryString != null ? "&" + queryString : "");
+        return "redirect:/admin/login" + (queryString != null ? "?" + queryString : "");
     }
 }
