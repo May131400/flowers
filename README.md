@@ -14,7 +14,7 @@ springboot和thymeleaf快速开放框架,前后端混合开发
 
 #### 使用说明
 
-1. idea，java8.mysql8.0，
+1. idea2024，java8.mysql8.0，maven3.6.3,
 2.  配置和依赖环境弄好，连接好数据库
 3.  访问本机ip，localhost：8080/login即可。
 
