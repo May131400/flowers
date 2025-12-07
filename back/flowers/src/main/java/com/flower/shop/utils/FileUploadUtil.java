@@ -43,7 +43,7 @@ public class FileUploadUtil {
         }
 
         String fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
-        String newFileName = UUID.randomUUID().toString() + fileExtension;
+        String newFileName = java.util.UUID.randomUUID().toString() + fileExtension;
 
         // 保存文件
         Path targetPath = Paths.get(uploadDir, newFileName);
@@ -141,4 +141,32 @@ public class FileUploadUtil {
 
         return null; // 验证通过
     }
+
+    /**
+     * 保存文件到指定目录（使用指定文件名）
+     */
+    public static String saveFile(MultipartFile file, String uploadDir, String filename) throws IOException {
+        if (file.isEmpty()) {
+            throw new IOException("上传的文件为空");
+        }
+
+        // 创建上传目录
+        File dir = new File(uploadDir);
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+
+        // 验证文件类型
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new IOException("只支持图片文件上传");
+        }
+
+        // 保存文件
+        Path targetPath = Paths.get(uploadDir, filename);
+        Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+
+        return filename;
+    }
+
 }

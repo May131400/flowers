@@ -7,10 +7,19 @@ let filteredUsers = [];
 let totalPages = 1;
 let totalCount = 0;
 
-$(document).ready(function() {
+$(document).ready(function () {
     try {
         // 初始化页面
         initPage();
+
+        // 添加调试：检查选择器状态
+        setTimeout(() => {
+            console.log('🔍 调试信息 - 选择器状态:');
+            console.log('省份选择器:', $('#province')[0]);
+            console.log('城市选择器:', $('#city')[0]);
+            console.log('区县选择器:', $('#district')[0]);
+            console.log('省份选项数量:', $('#province option').length);
+        }, 3000);
 
         // 事件监听器
         $(document).on('click', '.edit-btn', function () {
@@ -60,16 +69,16 @@ $(document).ready(function() {
         });
 
         // 头像上传相关事件
-        $('#clearAvatarBtn').on('click', function() {
+        $('#clearAvatarBtn').on('click', function () {
             useDefaultAvatar('#avatarPreview', '#avatarInput');
         });
 
-        $('#useDefaultAvatarBtn').on('click', function() {
+        $('#useDefaultAvatarBtn').on('click', function () {
             useDefaultAvatar('#editAvatarPreview', '#editAvatarInput');
         });
 
         // 头像预览
-        $('#avatarInput').on('change', function(e) {
+        $('#avatarInput').on('change', function (e) {
             const file = this.files[0];
             if (file) {
                 previewAvatar(this, '#avatarPreview');
@@ -78,7 +87,7 @@ $(document).ready(function() {
             }
         });
 
-        $('#editAvatarInput').on('change', function(e) {
+        $('#editAvatarInput').on('change', function (e) {
             const file = this.files[0];
             if (file) {
                 previewAvatar(this, '#editAvatarPreview');
@@ -110,7 +119,7 @@ $(document).ready(function() {
         $('#updateUserBtn').on('click', updateUser);
 
         // 切换编辑密码显示
-        $('#toggleEditPassword').on('click', function() {
+        $('#toggleEditPassword').on('click', function () {
             const passwordField = $('#editPassword');
             const icon = $(this).find('i');
 
@@ -124,7 +133,7 @@ $(document).ready(function() {
         });
 
         // 查看详情页面密码切换
-        $('#viewPasswordToggle').on('click', function() {
+        $('#viewPasswordToggle').on('click', function () {
             const passwordSpan = $('#viewPassword');
             const button = $(this);
 
@@ -145,7 +154,7 @@ $(document).ready(function() {
         });
 
         // 从详情页面编辑用户
-        $('#editFromViewBtn').on('click', function() {
+        $('#editFromViewBtn').on('click', function () {
             const userId = $('#viewUserModal').data('current-user-id');
             if (userId) {
                 $('#viewUserModal').modal('hide');
@@ -157,7 +166,7 @@ $(document).ready(function() {
         });
 
         // 手机号实时验证
-        $('#phone, #editPhone').on('blur', function() {
+        $('#phone, #editPhone').on('blur', function () {
             const phone = $(this).val();
             if (phone && !isValidPhone(phone)) {
                 $(this).addClass('is-invalid');
@@ -169,7 +178,7 @@ $(document).ready(function() {
 
         // 模态框关闭时重置验证状态和表单
         // 模态框关闭时重置验证状态和表单
-        $('#addUserModal').on('hidden.bs.modal', function() {
+        $('#addUserModal').on('hidden.bs.modal', function () {
             $(this).find('.is-invalid').removeClass('is-invalid');
             $('#addUserForm')[0].reset();
             $('#avatarPreview').attr('src', '/images/default-avatar.jpg');
@@ -179,7 +188,7 @@ $(document).ready(function() {
             $(this).removeData('use-default-avatar');
         });
 
-        $('#editUserModal').on('hidden.bs.modal', function() {
+        $('#editUserModal').on('hidden.bs.modal', function () {
             $(this).find('.is-invalid').removeClass('is-invalid');
             // 重置默认头像标记
             $(this).removeData('use-default-avatar');
@@ -187,13 +196,13 @@ $(document).ready(function() {
         });
 
         // 当重新打开编辑模态框时，重置标记
-        $('#editUserModal').on('show.bs.modal', function() {
+        $('#editUserModal').on('show.bs.modal', function () {
             $(this).removeData('use-default-avatar');
             $(this).removeData('default-avatar-url');
         });
 
         // 分页点击事件
-        $(document).on('click', '.page-link', function(e) {
+        $(document).on('click', '.page-link', function (e) {
             e.preventDefault();
             const page = parseInt($(this).data('page'));
             if (page && page !== currentPage) {
@@ -202,7 +211,7 @@ $(document).ready(function() {
             }
         });
 
-    } catch (error){
+    } catch (error) {
         console.error('初始化错误:', error);
         showMessage('页面初始化失败: ' + error.message, 'error');
     }
@@ -259,146 +268,297 @@ function previewAvatar(input, previewSelector) {
     }
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = function (e) {
         $(previewSelector).attr('src', e.target.result);
     };
     reader.readAsDataURL(file);
 }
 
-// 初始化页面
+// 在页面初始化时调用
 function initPage() {
+    console.log('🚀 开始初始化页面');
+
     // 从服务器获取用户数据
     fetchUsers(1);
+
     // 初始化省市区选择器
-    initRegionSelectors();
-    initEditRegionSelectors();
+    setTimeout(() => {
+        initRegionSelectors();
+        initEditRegionSelectors();
+        console.log('✅ 省市区选择器初始化完成');
+    }, 500);
+
+    console.log('✅ 页面初始化完成');
 }
 
 // 初始化省市区选择器
 function initRegionSelectors() {
-    loadProvinces('#province');
-    initRegionEvents('#province', '#city', '#district');
+    console.log('🔧 初始化省市区选择器...');
+
+    // 使用setTimeout确保DOM完全加载
+    setTimeout(() => {
+        // 加载省份数据
+        loadProvinces('#province');
+
+        // 绑定事件（使用原生事件绑定）
+        const provinceSelect = document.getElementById('province');
+        const citySelect = document.getElementById('city');
+        const districtSelect = document.getElementById('district');
+
+        if (provinceSelect) {
+            provinceSelect.onchange = function () {
+                onProvinceChange(this, '#city', '#district');
+            };
+        }
+
+        if (citySelect) {
+            citySelect.onchange = function () {
+                onCityChange(this, '#district');
+            };
+        }
+
+        // 初始化状态
+        if (citySelect) citySelect.disabled = true;
+        if (districtSelect) districtSelect.disabled = true;
+    }, 300);
 }
 
 // 初始化编辑模态框的省市区选择器
 function initEditRegionSelectors() {
-    loadProvinces('#editProvince');
-    initRegionEvents('#editProvince', '#editCity', '#editDistrict');
+    console.log('🔧 初始化编辑模态框省市区选择器...');
+
+    setTimeout(() => {
+        // 加载省份数据
+        loadProvinces('#editProvince');
+
+        // 绑定事件
+        const provinceSelect = document.getElementById('editProvince');
+        const citySelect = document.getElementById('editCity');
+        const districtSelect = document.getElementById('editDistrict');
+
+        if (provinceSelect) {
+            provinceSelect.onchange = function () {
+                onProvinceChange(this, '#editCity', '#editDistrict');
+            };
+        }
+
+        if (citySelect) {
+            citySelect.onchange = function () {
+                onCityChange(this, '#editDistrict');
+            };
+        }
+
+        // 初始化状态
+        if (citySelect) citySelect.disabled = true;
+        if (districtSelect) districtSelect.disabled = true;
+    }, 300);
 }
 
-// 初始化省市区事件
-function initRegionEvents(provinceSelector, citySelector, districtSelector) {
-    // 省份变化事件
-    $(provinceSelector).on('change', function() {
-        const provinceCode = $(this).val();
-        $(citySelector).empty().append('<option value="">请选择城市</option>');
-        $(districtSelector).empty().append('<option value="">请选择区县</option>');
-
-        if (provinceCode) {
-            loadCities(provinceCode, citySelector);
-        }
-    });
-
-    // 城市变化事件
-    $(citySelector).on('change', function() {
-        const cityCode = $(this).val();
-        $(districtSelector).empty().append('<option value="">请选择区县</option>');
-
-        if (cityCode) {
-            loadDistricts(cityCode, districtSelector);
-        }
-    });
-}
-
-// 从API加载省份数据
+// 加载省份数据
 function loadProvinces(selector) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: '/api/region/provinces',
-            type: 'GET',
-            success: function(response) {
-                if (response.success) {
-                    const provinces = response.data;
-                    const select = $(selector);
-                    select.empty().append('<option value="">请选择省份</option>');
+    console.log('🌐 开始加载省份数据，选择器:', selector);
 
-                    provinces.forEach(province => {
-                        select.append(`<option value="${province.code}">${province.name}</option>`);
+    const select = document.querySelector(selector);
+    if (!select) {
+        console.error('❌ 找不到选择器:', selector);
+        return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+        fetch('/api/region/provinces')
+            .then(response => response.json())
+            .then(result => {
+                console.log('省份API响应:', result);
+
+                if (result.success) {
+                    // 清空并添加默认选项
+                    select.innerHTML = '<option value="">请选择省份</option>';
+
+                    // 添加省份选项
+                    result.data.forEach(province => {
+                        const option = document.createElement('option');
+                        option.value = province.name; // 使用名称作为值（像用户端一样）
+                        option.textContent = province.name;
+                        option.setAttribute('data-code', province.code); // 保存code到data属性
+                        select.appendChild(option);
                     });
-                    console.log('成功加载省份数据:', provinces.length + '个省份');
-                    resolve();
+
+                    console.log('✅ 成功加载省份数据:', result.data.length + '个省份');
                 } else {
-                    console.error('加载省份数据失败:', response.message);
-                    resolve();
+                    console.error('❌ 加载省份数据失败:', result.message);
                 }
-            },
-            error: function(xhr, status, error) {
-                console.error('加载省份数据API错误:', error);
                 resolve();
-            }
-        });
+            })
+            .catch(error => {
+                console.error('❌ 加载省份数据失败:', error);
+                resolve();
+            });
     });
+}
+
+// 省份变化事件
+function onProvinceChange(provinceElement, citySelector, districtSelector) {
+    console.log('📌 省份选择变化');
+
+    const selectedOption = provinceElement.selectedOptions[0];
+    const citySelect = document.querySelector(citySelector);
+    const districtSelect = document.querySelector(districtSelector);
+
+    // 清空并禁用城市和区县
+    if (citySelect) {
+        citySelect.innerHTML = '<option value="">请选择城市</option>';
+        citySelect.disabled = true;
+    }
+
+    if (districtSelect) {
+        districtSelect.innerHTML = '<option value="">请选择区县</option>';
+        districtSelect.disabled = true;
+    }
+
+    // 如果有选择省份
+    if (selectedOption && selectedOption.value) {
+        const provinceCode = selectedOption.getAttribute('data-code');
+        console.log('选择的省份编码:', provinceCode, '名称:', selectedOption.value);
+
+        if (provinceCode && citySelect) {
+            loadCities(provinceCode, citySelector).then(() => {
+                citySelect.disabled = false;
+            });
+        }
+    }
 }
 
 // 加载城市数据
 function loadCities(provinceCode, selector) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `/api/region/cities/${provinceCode}`,
-            type: 'GET',
-            success: function(response) {
-                if (response.success) {
-                    const cities = response.data;
-                    const select = $(selector);
-                    select.empty().append('<option value="">请选择城市</option>');
+    console.log('🌐 开始加载城市数据，省份编码:', provinceCode);
 
-                    cities.forEach(city => {
-                        select.append(`<option value="${city.code}">${city.name}</option>`);
-                    });
-                    console.log('成功加载城市数据:', cities.length + '个城市');
-                    resolve();
+    const select = document.querySelector(selector);
+    if (!select || !provinceCode) {
+        console.warn('⚠️ 参数不完整，不加载城市数据');
+        return Promise.resolve([]);
+    }
+
+    return new Promise((resolve) => {
+        fetch(`/api/region/cities/${encodeURIComponent(provinceCode)}`)
+            .then(response => response.json())
+            .then(result => {
+                console.log('城市API响应:', result);
+
+                if (result.success) {
+                    // 清空并添加默认选项
+                    select.innerHTML = '<option value="">请选择城市</option>';
+
+                    if (result.data && result.data.length > 0) {
+                        // 添加城市选项
+                        result.data.forEach(city => {
+                            const option = document.createElement('option');
+                            option.value = city.name; // 使用名称作为值
+                            option.textContent = city.name;
+                            option.setAttribute('data-code', city.code);
+                            select.appendChild(option);
+                        });
+                        console.log('✅ 成功加载城市数据:', result.data.length + '个城市');
+                    } else {
+                        console.warn('⚠️ 城市数据为空，省份编码:', provinceCode);
+                        select.appendChild(createOption('该省份暂无城市数据', '', true));
+                    }
                 } else {
-                    console.error('加载城市数据失败:', response.message);
-                    resolve();
+                    console.error('❌ 加载城市数据失败:', result.message);
+                    select.appendChild(createOption('加载失败，请重试', '', true));
                 }
-            },
-            error: function(xhr, status, error) {
-                console.error('加载城市数据API错误:', error);
-                resolve();
-            }
-        });
+                resolve(result.data || []);
+            })
+            .catch(error => {
+                console.error('❌ 加载城市数据失败:', error);
+                select.appendChild(createOption('网络错误，请重试', '', true));
+                resolve([]);
+            });
     });
+}
+
+// 城市变化事件
+function onCityChange(cityElement, districtSelector) {
+    console.log('📌 城市选择变化');
+
+    const selectedOption = cityElement.selectedOptions[0];
+    const districtSelect = document.querySelector(districtSelector);
+
+    // 清空并禁州区县
+    if (districtSelect) {
+        districtSelect.innerHTML = '<option value="">请选择区县</option>';
+        districtSelect.disabled = true;
+    }
+
+    // 如果有选择城市
+    if (selectedOption && selectedOption.value) {
+        const cityCode = selectedOption.getAttribute('data-code');
+        console.log('选择的城市编码:', cityCode, '名称:', selectedOption.value);
+
+        if (cityCode && districtSelect) {
+            loadDistricts(cityCode, districtSelector).then(() => {
+                districtSelect.disabled = false;
+            });
+        }
+    }
 }
 
 // 加载区县数据
 function loadDistricts(cityCode, selector) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `/api/region/districts/${cityCode}`,
-            type: 'GET',
-            success: function(response) {
-                if (response.success) {
-                    const districts = response.data;
-                    const select = $(selector);
-                    select.empty().append('<option value="">请选择区县</option>');
+    console.log('🌐 开始加载区县数据，城市编码:', cityCode);
 
-                    districts.forEach(district => {
-                        select.append(`<option value="${district.code}">${district.name}</option>`);
-                    });
-                    console.log('成功加载区县数据:', districts.length + '个区县');
-                    resolve();
+    const select = document.querySelector(selector);
+    if (!select || !cityCode) {
+        console.warn('⚠️ 参数不完整，不加载区县数据');
+        return Promise.resolve([]);
+    }
+
+    return new Promise((resolve) => {
+        fetch(`/api/region/districts/${encodeURIComponent(cityCode)}`)
+            .then(response => response.json())
+            .then(result => {
+                console.log('区县API响应:', result);
+
+                if (result.success) {
+                    // 清空并添加默认选项
+                    select.innerHTML = '<option value="">请选择区县</option>';
+
+                    if (result.data && result.data.length > 0) {
+                        // 添加区县选项
+                        result.data.forEach(district => {
+                            const option = document.createElement('option');
+                            option.value = district.name; // 使用名称作为值
+                            option.textContent = district.name;
+                            option.setAttribute('data-code', district.code);
+                            select.appendChild(option);
+                        });
+                        console.log('✅ 成功加载区县数据:', result.data.length + '个区县');
+                    } else {
+                        console.warn('⚠️ 区县数据为空，城市编码:', cityCode);
+                        select.appendChild(createOption('该城市暂无区县数据', '', true));
+                    }
                 } else {
-                    console.error('加载区县数据失败:', response.message);
-                    resolve();
+                    console.error('❌ 加载区县数据失败:', result.message);
+                    select.appendChild(createOption('加载失败，请重试', '', true));
                 }
-            },
-            error: function(xhr, status, error) {
-                console.error('加载区县数据API错误:', error);
-                resolve();
-            }
-        });
+                resolve(result.data || []);
+            })
+            .catch(error => {
+                console.error('❌ 加载区县数据失败:', error);
+                select.appendChild(createOption('网络错误，请重试', '', true));
+                resolve([]);
+            });
     });
 }
+
+// 创建选项的辅助函数
+function createOption(text, value, disabled = false) {
+    const option = document.createElement('option');
+    option.textContent = text;
+    option.value = value;
+    option.disabled = disabled;
+    return option;
+}
+
 
 // 获取用户数据
 function fetchUsers(page = 1, filters = {}) {
@@ -477,8 +637,7 @@ function fetchUsers(page = 1, filters = {}) {
                 else if (Array.isArray(result.list)) {
                     users = result.list;
                     console.log('从 result.list 获取数据:', users.length, '条');
-                }
-                else {
+                } else {
                     console.error('无法识别的用户数据格式:', result);
                     users = [];
                 }
@@ -594,19 +753,27 @@ function calculateStatsFromCurrentData() {
     }
 }
 
-//  简化的头像路径标准化函数
-function normalizeAvatarUrl(avatarUrl) {
+//  智能头像路径处理,用户上传的用 /uploads/avatars/，系统预置的用 /avatars/
+function normalizeAvatarUrl(avatarUrl, userId) {
     if (!avatarUrl || avatarUrl.trim() === '') {
         return '/images/default-avatar.jpg';
     }
 
-    // 如果已经是完整路径，直接返回
+    console.log('处理头像路径:', avatarUrl);
+
+    // 1. 如果已经是完整路径，保持原样
     if (avatarUrl.startsWith('/')) {
         return avatarUrl;
     }
 
-    // 相对路径加上 /uploads/avatars/ 前缀
-    return '/uploads/avatars/' + avatarUrl;
+    // 2. 如果是用户上传的文件，应该放在 /uploads/avatars/
+    // 可以根据 userId 或其他逻辑判断
+    if (userId && isUserUploadedFile(avatarUrl)) {
+        return '/uploads/avatars/' + avatarUrl;
+    }
+
+    // 3. 默认放在 /avatars/（系统预置文件）
+    return '/avatars/' + avatarUrl;
 }
 
 // 头像加载函数
@@ -632,7 +799,7 @@ function loadUserAvatar(userId, avatarSrc) {
 
     const img = new Image();
 
-    img.onload = function() {
+    img.onload = function () {
         console.log(`✅ 用户 ${userId} 头像加载成功`);
         console.log(`图片尺寸: ${this.width} x ${this.height}`);
         console.log(`图片源: ${this.src}`);
@@ -643,7 +810,7 @@ function loadUserAvatar(userId, avatarSrc) {
         imgElement.style.opacity = '1';
     };
 
-    img.onerror = function() {
+    img.onerror = function () {
         console.error(`❌ 用户 ${userId} 头像加载失败`);
         console.error(`失败URL: ${this.src}`);
 
@@ -653,12 +820,12 @@ function loadUserAvatar(userId, avatarSrc) {
             console.log(`尝试备用路径: ${fallbackUrl}`);
 
             const fallbackImg = new Image();
-            fallbackImg.onload = function() {
+            fallbackImg.onload = function () {
                 console.log(`✅ 备用路径加载成功: ${fallbackUrl}`);
                 imgElement.src = this.src;
                 imgElement.style.opacity = '1';
             };
-            fallbackImg.onerror = function() {
+            fallbackImg.onerror = function () {
                 console.log(`❌ 备用路径也失败，使用默认头像`);
                 imgElement.src = '/images/default-avatar.jpg?v=' + Date.now();
                 imgElement.style.opacity = '1';
@@ -917,11 +1084,11 @@ function viewUserDetails(userId) {
 
 // 创建用户
 function createUser() {
-    // 获取选中的中文名称
-    const province = $('#province option:selected').text();
-    const city = $('#city option:selected').text();
-    const district = $('#district option:selected').text();
-    const detailAddress = $('#detailAddress').val();
+    // 获取选中的中文名称（现在使用名称作为值）
+    const province = $('#province').val() || '';
+    const city = $('#city').val() || '';
+    const district = $('#district').val() || '';
+    const detailAddress = $('#detailAddress').val() || '';
 
     // 创建 JSON 对象
     const userData = {
@@ -929,13 +1096,13 @@ function createUser() {
         password: $('#password').val(),
         email: $('#email').val(),
         phone: $('#phone').val(),
-        province: province !== '请选择省份' ? province : '',
-        city: city !== '请选择城市' ? city : '',
-        district: district !== '请选择区县' ? district : '',
+        province: province,
+        city: city,
+        district: district,
         address: detailAddress,
         role: $('#role').val(),
         status: $('#status').val(),
-        avatar: '/images/default-avatar.jpg' // 默认使用默认头像
+        avatar: '/images/default-avatar.jpg'
     };
 
     console.log('发送的创建数据:', userData);
@@ -1010,12 +1177,7 @@ function editUser(userId) {
     console.log('开始编辑用户:', userId);
 
     fetch(`/admin/users/${userId}`)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('获取用户信息失败');
-            }
-            return response.json();
-        })
+        .then(response => response.json())
         .then(user => {
             console.log('获取到的用户数据:', user);
 
@@ -1046,420 +1208,428 @@ function editUser(userId) {
 
             // 重新加载省份数据并设置选择器
             loadProvinces('#editProvince').then(() => {
-                // 设置省份
+                // 填充省市区信息
                 if (user.province) {
-                    $('#editProvince option').each(function() {
-                        if ($(this).text() === user.province) {
-                            $(this).prop('selected', true);
-                            console.log('已设置省份:', user.province);
+                    // 设置省份
+                    const provinceSelect = document.getElementById('editProvince');
+                    if (provinceSelect) {
+                        // 查找并设置省份
+                        for (let i = 0; i < provinceSelect.options.length; i++) {
+                            if (provinceSelect.options[i].text === user.province) {
+                                provinceSelect.selectedIndex = i;
 
-                            // 加载城市数据
-                            const provinceCode = $(this).val();
-                            if (provinceCode) {
-                                loadCities(provinceCode, '#editCity').then(() => {
-                                    if (user.city) {
-                                        $('#editCity option').each(function() {
-                                            if ($(this).text() === user.city) {
-                                                $(this).prop('selected', true);
-                                                console.log('已设置城市:', user.city);
+                                // 触发省份变化事件来加载城市
+                                setTimeout(() => {
+                                    provinceSelect.dispatchEvent(new Event('change'));
 
-                                                // 加载区县数据
-                                                const cityCode = $(this).val();
-                                                if (cityCode) {
-                                                    loadDistricts(cityCode, '#editDistrict').then(() => {
-                                                        if (user.district) {
-                                                            $('#editDistrict option').each(function() {
-                                                                if ($(this).text() === user.district) {
-                                                                    $(this).prop('selected', true);
-                                                                    console.log('已设置区县:', user.district);
+                                    // 延迟设置城市
+                                    setTimeout(() => {
+                                        if (user.city) {
+                                            const citySelect = document.getElementById('editCity');
+                                            if (citySelect) {
+                                                for (let j = 0; j < citySelect.options.length; j++) {
+                                                    if (citySelect.options[j].text === user.city) {
+                                                        citySelect.selectedIndex = j;
+
+                                                        // 触发城市变化事件来加载区县
+                                                        setTimeout(() => {
+                                                            citySelect.dispatchEvent(new Event('change'));
+
+                                                            // 延迟设置区县
+                                                            setTimeout(() => {
+                                                                if (user.district) {
+                                                                    const districtSelect = document.getElementById('editDistrict');
+                                                                    if (districtSelect) {
+                                                                        for (let k = 0; k < districtSelect.options.length; k++) {
+                                                                            if (districtSelect.options[k].text === user.district) {
+                                                                                districtSelect.selectedIndex = k;
+                                                                                break;
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
-                                                            });
-                                                        }
-                                                    });
+                                                            }, 1000);
+                                                        }, 500);
+                                                        break;
+                                                    }
                                                 }
                                             }
-                                        });
-                                    }
-                                });
+                                        }
+                                    }, 1500);
+                                }, 100);
+                                break;
                             }
                         }
-                    });
+                    }
                 }
-
-                // 清除文件输入
-                $('#editAvatarInput').val('');
 
                 // 显示编辑模态框
                 $('#editUserModal').modal('show');
-            }).catch(error => {
-                console.error('加载省市区数据失败:', error);
-                $('#editUserModal').modal('show');
-            });
-
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showMessage('获取用户信息失败: ' + error.message, 'error');
+            })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('获取用户信息失败: ' + error.message, 'error');
+                });
         });
 }
 
 // 更新用户
-function updateUser() {
-    const userId = $('#editUserId').val();
+    function updateUser() {
+        const userId = $('#editUserId').val();
 
-    // 创建 JSON 对象
-    const formData = {
-        id: parseInt(userId),
-        username: $('#editUsername').val(),
-        email: $('#editEmail').val(),
-        phone: $('#editPhone').val(),
-        province: $('#editProvince option:selected').text(),
-        city: $('#editCity option:selected').text(),
-        district: $('#editDistrict option:selected').text(),
-        address: $('#editDetailAddress').val(),
-        role: $('#editRole').val(),
-        status: $('#editStatus').val()
-    };
+        // 创建 JSON 对象
+        const formData = {
+            id: parseInt(userId),
+            username: $('#editUsername').val(),
+            email: $('#editEmail').val(),
+            phone: $('#editPhone').val(),
+            province: $('#editProvince option:selected').text(),
+            city: $('#editCity option:selected').text(),
+            district: $('#editDistrict option:selected').text(),
+            address: $('#editDetailAddress').val(),
+            role: $('#editRole').val(),
+            status: $('#editStatus').val()
+        };
 
-    // 如果有新密码，添加到表单数据
-    const newPassword = $('#editPassword').val();
-    if (newPassword && newPassword.trim() !== '') {
-        formData.password = newPassword;
-    }
-
-    console.log('准备更新用户数据:', formData);
-
-    // 检查是否有新头像文件
-    const avatarFile = $('#editAvatarInput')[0].files[0];
-    const originalAvatar = $('#originalAvatar').val();
-
-    // 🔥 关键：检查是否要使用默认头像
-    const useDefaultAvatar = $('#editUserModal').data('use-default-avatar');
-    const defaultAvatarUrl = $('#editUserModal').data('default-avatar-url');
-
-    console.log('使用默认头像标记:', useDefaultAvatar);
-    console.log('默认头像URL:', defaultAvatarUrl);
-
-    if (useDefaultAvatar) {
-        // 用户选择了使用默认头像
-        console.log('🔵 使用默认头像');
-        formData.avatar = defaultAvatarUrl || '/images/default-avatar.jpg';
-        sendUpdateRequest(userId, formData);
-
-        // 重置标记
-        $('#editUserModal').removeData('use-default-avatar');
-        $('#editUserModal').removeData('default-avatar-url');
-
-    } else if (avatarFile) {
-        // 上传新头像
-        console.log('检测到新头像文件:', avatarFile.name);
-
-        showLoading('updateUserBtn', '上传中...');
-
-        // 直接使用原始文件名
-        const originalFileName = avatarFile.name;
-
-        // 确保是常见图片格式
-        let filename = originalFileName.toLowerCase();
-        if (!filename.match(/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/)) {
-            filename += '.jpg';
+        // 如果有新密码，添加到表单数据
+        const newPassword = $('#editPassword').val();
+        if (newPassword && newPassword.trim() !== '') {
+            formData.password = newPassword;
         }
 
-        console.log('新头像文件名:', filename);
+        console.log('准备更新用户数据:', formData);
 
-        // 上传文件
-        const uploadFormData = new FormData();
-        uploadFormData.append('avatar', avatarFile);
-        uploadFormData.append('userId', userId);
-        uploadFormData.append('targetFilename', filename); // 指定目标文件名
+        // 检查是否有新头像文件
+        const avatarFile = $('#editAvatarInput')[0].files[0];
+        const originalAvatar = $('#originalAvatar').val();
 
-        fetch('/admin/upload/avatar', {
-            method: 'POST',
-            body: uploadFormData
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // 使用后端返回的正确文件路径
-                    const avatarPath = data.filePath;
-                    formData.avatar = avatarPath; // 更新为上传成功的路径
-                    console.log('文件上传成功，路径:', avatarPath);
+        // 🔥 关键：检查是否要使用默认头像
+        const useDefaultAvatar = $('#editUserModal').data('use-default-avatar');
+        const defaultAvatarUrl = $('#editUserModal').data('default-avatar-url');
 
-                    // 文件上传成功，现在更新用户数据
-                    sendUpdateRequest(userId, formData);
-                } else {
-                    // 文件上传失败，使用默认头像作为回退
+        console.log('使用默认头像标记:', useDefaultAvatar);
+        console.log('默认头像URL:', defaultAvatarUrl);
+
+        if (useDefaultAvatar) {
+            // 用户选择了使用默认头像
+            console.log('🔵 使用默认头像');
+            formData.avatar = defaultAvatarUrl || '/images/default-avatar.jpg';
+            sendUpdateRequest(userId, formData);
+
+            // 重置标记
+            $('#editUserModal').removeData('use-default-avatar');
+            $('#editUserModal').removeData('default-avatar-url');
+
+        } else if (avatarFile) {
+            // 上传新头像
+            console.log('检测到新头像文件:', avatarFile.name);
+
+            showLoading('updateUserBtn', '上传中...');
+
+            // 直接使用原始文件名
+            const originalFileName = avatarFile.name;
+
+            // 确保是常见图片格式
+            let filename = originalFileName.toLowerCase();
+            if (!filename.match(/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/)) {
+                filename += '.jpg';
+            }
+
+            console.log('新头像文件名:', filename);
+
+            // 上传文件
+            const uploadFormData = new FormData();
+            uploadFormData.append('avatar', avatarFile);
+            uploadFormData.append('userId', userId);
+            uploadFormData.append('targetFilename', filename); // 指定目标文件名
+
+            fetch('/admin/upload/avatar', {
+                method: 'POST',
+                body: uploadFormData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 使用后端返回的正确文件路径
+                        const avatarPath = data.filePath;
+                        formData.avatar = avatarPath; // 更新为上传成功的路径
+                        console.log('文件上传成功，路径:', avatarPath);
+
+                        // 文件上传成功，现在更新用户数据
+                        sendUpdateRequest(userId, formData);
+                    } else {
+                        // 文件上传失败，使用默认头像作为回退
+                        hideLoading('updateUserBtn', '保存更改');
+                        console.warn('头像上传失败，使用默认头像');
+                        formData.avatar = '/images/default-avatar.jpg';
+                        sendUpdateRequest(userId, formData);
+                    }
+                })
+                .catch(error => {
                     hideLoading('updateUserBtn', '保存更改');
-                    console.warn('头像上传失败，使用默认头像');
+                    console.error('上传失败:', error);
+                    showMessage('上传失败，使用默认头像', 'warning');
                     formData.avatar = '/images/default-avatar.jpg';
                     sendUpdateRequest(userId, formData);
-                }
-            })
-            .catch(error => {
-                hideLoading('updateUserBtn', '保存更改');
-                console.error('上传失败:', error);
-                showMessage('上传失败，使用默认头像', 'warning');
-                formData.avatar = '/images/default-avatar.jpg';
-                sendUpdateRequest(userId, formData);
-            });
-    } else {
-        // 如果没有新头像，检查原始头像
-        console.log('未选择新头像，检查原始头像');
-
-        // 确保原始头像路径不为空且不是默认头像
-        if (originalAvatar && !originalAvatar.includes('default-avatar')) {
-            formData.avatar = normalizeAvatarUrl(originalAvatar);
-            console.log('使用原始头像:', formData.avatar);
+                });
         } else {
-            // 如果是默认头像或没有头像，使用默认头像
-            formData.avatar = '/images/default-avatar.jpg';
-            console.log('使用默认头像（原始为空或默认）:', formData.avatar);
-        }
+            // 如果没有新头像，检查原始头像
+            console.log('未选择新头像，检查原始头像');
 
-        sendUpdateRequest(userId, formData);
+            // 确保原始头像路径不为空且不是默认头像
+            if (originalAvatar && !originalAvatar.includes('default-avatar')) {
+                formData.avatar = normalizeAvatarUrl(originalAvatar);
+                console.log('使用原始头像:', formData.avatar);
+            } else {
+                // 如果是默认头像或没有头像，使用默认头像
+                formData.avatar = '/images/default-avatar.jpg';
+                console.log('使用默认头像（原始为空或默认）:', formData.avatar);
+            }
+
+            sendUpdateRequest(userId, formData);
+        }
     }
-}
 
 // 发送更新请求
-function sendUpdateRequest(userId, formData) {
-    console.log('发送的更新数据:', formData);
-    console.log('头像字段是否存在:', 'avatar' in formData);
-    console.log('头像字段值:', formData.avatar);
+    function sendUpdateRequest(userId, formData) {
+        console.log('发送的更新数据:', formData);
+        console.log('头像字段是否存在:', 'avatar' in formData);
+        console.log('头像字段值:', formData.avatar);
 
-    // 表单验证
-    if (!validateUpdateForm(formData)) {
-        hideLoading('updateUserBtn', '保存更改');
-        return;
-    }
-
-    // 确保头像字段存在且不为空
-    if (!formData.avatar || formData.avatar.trim() === '') {
-        formData.avatar = '/avatars/1.jpg';
-        console.log('头像字段为空，设置为默认:', formData.avatar);
-    }
-
-    fetch(`/admin/users/${userId}`, {
-        method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData)
-    })
-        .then(response => {
-            console.log('更新响应状态:', response.status);
-            if (!response.ok) {
-                throw new Error('网络请求失败: ' + response.status);
-            }
-            return response.json();
-        })
-        .then(data => {
+        // 表单验证
+        if (!validateUpdateForm(formData)) {
             hideLoading('updateUserBtn', '保存更改');
-            console.log('更新响应数据:', data);
-
-            if (data.success) {
-                showMessage('用户更新成功', 'success');
-
-                // 移除所有参数，只传递基础URL
-                let cleanAvatarUrl = formData.avatar;
-                if (cleanAvatarUrl && cleanAvatarUrl.includes('?')) {
-                    cleanAvatarUrl = cleanAvatarUrl.split('?')[0];
-                }
-
-                console.log('更新后的头像URL:', cleanAvatarUrl);
-
-                // 立即更新表格中的头像显示
-                updateTableAvatar(userId, cleanAvatarUrl);
-
-                // 如果正在查看该用户详情，也更新详情页面
-                updateDetailAvatar(userId, cleanAvatarUrl);
-
-                $('#editUserModal').modal('hide');
-
-                // 延迟500ms重新加载数据
-                setTimeout(() => {
-                    fetchUsers(currentPage);
-                }, 500);
-            } else {
-                showMessage('更新失败: ' + data.message, 'error');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            hideLoading('updateUserBtn', '保存更改');
-            showMessage('更新失败，请重试: ' + error.message, 'error');
-        });
-}
-
-// 立即更新表格中的头像显示
-function updateTableAvatar(userId, avatarUrl){
-    console.log('立即更新表格中的头像显示:', userId, avatarUrl);
-
-    // 首先标准化URL（移除可能重复的参数）
-    let normalizedUrl = normalizeAvatarUrl(avatarUrl);
-
-    // 移除所有查询参数，只保留基础URL
-    if (normalizedUrl.includes('?')) {
-        normalizedUrl = normalizedUrl.split('?')[0];
-    }
-
-    console.log('标准化后的URL:', normalizedUrl);
-
-    // 直接更新图片源
-    const imgElement = $(`#avatar-img-${userId}`);
-    if (imgElement.length) {
-        // 添加唯一的时间戳参数，避免浏览器缓存
-        const timestamp = Date.now();
-        const newSrc = normalizedUrl + '?v=' + timestamp;
-
-        console.log('最终图片URL:', newSrc);
-
-        // 直接设置图片源
-        imgElement.attr('src', newSrc);
-
-        // 同时更新详情页面（如果需要）
-        updateDetailAvatar(userId, normalizedUrl);
-
-        console.log('✅ 表格头像已更新');
-    } else {
-        console.warn(`找不到用户 ${userId} 的头像元素`);
-    }
-}
-
-// 更新详情页面的头像显示
-function updateDetailAvatar(userId, avatarUrl) {
-    // 如果当前正在查看该用户的详情，更新详情页面的头像
-    const currentViewUserId = $('#viewUserModal').data('current-user-id');
-    if (currentViewUserId && currentViewUserId == userId) {
-        let normalizedUrl = normalizeAvatarUrl(avatarUrl);
-        if (normalizedUrl.includes('?')) {
-            normalizedUrl = normalizedUrl.split('?')[0];
+            return;
         }
-        $('#viewAvatar').attr('src', normalizedUrl + '?v=' + Date.now());
-        console.log('✅ 详情页面头像已更新');
-    }
-}
 
-// 发送创建请求
-function sendCreateRequest(formData) {
-    // 表单验证
-    if (!validateForm(formData)) {
-        return;
-    }
+        // 确保头像字段存在且不为空
+        if (!formData.avatar || formData.avatar.trim() === '') {
+            formData.avatar = '/avatars/1.jpg';
+            console.log('头像字段为空，设置为默认:', formData.avatar);
+        }
 
-    showLoading('saveUserBtn', '创建中...');
-
-    fetch('/admin/users', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',  // 关键：指定为 JSON 格式
-        },
-        body: JSON.stringify(formData)
-    })
-        .then(response => response.json())
-        .then(data => {
-            hideLoading('saveUserBtn', '保存');
-            if (data.success) {
-                showMessage('用户创建成功', 'success');
-                $('#addUserModal').modal('hide');
-                $('#addUserForm')[0].reset();
-                $('#avatarPreview').attr('src', '/images/default-avatar.jpg');
-                $('#avatarInput').val('');
-                $('#province, #city, #district').val('');
-                // 重新加载用户数据
-                fetchUsers(1);
-            } else {
-                showMessage('创建失败: ' + (data.message || '未知错误'), 'error');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            hideLoading('saveUserBtn', '保存');
-            showMessage('创建失败，请重试', 'error');
-        });
-}
-
-// 切换用户状态
-function toggleUserStatus(userId, currentStatus) {
-    const newStatus = currentStatus === 'active' ? 'disabled' : 'active';
-    const actionText = newStatus === 'active' ? '启用' : '禁用';
-
-    if (confirm(`确定要${actionText}此用户吗？`)) {
-        fetch(`/admin/users/${userId}/status`, {
+        fetch(`/admin/users/${userId}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ status: newStatus })
+            body: JSON.stringify(formData)
         })
-            .then(response => response.json())
+            .then(response => {
+                console.log('更新响应状态:', response.status);
+                if (!response.ok) {
+                    throw new Error('网络请求失败: ' + response.status);
+                }
+                return response.json();
+            })
             .then(data => {
+                hideLoading('updateUserBtn', '保存更改');
+                console.log('更新响应数据:', data);
+
                 if (data.success) {
-                    showMessage(`用户${actionText}成功`, 'success');
-                    // 重新加载用户数据
-                    fetchUsers(currentPage);
+                    showMessage('用户更新成功', 'success');
+
+                    // 移除所有参数，只传递基础URL
+                    let cleanAvatarUrl = formData.avatar;
+                    if (cleanAvatarUrl && cleanAvatarUrl.includes('?')) {
+                        cleanAvatarUrl = cleanAvatarUrl.split('?')[0];
+                    }
+
+                    console.log('更新后的头像URL:', cleanAvatarUrl);
+
+                    // 立即更新表格中的头像显示
+                    updateTableAvatar(userId, cleanAvatarUrl);
+
+                    // 如果正在查看该用户详情，也更新详情页面
+                    updateDetailAvatar(userId, cleanAvatarUrl);
+
+                    $('#editUserModal').modal('hide');
+
+                    // 延迟500ms重新加载数据
+                    setTimeout(() => {
+                        fetchUsers(currentPage);
+                    }, 500);
                 } else {
-                    showMessage(`${actionText}失败: ` + data.message, 'error');
+                    showMessage('更新失败: ' + data.message, 'error');
                 }
             })
             .catch(error => {
                 console.error('Error:', error);
-                showMessage(`${actionText}失败，请重试`, 'error');
+                hideLoading('updateUserBtn', '保存更改');
+                showMessage('更新失败，请重试: ' + error.message, 'error');
             });
     }
-}
+
+// 立即更新表格中的头像显示
+    function updateTableAvatar(userId, avatarUrl) {
+        console.log('立即更新表格中的头像显示:', userId, avatarUrl);
+
+        // 首先标准化URL（移除可能重复的参数）
+        let normalizedUrl = normalizeAvatarUrl(avatarUrl);
+
+        // 移除所有查询参数，只保留基础URL
+        if (normalizedUrl.includes('?')) {
+            normalizedUrl = normalizedUrl.split('?')[0];
+        }
+
+        console.log('标准化后的URL:', normalizedUrl);
+
+        // 直接更新图片源
+        const imgElement = $(`#avatar-img-${userId}`);
+        if (imgElement.length) {
+            // 添加唯一的时间戳参数，避免浏览器缓存
+            const timestamp = Date.now();
+            const newSrc = normalizedUrl + '?v=' + timestamp;
+
+            console.log('最终图片URL:', newSrc);
+
+            // 直接设置图片源
+            imgElement.attr('src', newSrc);
+
+            // 同时更新详情页面（如果需要）
+            updateDetailAvatar(userId, normalizedUrl);
+
+            console.log('✅ 表格头像已更新');
+        } else {
+            console.warn(`找不到用户 ${userId} 的头像元素`);
+        }
+    }
+
+// 更新详情页面的头像显示
+    function updateDetailAvatar(userId, avatarUrl) {
+        // 如果当前正在查看该用户的详情，更新详情页面的头像
+        const currentViewUserId = $('#viewUserModal').data('current-user-id');
+        if (currentViewUserId && currentViewUserId == userId) {
+            let normalizedUrl = normalizeAvatarUrl(avatarUrl);
+            if (normalizedUrl.includes('?')) {
+                normalizedUrl = normalizedUrl.split('?')[0];
+            }
+            $('#viewAvatar').attr('src', normalizedUrl + '?v=' + Date.now());
+            console.log('✅ 详情页面头像已更新');
+        }
+    }
+
+// 发送创建请求
+    function sendCreateRequest(formData) {
+        // 表单验证
+        if (!validateForm(formData)) {
+            return;
+        }
+
+        showLoading('saveUserBtn', '创建中...');
+
+        fetch('/admin/users', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',  // 关键：指定为 JSON 格式
+            },
+            body: JSON.stringify(formData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading('saveUserBtn', '保存');
+                if (data.success) {
+                    showMessage('用户创建成功', 'success');
+                    $('#addUserModal').modal('hide');
+                    $('#addUserForm')[0].reset();
+                    $('#avatarPreview').attr('src', '/images/default-avatar.jpg');
+                    $('#avatarInput').val('');
+                    $('#province, #city, #district').val('');
+                    // 重新加载用户数据
+                    fetchUsers(1);
+                } else {
+                    showMessage('创建失败: ' + (data.message || '未知错误'), 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                hideLoading('saveUserBtn', '保存');
+                showMessage('创建失败，请重试', 'error');
+            });
+    }
+
+// 切换用户状态
+    function toggleUserStatus(userId, currentStatus) {
+        const newStatus = currentStatus === 'active' ? 'disabled' : 'active';
+        const actionText = newStatus === 'active' ? '启用' : '禁用';
+
+        if (confirm(`确定要${actionText}此用户吗？`)) {
+            fetch(`/admin/users/${userId}/status`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({status: newStatus})
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage(`用户${actionText}成功`, 'success');
+                        // 重新加载用户数据
+                        fetchUsers(currentPage);
+                    } else {
+                        showMessage(`${actionText}失败: ` + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage(`${actionText}失败，请重试`, 'error');
+                });
+        }
+    }
 
 // 删除用户
-function deleteUser(userId, username) {
-    if (confirm(`确定要删除用户 "${username}" 吗？此操作不可恢复！`)) {
-        fetch(`/admin/users/${userId}`, {
-            method: 'DELETE'
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage('用户删除成功', 'success');
-                    // 重新加载用户数据
-                    fetchUsers(currentPage);
-                } else {
-                    showMessage('删除失败: ' + data.message, 'error');
-                }
+    function deleteUser(userId, username) {
+        if (confirm(`确定要删除用户 "${username}" 吗？此操作不可恢复！`)) {
+            fetch(`/admin/users/${userId}`, {
+                method: 'DELETE'
             })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('删除失败，请重试', 'error');
-            });
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('用户删除成功', 'success');
+                        // 重新加载用户数据
+                        fetchUsers(currentPage);
+                    } else {
+                        showMessage('删除失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('删除失败，请重试', 'error');
+                });
+        }
     }
-}
 
 // 格式化日期时间
-function formatDateTime(dateTime) {
-    if (!dateTime) return '';
-    try {
-        const date = new Date(dateTime);
-        if (isNaN(date.getTime())) return '';
+    function formatDateTime(dateTime) {
+        if (!dateTime) return '';
+        try {
+            const date = new Date(dateTime);
+            if (isNaN(date.getTime())) return '';
 
-        return date.toLocaleString('zh-CN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-        }).replace(/\//g, '-');
-    } catch (e) {
-        return '';
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            }).replace(/\//g, '-');
+        } catch (e) {
+            return '';
+        }
     }
-}
 
 // 显示消息提示
-function showMessage(message, type) {
-    const alertClass = type === 'success' ? 'alert-success' :
-        type === 'error' ? 'alert-danger' :
-            type === 'warning' ? 'alert-warning' : 'alert-info';
-    const icon = type === 'success' ? 'fa-check-circle' :
-        type === 'error' ? 'fa-exclamation-circle' :
-            type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
+    function showMessage(message, type) {
+        const alertClass = type === 'success' ? 'alert-success' :
+            type === 'error' ? 'alert-danger' :
+                type === 'warning' ? 'alert-warning' : 'alert-info';
+        const icon = type === 'success' ? 'fa-check-circle' :
+            type === 'error' ? 'fa-exclamation-circle' :
+                type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
 
-    const alertHtml = `
+        const alertHtml = `
         <div class="alert ${alertClass} alert-dismissible fade show alert-message" role="alert">
             <i class="fas ${icon} me-2"></i>
             ${message}
@@ -1467,22 +1637,22 @@ function showMessage(message, type) {
         </div>
     `;
 
-    // 移除现有的消息
-    $('.alert-message').remove();
+        // 移除现有的消息
+        $('.alert-message').remove();
 
-    // 添加新消息
-    $('#alertContainer').html(alertHtml);
+        // 添加新消息
+        $('#alertContainer').html(alertHtml);
 
-    // 3秒后自动消失
-    setTimeout(() => {
-        $('.alert-message').alert('close');
-    }, 3000);
-}
+        // 3秒后自动消失
+        setTimeout(() => {
+            $('.alert-message').alert('close');
+        }, 3000);
+    }
 
 // 显示加载状态
-function showLoading(elementId, text) {
-    if (elementId === 'main-content') {
-        $('#' + elementId).append(`
+    function showLoading(elementId, text) {
+        if (elementId === 'main-content') {
+            $('#' + elementId).append(`
             <div class="loading-overlay">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">加载中...</span>
@@ -1490,9 +1660,9 @@ function showLoading(elementId, text) {
                 <div class="loading-text">${text}</div>
             </div>
         `);
-    } else if (elementId === 'viewUserModal') {
-        const modalBody = $('#viewUserModal .modal-body');
-        modalBody.prepend(`
+        } else if (elementId === 'viewUserModal') {
+            const modalBody = $('#viewUserModal .modal-body');
+            modalBody.prepend(`
             <div class="loading-overlay">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">加载中...</span>
@@ -1500,114 +1670,114 @@ function showLoading(elementId, text) {
                 <div class="loading-text">${text}</div>
             </div>
         `);
-    } else {
-        const button = $('#' + elementId);
-        button.prop('disabled', true);
-        button.html(`<span class="spinner-border spinner-border-sm me-2" role="status"></span>${text}`);
-    }
-}
-
-// 隐藏加载状态
-function hideLoading(elementId, buttonText) {
-    if (elementId === 'main-content' || elementId === 'viewUserModal') {
-        $('.loading-overlay').remove();
-    } else {
-        const button = $('#' + elementId);
-        button.prop('disabled', false);
-        if (buttonText) {
-            button.html(buttonText);
+        } else {
+            const button = $('#' + elementId);
+            button.prop('disabled', true);
+            button.html(`<span class="spinner-border spinner-border-sm me-2" role="status"></span>${text}`);
         }
     }
-}
+
+// 隐藏加载状态
+    function hideLoading(elementId, buttonText) {
+        if (elementId === 'main-content' || elementId === 'viewUserModal') {
+            $('.loading-overlay').remove();
+        } else {
+            const button = $('#' + elementId);
+            button.prop('disabled', false);
+            if (buttonText) {
+                button.html(buttonText);
+            }
+        }
+    }
 
 // 表单验证
-function validateForm(formData) {
-    if (!formData.username || formData.username.trim().length < 3) {
-        showMessage('用户名至少需要3个字符', 'error');
-        return false;
+    function validateForm(formData) {
+        if (!formData.username || formData.username.trim().length < 3) {
+            showMessage('用户名至少需要3个字符', 'error');
+            return false;
+        }
+        if (!formData.password || formData.password.length < 6) {
+            showMessage('密码至少需要6个字符', 'error');
+            return false;
+        }
+        if (!formData.role) {
+            showMessage('请选择用户角色', 'error');
+            return false;
+        }
+        if (!formData.phone || !isValidPhone(formData.phone)) {
+            showMessage('请输入有效的11位手机号码', 'error');
+            return false;
+        }
+        if (formData.email && !isValidEmail(formData.email)) {
+            showMessage('请输入有效的邮箱地址', 'error');
+            return false;
+        }
+        return true;
     }
-    if (!formData.password || formData.password.length < 6) {
-        showMessage('密码至少需要6个字符', 'error');
-        return false;
-    }
-    if (!formData.role) {
-        showMessage('请选择用户角色', 'error');
-        return false;
-    }
-    if (!formData.phone || !isValidPhone(formData.phone)) {
-        showMessage('请输入有效的11位手机号码', 'error');
-        return false;
-    }
-    if (formData.email && !isValidEmail(formData.email)) {
-        showMessage('请输入有效的邮箱地址', 'error');
-        return false;
-    }
-    return true;
-}
 
 // 更新用户表单验证
-function validateUpdateForm(formData) {
-    if (!formData.username || formData.username.trim().length < 3) {
-        showMessage('用户名至少需要3个字符', 'error');
-        return false;
+    function validateUpdateForm(formData) {
+        if (!formData.username || formData.username.trim().length < 3) {
+            showMessage('用户名至少需要3个字符', 'error');
+            return false;
+        }
+        if (!formData.phone || !isValidPhone(formData.phone)) {
+            showMessage('请输入有效的11位手机号码', 'error');
+            return false;
+        }
+        if (formData.email && !isValidEmail(formData.email)) {
+            showMessage('请输入有效的邮箱地址', 'error');
+            return false;
+        }
+        return true;
     }
-    if (!formData.phone || !isValidPhone(formData.phone)) {
-        showMessage('请输入有效的11位手机号码', 'error');
-        return false;
-    }
-    if (formData.email && !isValidEmail(formData.email)) {
-        showMessage('请输入有效的邮箱地址', 'error');
-        return false;
-    }
-    return true;
-}
 
 // 手机号验证
-function isValidPhone(phone) {
-    const phoneRegex = /^1[3-9]\d{9}$/;
-    return phoneRegex.test(phone);
-}
+    function isValidPhone(phone) {
+        const phoneRegex = /^1[3-9]\d{9}$/;
+        return phoneRegex.test(phone);
+    }
 
 // 邮箱验证
-function isValidEmail(email) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-}
+    function isValidEmail(email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+    }
 
 // 分页函数
-function updatePagination() {
-    const paginationContainer = $('#paginationContainer');
-    paginationContainer.empty();
+    function updatePagination() {
+        const paginationContainer = $('#paginationContainer');
+        paginationContainer.empty();
 
-    if (totalPages <= 1) return;
+        if (totalPages <= 1) return;
 
-    // 添加上一页按钮
-    const prevButton = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+        // 添加上一页按钮
+        const prevButton = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
         <a class="page-link" href="#" data-page="${currentPage - 1}">上一页</a>
     </li>`;
-    paginationContainer.append(prevButton);
+        paginationContainer.append(prevButton);
 
-    // 添加页码按钮
-    const maxVisiblePages = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+        // 添加页码按钮
+        const maxVisiblePages = 5;
+        let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
 
-    if (endPage - startPage + 1 < maxVisiblePages) {
-        startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
+        if (endPage - startPage + 1 < maxVisiblePages) {
+            startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        }
 
-    for (let i = startPage; i <= endPage; i++) {
-        const pageButton = `<li class="page-item ${i === currentPage ? 'active' : ''}">
+        for (let i = startPage; i <= endPage; i++) {
+            const pageButton = `<li class="page-item ${i === currentPage ? 'active' : ''}">
             <a class="page-link" href="#" data-page="${i}">${i}</a>
         </li>`;
-        paginationContainer.append(pageButton);
-    }
+            paginationContainer.append(pageButton);
+        }
 
-    // 添加下一页按钮
-    const nextButton = `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+        // 添加下一页按钮
+        const nextButton = `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
         <a class="page-link" href="#" data-page="${currentPage + 1}">下一页</a>
     </li>`;
-    paginationContainer.append(nextButton);
-}
+        paginationContainer.append(nextButton);
+    }
 
 

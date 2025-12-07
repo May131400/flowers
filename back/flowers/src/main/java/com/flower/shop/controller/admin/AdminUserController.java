@@ -872,82 +872,106 @@
         /**
          * 获取省份列表
          */
-        @GetMapping("/region/provinces")
+        @GetMapping("/api/region/provinces")
         @ResponseBody
-        public ResponseEntity<Map<String, Object>> getProvinces(HttpSession session) {
-            Map<String, Object> result = new HashMap<>();
-    
-            if (!checkAdminPermission(session)) {
-                result.put("success", false);
-                result.put("message", "权限不足");
-                return ResponseEntity.status(403).body(result);
-            }
-    
+        public ResponseEntity<Map<String, Object>> getApiProvinces(HttpSession session) {
+            Map<String, Object> response = new HashMap<>();
+
             try {
+                logger.info("📌 通过 /api/region/provinces 获取省份列表");
+
+                // 简单权限检查：只需要登录
+                User user = (User) session.getAttribute("user");
+                if (user == null) {
+                    response.put("success", false);
+                    response.put("message", "请先登录");
+                    return ResponseEntity.status(401).body(response);
+                }
+
                 List<Map<String, String>> provinces = regionService.getProvinces();
-                result.put("success", true);
-                result.put("data", provinces);
-                return ResponseEntity.ok(result);
+                logger.info("✅ 成功返回省份数据: {} 个省份", provinces.size());
+
+                response.put("success", true);
+                response.put("data", provinces);
+                response.put("count", provinces.size());
             } catch (Exception e) {
-                logger.error("获取省份数据失败", e);
-                result.put("success", false);
-                result.put("message", "获取省份数据失败");
-                return ResponseEntity.badRequest().body(result);
+                logger.error("❌ 获取省份数据失败", e);
+                response.put("success", false);
+                response.put("message", "获取省份数据失败: " + e.getMessage());
             }
+            return ResponseEntity.ok(response);
         }
-    
+
         /**
          * 根据省份获取城市列表
          */
-        @GetMapping("/region/cities/{provinceCode}")
+        @GetMapping("/api/region/cities/{provinceCode}")
         @ResponseBody
-        public ResponseEntity<Map<String, Object>> getCities(@PathVariable String provinceCode, HttpSession session) {
-            Map<String, Object> result = new HashMap<>();
-    
-            if (!checkAdminPermission(session)) {
-                result.put("success", false);
-                result.put("message", "权限不足");
-                return ResponseEntity.status(403).body(result);
-            }
-    
+        public ResponseEntity<Map<String, Object>> getApiCities(
+                @PathVariable String provinceCode,
+                HttpSession session) {
+
+            Map<String, Object> response = new HashMap<>();
+
             try {
+                logger.info("📌 通过 /api/region/cities 获取城市列表，省份编码: {}", provinceCode);
+
+                // 简单权限检查
+                User user = (User) session.getAttribute("user");
+                if (user == null) {
+                    response.put("success", false);
+                    response.put("message", "请先登录");
+                    return ResponseEntity.status(401).body(response);
+                }
+
                 List<Map<String, String>> cities = regionService.getCities(provinceCode);
-                result.put("success", true);
-                result.put("data", cities);
-                return ResponseEntity.ok(result);
+                logger.info("✅ 成功返回城市数据: {} 个城市，省份编码: {}", cities.size(), provinceCode);
+
+                response.put("success", true);
+                response.put("data", cities);
+                response.put("count", cities.size());
             } catch (Exception e) {
-                logger.error("获取城市数据失败", e);
-                result.put("success", false);
-                result.put("message", "获取城市数据失败");
-                return ResponseEntity.badRequest().body(result);
+                logger.error("❌ 获取城市数据失败，省份编码: {}", provinceCode, e);
+                response.put("success", false);
+                response.put("message", "获取城市数据失败: " + e.getMessage());
             }
+            return ResponseEntity.ok(response);
         }
-    
+
         /**
-         * 根据城市获取区县列表
+         * 根据城市获取区县列表（与用户端API路径统一）
          */
-        @GetMapping("/region/districts/{cityCode}")
+        @GetMapping("/api/region/districts/{cityCode}")
         @ResponseBody
-        public ResponseEntity<Map<String, Object>> getDistricts(@PathVariable String cityCode, HttpSession session) {
-            Map<String, Object> result = new HashMap<>();
-    
-            if (!checkAdminPermission(session)) {
-                result.put("success", false);
-                result.put("message", "权限不足");
-                return ResponseEntity.status(403).body(result);
-            }
-    
+        public ResponseEntity<Map<String, Object>> getApiDistricts(
+                @PathVariable String cityCode,
+                HttpSession session) {
+
+            Map<String, Object> response = new HashMap<>();
+
             try {
+                logger.info("📌 通过 /api/region/districts 获取区县列表，城市编码: {}", cityCode);
+
+                // 简单权限检查
+                User user = (User) session.getAttribute("user");
+                if (user == null) {
+                    response.put("success", false);
+                    response.put("message", "请先登录");
+                    return ResponseEntity.status(401).body(response);
+                }
+
                 List<Map<String, String>> districts = regionService.getDistricts(cityCode);
-                result.put("success", true);
-                result.put("data", districts);
-                return ResponseEntity.ok(result);
+                logger.info("✅ 成功返回区县数据: {} 个区县，城市编码: {}", districts.size(), cityCode);
+
+                response.put("success", true);
+                response.put("data", districts);
+                response.put("count", districts.size());
             } catch (Exception e) {
-                logger.error("获取区县数据失败", e);
-                result.put("success", false);
-                result.put("message", "获取区县数据失败");
-                return ResponseEntity.badRequest().body(result);
+                logger.error("❌ 获取区县数据失败，城市编码: {}", cityCode, e);
+                response.put("success", false);
+                response.put("message", "获取区县数据失败: " + e.getMessage());
             }
+            return ResponseEntity.ok(response);
         }
     
         /**

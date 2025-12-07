@@ -552,8 +552,8 @@ public class UserService {
                 throw new RuntimeException("头像文件大小不能超过2MB");
             }
 
-            // 🔥 修改：保存到 uploads/avatars/ 目录
-            String avatarUploadDir = "uploads/avatars/";
+            // 🔥 修改：保存到 src/main/resources/static/avatars/ 目录
+            String avatarUploadDir = "src/main/resources/static/avatars/";
             System.out.println("头像上传目录: " + avatarUploadDir);
 
             File dir = new File(avatarUploadDir);
@@ -562,17 +562,28 @@ public class UserService {
                 System.out.println("创建目录结果: " + (created ? "成功" : "失败"));
             }
 
-            // 使用工具类保存文件
-            System.out.println("开始保存文件到: " + avatarUploadDir);
-            String savedFileName = FileUploadUtil.saveFile(file, avatarUploadDir);
+            // 生成唯一的文件名
+            String fileExtension = "";
+            if (originalFilename != null && originalFilename.contains(".")) {
+                fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
+            } else {
+                fileExtension = ".jpg";
+            }
 
-            // 🔥 关键：构建访问URL时使用 /uploads/avatars/ 前缀
-            String avatarUrl = "/uploads/avatars/" + savedFileName;
+            // 使用用户ID+时间戳作为文件名，避免冲突
+            String newFileName = "user_" + user.getId() + "_" + System.currentTimeMillis() + fileExtension;
+            System.out.println("新文件名: " + newFileName);
+
+            // 保存文件
+            String savedFileName = FileUploadUtil.saveFile(file, avatarUploadDir, newFileName);
+
+            // 🔥 关键：构建访问URL时使用 /avatars/ 前缀
+            String avatarUrl = "/avatars/" + savedFileName;
 
             System.out.println("保存的文件名: " + savedFileName);
             System.out.println("头像URL: " + avatarUrl);
 
-            // 5. 验证文件是否真的保存了
+            // 验证文件是否真的保存了
             File savedFile = new File(avatarUploadDir + savedFileName);
             if (savedFile.exists()) {
                 System.out.println("文件保存成功，路径: " + savedFile.getAbsolutePath());
@@ -581,27 +592,31 @@ public class UserService {
                 System.out.println("警告：文件可能未保存成功！");
             }
 
-            // 6. 删除旧头像（如果是上传的头像）
+            // 删除旧头像（如果是用户上传的头像）
             String oldAvatar = user.getAvatar();
             if (oldAvatar != null &&
                     !oldAvatar.contains("default-avatar") &&
                     !oldAvatar.startsWith("/images/") &&
-                    oldAvatar.startsWith("/uploads/avatars/")) {
+                    oldAvatar.startsWith("/avatars/")) {
 
-                // 转换为绝对路径
-                String oldPath = "." + oldAvatar; // 添加 . 变成相对路径
+                // 提取文件名
+                String oldFilename = oldAvatar.substring(oldAvatar.lastIndexOf("/") + 1);
+                String oldPath = avatarUploadDir + oldFilename;
                 System.out.println("尝试删除旧头像: " + oldPath);
 
-                boolean deleted = FileUploadUtil.deleteFile(oldPath);
-                System.out.println("删除结果: " + (deleted ? "成功" : "失败"));
+                File oldFile = new File(oldPath);
+                if (oldFile.exists()) {
+                    boolean deleted = oldFile.delete();
+                    System.out.println("删除结果: " + (deleted ? "成功" : "失败"));
+                }
             }
 
-            // 7. 更新数据库
+            // 更新数据库
             user.setAvatar(avatarUrl);
             user.setUpdatedTime(LocalDateTime.now());
             User savedUser = userRepository.save(user);
 
-            // 8. 验证更新
+            // 验证更新
             System.out.println("数据库保存后头像: " + savedUser.getAvatar());
 
             // 重新查询验证
@@ -614,6 +629,10 @@ public class UserService {
             System.out.println("=================================");
 
             return avatarUrl;
+        } catch (IOException e) {
+            System.err.println("头像保存IO异常: " + e.getMessage());
+            e.printStackTrace();
+            throw new RuntimeException("头像保存失败: " + e.getMessage());
         } catch (Exception e) {
             System.err.println("头像上传异常: " + e.getMessage());
             e.printStackTrace();
@@ -683,4 +702,5 @@ public class UserService {
         }
         return false;
     }
+
 }
