@@ -5,7 +5,7 @@
 
 #### 软件架构
 软件架构说明
-springboot和themeleaf快速开放框架,前后端混合开发
+springboot和thymeleaf快速开放框架,前后端混合开发
 使用工具：idea，java8以及mysql
 
 #### 安装教程
@@ -14,7 +14,7 @@ springboot和themeleaf快速开放框架,前后端混合开发
 
 #### 使用说明
 
-1. idea，java8.mysql8.0，
+1. idea2024，java8.mysql8.0，maven3.6.3,
 2.  配置和依赖环境弄好，连接好数据库
 3.  访问本机ip，localhost：8080/login即可。
 
