@@ -410,52 +410,38 @@
             if (!checkAdminPermission(session)) {
                 return ResponseEntity.status(403).build();
             }
-    
+
             try {
                 Optional<User> userOptional = userService.getUserById(id);
                 if (!userOptional.isPresent()) {
                     return ResponseEntity.notFound().build();
                 }
-    
+
                 User user = userOptional.get();
-    
-                // 添加密码调试日志
-                logger.info("用户密码调试 - 用户ID: {}, 用户名: {}, 密码存在: {}, 密码长度: {}",
-                        id, user.getUsername(),
-                        user.getPassword() != null,
-                        user.getPassword() != null ? user.getPassword().length() : 0);
-    
-                if (user.getPassword() != null) {
-                    logger.info("密码内容: {}", user.getPassword());
-                }
-    
-                // 获取地区代码映射
-                Map<String, String> regionCodes = regionService.convertRegionNamesToCodes(
-                        user.getProvince(), user.getCity(), user.getDistrict());
-    
+
+                logger.info("获取用户信息 - ID: {}, 用户名: {}, 头像路径: {}",
+                        id, user.getUsername(), user.getAvatar());
+
+                // 构建返回结果
                 Map<String, Object> result = new HashMap<>();
                 result.put("id", user.getId());
                 result.put("username", user.getUsername());
                 result.put("email", user.getEmail());
                 result.put("phone", user.getPhone());
                 result.put("address", user.getAddress());
+
+                // 🔥 关键：直接返回用户的原始头像路径
                 result.put("avatar", user.getAvatar());
+
                 result.put("role", user.getRole());
                 result.put("status", user.getStatus());
                 result.put("createdTime", user.getCreatedTime());
                 result.put("updatedTime", user.getUpdatedTime());
-    
-                // 🔥 关键：确保密码字段正确返回
                 result.put("password", user.getPassword());
-    
-                // 地区信息
                 result.put("province", user.getProvince());
                 result.put("city", user.getCity());
                 result.put("district", user.getDistrict());
-                result.put("provinceCode", regionCodes.get("provinceCode"));
-                result.put("cityCode", regionCodes.get("cityCode"));
-                result.put("districtCode", regionCodes.get("districtCode"));
-    
+
                 return ResponseEntity.ok(result);
             } catch (Exception e) {
                 logger.error("获取用户信息失败", e);
@@ -468,18 +454,25 @@
         @ResponseBody
         public ResponseEntity<Map<String, Object>> createUser(@RequestBody User user, HttpSession session) {
             Map<String, Object> result = new HashMap<>();
-    
+
             if (!checkAdminPermission(session)) {
                 result.put("success", false);
                 result.put("message", "权限不足");
                 return ResponseEntity.status(403).body(result);
             }
-    
+
             try {
                 // 直接使用头像路径，不进行任何转换
                 if (user.getAvatar() == null || user.getAvatar().trim().isEmpty()) {
-                    user.setAvatar("/images/default-avatar.jpg"); // 🔥
+                    user.setAvatar("/images/default-avatar.jpg");
                 }
+
+                // 如果用户提供了头像路径，检查是否需要修正
+                if (user.getAvatar() != null && user.getAvatar().startsWith("/avatars/") && !user.getAvatar().startsWith("/uploads/")) {
+                    // 保持原样，不要添加 uploads 前缀
+                    logger.info("使用用户提供的头像路径: {}", user.getAvatar());
+                }
+
                 logger.info("创建用户 - 头像路径: {}", user.getAvatar());
     
                 if (user.getRole() == null) user.setRole("user");
@@ -496,7 +489,7 @@
                 result.put("success", false);
                 result.put("message", "创建用户失败: " + e.getMessage());
             }
-    
+
             return ResponseEntity.ok(result);
         }
     
@@ -559,33 +552,21 @@
                     result.put("message", "只有超级管理员可以创建或修改管理员账户");
                     return ResponseEntity.ok(result);
                 }
-    
+
                 // 🔥 关键：确保 avatar 字段被正确处理
                 if (userData.containsKey("avatar")) {
                     String newAvatar = (String) userData.get("avatar");
                     logger.info("设置新的头像路径: {}", newAvatar);
-    
-                    // 标准化头像路径
+
+                    // 🔥 修改这里：不要转换路径，保持原样
                     if (newAvatar != null && !newAvatar.trim().isEmpty()) {
-                        // 确保路径以 /avatars/ 开头
-                        if (!newAvatar.startsWith("/avatars/")) {
-                            // 如果是相对路径或uploads路径，转换为标准路径
-                            if (newAvatar.startsWith("avatars/")) {
-                                newAvatar = "/" + newAvatar;
-                            } else if (newAvatar.startsWith("/uploads/avatars/")) {
-                                newAvatar = newAvatar.replace("/uploads/avatars/", "/avatars/");
-                            } else if (newAvatar.startsWith("uploads/avatars/")) {
-                                newAvatar = "/avatars/" + newAvatar.substring("uploads/avatars/".length());
-                            } else if (!newAvatar.startsWith("/")) {
-                                newAvatar = "/avatars/" + newAvatar;
-                            }
-                            logger.info("标准化后的头像路径: {}", newAvatar);
-                        }
+                        // 直接使用原路径，不做任何转换
                         existingUser.setAvatar(newAvatar);
+                        logger.info("使用原始头像路径: {}", newAvatar);
                     } else {
                         // 如果头像为空，设置为默认头像
-                        existingUser.setAvatar("/avatars/1.jpg");
-                        logger.info("头像为空，设置为默认头像: /avatars/1.jpg");
+                        existingUser.setAvatar("/images/default-avatar.jpg");
+                        logger.info("头像为空，设置为默认头像: /images/default-avatar.jpg");
                     }
                 } else {
                     logger.warn("请求中没有包含 avatar 字段，保留原头像: {}", existingUser.getAvatar());

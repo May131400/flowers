@@ -35,12 +35,20 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addResourceHandler("/images/**")
                 .addResourceLocations("classpath:/static/images/");
-
+        // 映射 /uploads/reviews/** 到用户评论上传目录
         registry.addResourceHandler("/uploads/reviews/**")
                 .addResourceLocations("file:uploads/reviews/");
 
         // 添加上传目录的访问
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations("file:uploads/");
+
+        // 🔥 确保这两个映射都存在
+        registry.addResourceHandler("/uploads/avatars/**")
+                .addResourceLocations("file:uploads/avatars/");
+
+        registry.addResourceHandler("/avatars/**")
+                .addResourceLocations("file:uploads/avatars/");
     }
+
 }

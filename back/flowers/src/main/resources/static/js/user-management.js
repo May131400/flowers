@@ -594,35 +594,28 @@ function calculateStatsFromCurrentData() {
     }
 }
 
-// 标准化头像URL
+//  简化的头像路径标准化函数
 function normalizeAvatarUrl(avatarUrl) {
     if (!avatarUrl || avatarUrl.trim() === '') {
         return '/images/default-avatar.jpg';
     }
 
     // 如果已经是完整路径，直接返回
-    if (avatarUrl.startsWith('/') && !avatarUrl.startsWith('/uploads/avatars/')) {
+    if (avatarUrl.startsWith('/')) {
         return avatarUrl;
     }
 
-    // 处理旧的上传路径
-    if (avatarUrl.startsWith('/uploads/avatars/')) {
-        const filename = avatarUrl.substring('/uploads/avatars/'.length);
-        return '/avatars/' + filename;
-    }
-
-    // 处理数据库中的相对路径
-    if (!avatarUrl.startsWith('/')) {
-        return '/avatars/' + avatarUrl;
-    }
-
-    return avatarUrl;
+    // 相对路径加上 /uploads/avatars/ 前缀
+    return '/uploads/avatars/' + avatarUrl;
 }
 
 // 头像加载函数
 function loadUserAvatar(userId, avatarSrc) {
     const imgElement = document.getElementById(`avatar-img-${userId}`);
-    if (!imgElement) return;
+    if (!imgElement) {
+        console.log(`找不到头像元素: avatar-img-${userId}`);
+        return;
+    }
 
     console.log(`🔄 开始加载用户 ${userId} 头像`);
     console.log(`原始头像路径: ${avatarSrc}`);
@@ -647,39 +640,41 @@ function loadUserAvatar(userId, avatarSrc) {
         imgElement.src = this.src;
         imgElement.onerror = null;
         imgElement.alt = `用户${userId}头像`;
+        imgElement.style.opacity = '1';
     };
 
     img.onerror = function() {
         console.error(`❌ 用户 ${userId} 头像加载失败`);
         console.error(`失败URL: ${this.src}`);
 
-        // 尝试直接访问文件，看看是否真的存在
-        fetch(img.src, { method: 'HEAD' })
-            .then(response => {
-                console.log(`HTTP状态: ${response.status} ${response.statusText}`);
-                console.log(`Content-Type: ${response.headers.get('content-type')}`);
-                console.log(`Content-Length: ${response.headers.get('content-length')}`);
+        // 🔥 关键：如果是 /uploads/avatars/ 路径失败，尝试 /avatars/ 路径
+        if (this.src.includes('/uploads/avatars/')) {
+            const fallbackUrl = this.src.replace('/uploads/avatars/', '/avatars/');
+            console.log(`尝试备用路径: ${fallbackUrl}`);
 
-                if (response.ok) {
-                    console.log('✅ 文件存在但无法作为图片加载，可能是格式问题');
-                } else {
-                    console.log('❌ 文件不存在或无法访问');
-                }
-            })
-            .catch(error => {
-                console.error('HEAD请求失败:', error);
-            });
-
-        // 回退到默认头像
-        setTimeout(() => {
-            imgElement.src = '/images/default-avatar.jpg?v=' + Date.now();
+            const fallbackImg = new Image();
+            fallbackImg.onload = function() {
+                console.log(`✅ 备用路径加载成功: ${fallbackUrl}`);
+                imgElement.src = this.src;
+                imgElement.style.opacity = '1';
+            };
+            fallbackImg.onerror = function() {
+                console.log(`❌ 备用路径也失败，使用默认头像`);
+                imgElement.src = '/images/default-avatar.jpg?v=' + Date.now();
+                imgElement.style.opacity = '1';
+            };
+            fallbackImg.src = fallbackUrl;
+        } else {
             console.log(`使用默认头像作为回退`);
-        }, 1000);
+            imgElement.src = '/images/default-avatar.jpg?v=' + Date.now();
+            imgElement.style.opacity = '1';
+        }
     };
 
     // 添加时间戳避免缓存
     const timestamp = Date.now();
-    const testSrc = normalizedSrc + (normalizedSrc.includes('?') ? '&' : '?') + 't=' + timestamp;
+    const separator = normalizedSrc.includes('?') ? '&' : '?';
+    const testSrc = normalizedSrc + separator + 't=' + timestamp;
 
     console.log(`最终尝试加载的URL: ${testSrc}`);
     console.log('---');
@@ -1614,3 +1609,5 @@ function updatePagination() {
     </li>`;
     paginationContainer.append(nextButton);
 }
+
+

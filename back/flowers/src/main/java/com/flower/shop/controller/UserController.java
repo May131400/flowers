@@ -235,11 +235,12 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
 
-    // 上传头像
+    // 上传头像 - 修复这个方法
     @PostMapping("/upload-avatar")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> uploadAvatar(@RequestParam("avatar") MultipartFile file,
                                                             HttpSession session) {
+        System.out.println("=== Controller: 开始处理头像上传 ===");
         Map<String, Object> result = new HashMap<>();
 
         User user = (User) session.getAttribute("user");
@@ -249,8 +250,11 @@ public class UserController {
             return ResponseEntity.ok(result);
         }
 
+        System.out.println("当前用户: " + user.getUsername() + " (ID: " + user.getId() + ")");
+        System.out.println("上传文件: " + (file != null ? file.getOriginalFilename() : "null"));
+
         try {
-            // 修复：直接使用字符串，不需要 String.valueOf()
+            // 调用Service方法上传头像
             String avatarUrl = userService.updateAvatar(user.getUsername(), file);
 
             // 更新session中的用户信息
@@ -258,17 +262,24 @@ public class UserController {
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             session.setAttribute("user", updatedUser);
 
+            System.out.println("头像上传成功，新URL: " + avatarUrl);
+            System.out.println("session更新用户头像: " + updatedUser.getAvatar());
+
             result.put("success", true);
             result.put("message", "头像上传成功");
             result.put("avatarUrl", avatarUrl);
         } catch (RuntimeException e) {
+            System.err.println("头像上传业务异常: " + e.getMessage());
             result.put("success", false);
             result.put("message", e.getMessage());
         } catch (Exception e) {
+            System.err.println("头像上传系统异常: " + e.getMessage());
+            e.printStackTrace();
             result.put("success", false);
             result.put("message", "头像上传失败，请重试");
         }
 
+        System.out.println("=== Controller: 头像上传处理完成 ===");
         return ResponseEntity.ok(result);
     }
 
@@ -314,6 +325,4 @@ public class UserController {
 
         return ResponseEntity.ok(result);
     }
-
-
 }

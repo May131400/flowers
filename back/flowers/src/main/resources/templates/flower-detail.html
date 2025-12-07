@@ -55,7 +55,7 @@
                             <h1 class="product-title" th:text="${flower.name}"></h1>
                             <p class="product-category">
                                 <i class="fas fa-tag me-2"></i>
-                                <span th:text="${flower.category}"></span>系列
+                                <span th:text="${flower.category.name} ?: '未分类'"></span>系列
                                 <span class="stock-text" th:text="'(库存 ' + ${flower.stock} + ' 件)'"></span>
                             </p>
                         </div>

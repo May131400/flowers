@@ -56,15 +56,16 @@
             <div class="favorite-info">
                 <h5 class="favorite-name" th:text="${flower.name}"></h5>
                 <div class="favorite-price" th:text="'¥' + ${flower.price}"></div>
-                <div class="favorite-category" th:text="${flower.category}"></div>
+                <!-- 修改这里：获取分类名称而不是Category对象 -->
+                <div class="favorite-category" th:text="${flower.category != null ? flower.category.name : '未分类'}"></div>
 
                 <!-- 评分 -->
                 <div class="rating-badge" th:if="${flower.averageRating > 0}">
                     <div class="stars">
                         <i th:each="i : ${#numbers.sequence(1, 5)}"
                            th:class="${(i <= flower.averageRating) ? 'fas fa-star' :
-                          (i <= flower.averageRating + 0.5 and i > flower.averageRating) ? 'fas fa-star-half-alt' :
-                          'far fa-star'}"></i>
+              (i <= flower.averageRating + 0.5 and i > flower.averageRating) ? 'fas fa-star-half-alt' :
+              'far fa-star'}"></i>
                     </div>
                     <span th:text="'(' + ${flower.reviewCount} + ')'"></span>
                 </div>

@@ -411,6 +411,11 @@
     function handleAvatarUpload(file) {
         if (!file) return;
 
+        console.log("开始处理头像上传...");
+        console.log("文件名:", file.name);
+        console.log("文件类型:", file.type);
+        console.log("文件大小:", (file.size / 1024 / 1024).toFixed(2) + " MB");
+
         if (!file.type.startsWith('image/')) {
             showMessage('请选择图片文件（JPG、PNG）', 'error');
             return;
@@ -421,8 +426,10 @@
             return;
         }
 
+        // 预览图片
         const reader = new FileReader();
         reader.onload = function (e) {
+            console.log("预览图片成功");
             document.querySelector('.avatar-image').src = e.target.result;
         };
         reader.readAsDataURL(file);
@@ -431,28 +438,59 @@
     }
 
     function uploadAvatar(file) {
+        console.log("开始上传到服务器...");
+
         const formData = new FormData();
         formData.append('avatar', file);
+
+        // 显示上传提示
+        showMessage('正在上传头像...', 'info');
 
         fetch('/user/upload-avatar', {
             method: 'POST',
             body: formData
         })
-            .then(response => response.json())
+            .then(response => {
+                console.log("服务器响应状态:", response.status);
+                return response.json();
+            })
             .then(data => {
+                console.log("服务器响应数据:", data);
+
                 if (data.success) {
                     showMessage(data.message, 'success');
                     if (data.avatarUrl) {
-                        document.querySelector('.avatar-image').src = data.avatarUrl;
+                        // 添加时间戳避免浏览器缓存
+                        const timestamp = new Date().getTime();
+                        const separator = data.avatarUrl.includes('?') ? '&' : '?';
+                        const newAvatarUrl = data.avatarUrl + separator + 't=' + timestamp;
+
+                        console.log("更新头像URL:", newAvatarUrl);
+
+                        // 更新图片显示
+                        const avatarImg = document.querySelector('.avatar-image');
+                        avatarImg.src = newAvatarUrl;
+
+                        // 强制刷新图片
+                        avatarImg.onload = function() {
+                            console.log("头像图片加载完成");
+                        };
+                        avatarImg.onerror = function() {
+                            console.error("头像图片加载失败");
+                            // 如果加载失败，使用默认头像
+                            avatarImg.src = '/images/default-avatar.jpg?' + timestamp;
+                        };
                     }
                 } else {
                     showMessage('上传失败: ' + data.message, 'error');
+                    // 恢复默认头像
                     document.querySelector('.avatar-image').src = '/images/default-avatar.jpg';
                 }
             })
             .catch(error => {
                 console.error('上传错误:', error);
                 showMessage('上传失败，请重试', 'error');
+                // 恢复默认头像
                 document.querySelector('.avatar-image').src = '/images/default-avatar.jpg';
             })
             .finally(() => {

@@ -6,9 +6,9 @@ import com.flower.shop.repository.UserRepository;
 import com.flower.shop.repository.OrderRepository;
 import com.flower.shop.repository.FavoriteRepository;
 import com.flower.shop.repository.CartItemRepository;
-import lombok.Getter;
-import lombok.Setter;
+import com.flower.shop.utils.FileUploadUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.persistence.criteria.Predicate;
+import java.io.File;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -33,6 +35,9 @@ public class UserService {
 
     @Autowired
     private CartItemRepository cartItemRepository;
+
+    @Value("${file.upload-dir:uploads}")
+    private String uploadDir;
 
     /**
      * 用户注册
@@ -211,7 +216,7 @@ public class UserService {
         return savedUser;
     }
 
-//    专门更新头像
+    //    专门更新头像
     @Transactional
     public User updateUserAvatar(Long userId, String avatarPath) {
         User user = getUserByIdOrThrow(userId);
@@ -255,7 +260,7 @@ public class UserService {
     }
 
     /**
-     * 更新用户头像
+     * 更新用户头像 - 通过用户ID
      */
     @Transactional
     public User updateAvatar(Long userId, String avatarUrl) {
@@ -512,18 +517,32 @@ public class UserService {
     }
 
     /**
-     * 更新用户头像
+     * 更新用户头像 - 主要修复这个方法！
      */
     @Transactional
     public String updateAvatar(String username, MultipartFile file) {
+        System.out.println("=================================");
+        System.out.println("开始处理头像上传 - 用户名: " + username);
+
         User user = findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("用户不存在"));
+                .orElseThrow(() -> {
+                    System.out.println("用户不存在: " + username);
+                    return new RuntimeException("用户不存在");
+                });
+
+        System.out.println("找到用户, ID: " + user.getId());
+        System.out.println("当前头像: " + user.getAvatar());
 
         try {
-            // 简单的头像处理逻辑
+            // 1. 验证文件
             if (file.isEmpty()) {
                 throw new RuntimeException("请选择头像文件");
             }
+
+            String originalFilename = file.getOriginalFilename();
+            System.out.println("上传文件名: " + originalFilename);
+            System.out.println("文件大小: " + file.getSize() + " bytes");
+            System.out.println("文件类型: " + file.getContentType());
 
             if (!file.getContentType().startsWith("image/")) {
                 throw new RuntimeException("请选择图片文件");
@@ -533,14 +552,71 @@ public class UserService {
                 throw new RuntimeException("头像文件大小不能超过2MB");
             }
 
-            // 使用固定的头像路径（如果您有36.jpg图片）
-            String avatarUrl = "/images/36.jpg";
+            // 🔥 修改：保存到 uploads/avatars/ 目录
+            String avatarUploadDir = "uploads/avatars/";
+            System.out.println("头像上传目录: " + avatarUploadDir);
 
+            File dir = new File(avatarUploadDir);
+            if (!dir.exists()) {
+                boolean created = dir.mkdirs();
+                System.out.println("创建目录结果: " + (created ? "成功" : "失败"));
+            }
+
+            // 使用工具类保存文件
+            System.out.println("开始保存文件到: " + avatarUploadDir);
+            String savedFileName = FileUploadUtil.saveFile(file, avatarUploadDir);
+
+            // 🔥 关键：构建访问URL时使用 /uploads/avatars/ 前缀
+            String avatarUrl = "/uploads/avatars/" + savedFileName;
+
+            System.out.println("保存的文件名: " + savedFileName);
+            System.out.println("头像URL: " + avatarUrl);
+
+            // 5. 验证文件是否真的保存了
+            File savedFile = new File(avatarUploadDir + savedFileName);
+            if (savedFile.exists()) {
+                System.out.println("文件保存成功，路径: " + savedFile.getAbsolutePath());
+                System.out.println("文件大小: " + savedFile.length() + " bytes");
+            } else {
+                System.out.println("警告：文件可能未保存成功！");
+            }
+
+            // 6. 删除旧头像（如果是上传的头像）
+            String oldAvatar = user.getAvatar();
+            if (oldAvatar != null &&
+                    !oldAvatar.contains("default-avatar") &&
+                    !oldAvatar.startsWith("/images/") &&
+                    oldAvatar.startsWith("/uploads/avatars/")) {
+
+                // 转换为绝对路径
+                String oldPath = "." + oldAvatar; // 添加 . 变成相对路径
+                System.out.println("尝试删除旧头像: " + oldPath);
+
+                boolean deleted = FileUploadUtil.deleteFile(oldPath);
+                System.out.println("删除结果: " + (deleted ? "成功" : "失败"));
+            }
+
+            // 7. 更新数据库
             user.setAvatar(avatarUrl);
-            userRepository.save(user);
+            user.setUpdatedTime(LocalDateTime.now());
+            User savedUser = userRepository.save(user);
+
+            // 8. 验证更新
+            System.out.println("数据库保存后头像: " + savedUser.getAvatar());
+
+            // 重新查询验证
+            User verifiedUser = userRepository.findById(user.getId()).orElse(null);
+            if (verifiedUser != null) {
+                System.out.println("重新查询头像: " + verifiedUser.getAvatar());
+            }
+
+            System.out.println("头像上传处理完成");
+            System.out.println("=================================");
 
             return avatarUrl;
         } catch (Exception e) {
+            System.err.println("头像上传异常: " + e.getMessage());
+            e.printStackTrace();
             throw new RuntimeException("头像上传失败: " + e.getMessage());
         }
     }
@@ -605,9 +681,6 @@ public class UserService {
         if (email == null || email.trim().isEmpty()) {
             return false;
         }
-        // 如果你还没有 findByEmail 方法，可以临时用其他方式检查
-        // 或者先跳过邮箱唯一性检查
         return false;
     }
-
 }
