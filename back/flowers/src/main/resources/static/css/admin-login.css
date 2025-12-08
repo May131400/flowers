@@ -304,31 +304,31 @@ body {
 }
 
 /* 返回用户登录链接 */
-.back-to-user-section {
-    text-align: center;
-    margin-top: 25px;
-    padding-top: 25px;
-    border-top: 1px solid rgba(102, 126, 234, 0.3);
-}
+/*.back-to-user-section {*/
+/*    text-align: center;*/
+/*    margin-top: 25px;*/
+/*    padding-top: 25px;*/
+/*    border-top: 1px solid rgba(102, 126, 234, 0.3);*/
+/*}*/
+/*.back-to-user-link {*/
+/*    color: #a0aec0;*/
+/*    text-decoration: none;*/
+/*    font-size: 0.9rem;*/
+/*    display: inline-flex;*/
+/*    align-items: center;*/
+/*    gap: 8px;*/
+/*    padding: 8px 16px;*/
+/*    border-radius: 20px;*/
+/*    background: rgba(255, 255, 255, 0.05);*/
+/*    transition: all 0.3s ease;*/
+/*}*/
+/*.back-to-user-link:hover {*/
+/*    color: #fff;*/
+/*    background: rgba(102, 126, 234, 0.2);*/
+/*    text-decoration: none;*/
+/*}*/
 
-.back-to-user-link {
-    color: #a0aec0;
-    text-decoration: none;
-    font-size: 0.9rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.05);
-    transition: all 0.3s ease;
-}
 
-.back-to-user-link:hover {
-    color: #fff;
-    background: rgba(102, 126, 234, 0.2);
-    text-decoration: none;
-}
 
 /* ========== 返回用户登录按钮（管理员页面上） ========== */
 .user-entry-container {

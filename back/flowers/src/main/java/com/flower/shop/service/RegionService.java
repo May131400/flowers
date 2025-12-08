@@ -32,7 +32,7 @@ public class RegionService {
 
     // 添加缓存时间记录
     private final Map<String, Long> cacheTime = new ConcurrentHashMap<>();
-    private static final long CACHE_DURATION = 3600000; // 1小时缓存
+    private static final long CACHE_DURATION = 36000000; // 1小时缓存
     private static final long MAX_CACHE_SIZE = 100; // 最大缓存条目数
 
     // 添加静态默认数据
