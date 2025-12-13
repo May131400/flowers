@@ -39,7 +39,7 @@ public class Order {
     @Column(name = "total_amount")
     private BigDecimal totalAmount;
 
-    private String status;
+    private String status; // 存储中文状态，如："已收货"
 
     @Column(name = "payment_method")
     private String paymentMethod;
@@ -71,9 +71,8 @@ public class Order {
     @JsonProperty("cancelledTime")
     private LocalDateTime cancelledTime;
 
-    // 注意：数据库中没有cancel_note字段，所以不要添加它
-    // @Column(name = "cancel_note")  // 这个字段不存在
-    // private String cancelNote;      // 不要添加这个字段
+    private LocalDateTime shippedTime;
+    private LocalDateTime receivedTime;
 
     @Column(name = "delivery_time")
     private String deliveryTime;
@@ -122,32 +121,38 @@ public class Order {
         return this.preorderId != null && !this.preorderId.isEmpty();
     }
 
-    // 状态检查方法
+    // 状态检查方法（使用中文）
     public boolean isPending() {
-        return "pending".equals(status);
+        return "待支付".equals(status);
     }
 
     public boolean isPaid() {
-        return "paid".equals(status);
+        return "已支付".equals(status);
     }
 
     public boolean isShipped() {
-        return "shipped".equals(status);
+        return "已发货".equals(status);
     }
 
     public boolean isReceived() {
-        return "received".equals(status);
+        return "已收货".equals(status);
     }
 
     public boolean isCompleted() {
-        return "completed".equals(status);
+        return "已完成".equals(status);
     }
 
     public boolean isCancelled() {
-        return "cancelled".equals(status);
+        return "已取消".equals(status);
+    }
+
+    // 新增：判断是否可以评价
+    public boolean canReview() {
+        return ("已收货".equals(status) || "已完成".equals(status))
+                && (reviews == null || reviews.isEmpty());
     }
 
     public String getCancelNote() {
-        return this.note; // 返回note字段作为取消备注
+        return this.note;
     }
 }

@@ -504,23 +504,23 @@
 </div>
 
 <!-- 发货确认模态框 -->
-<div class="modal fade" id="shipConfirmModal" tabindex="-1" aria-labelledby="shipConfirmModalLabel" aria-hidden="true">
+<div class="modal fade" id="shipConfirmModal" tabindex="-1" aria-labelledby="shipConfirmModalLabel" aria-modal="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="shipConfirmModalLabel">确认发货</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
             </div>
             <div class="modal-body">
                 <p>确定要将订单 <strong id="shipOrderNumber"></strong> 标记为已发货吗？</p>
-                <div class="alert alert-info">
+                <div class="alert alert-info mb-0">
                     <i class="fas fa-info-circle me-2"></i>
                     发货后订单状态将变为"已发货"，用户可以确认收货。
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-success" id="confirmShipBtn">确认发货</button>
+                <button type="button" class="btn btn-success" id="confirmShipBtn" autofocus>确认发货</button>
             </div>
         </div>
     </div>

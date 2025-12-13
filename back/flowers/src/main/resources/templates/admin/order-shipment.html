@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待发货订单管理 - 梦幻花坊</title>
+    <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet">
+    <link th:href="@{/css/all.min.css}" rel="stylesheet">
+    <link th:href="@{/css/datatables.min.css}" rel="stylesheet">
+    <style>
+        .shipment-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin: 20px 0;
+            padding: 20px;
+        }
+
+        .shipment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .order-card {
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #ffffff;
+        }
+
+        .order-card.pending {
+            border-left: 4px solid #ffc107;
+        }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .order-number {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .order-time {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .order-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-label {
+            font-size: 0.85rem;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .products-section {
+            margin: 15px 0;
+        }
+
+        .product-list {
+            margin-top: 10px;
+        }
+
+        .product-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #f8f9fa;
+        }
+
+        .product-item:last-child {
+            border-bottom: none;
+        }
+
+        .product-img {
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+            object-fit: cover;
+            margin-right: 12px;
+        }
+
+        .product-name {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .product-meta {
+            color: #6c757d;
+            font-size: 0.85rem;
+        }
+
+        .ship-form {
+            margin-top: 15px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+
+        .form-section-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+
+        .no-orders {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6c757d;
+        }
+
+        .no-orders i {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            color: #adb5bd;
+        }
+
+        .batch-ship-section {
+            background: #e7f3ff;
+            border: 1px solid #b3d7ff;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .batch-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .select-all-checkbox {
+            margin-right: 10px;
+        }
+
+        .batch-action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .pagination-container {
+            margin-top: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .order-info {
+                grid-template-columns: 1fr;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .batch-controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/admin/dashboard}">
+            <i class="fas fa-flower"></i> 梦幻花坊 - 后台管理
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link" th:href="@{/admin/dashboard}">
+                <i class="fas fa-tachometer-alt me-1"></i>控制台
+            </a>
+            <a class="nav-link" th:href="@{/admin/orders}">
+                <i class="fas fa-list me-1"></i>订单管理
+            </a>
+            <a class="nav-link active" th:href="@{/admin/orders/pending-shipment-view}">
+                <i class="fas fa-truck me-1"></i>待发货
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="shipment-container">
+        <!-- 页面头部 -->
+        <div class="shipment-header">
+            <div>
+                <h3><i class="fas fa-truck me-2"></i>待发货订单管理</h3>
+                <p class="text-muted mb-0">处理已支付订单的发货操作</p>
+            </div>
+            <div class="stats-display">
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        <span class="badge bg-warning fs-6" id="pendingCount">0</span>
+                        <small class="d-block text-muted">待发货</small>
+                    </div>
+                    <button class="btn btn-outline-primary" onclick="refreshOrders()">
+                        <i class="fas fa-sync-alt me-2"></i>刷新
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量发货区域 -->
+        <div class="batch-ship-section" id="batchShipSection" style="display: none;">
+            <h5><i class="fas fa-boxes me-2"></i>批量发货</h5>
+            <div class="batch-controls">
+                <div>
+                    <input type="checkbox" id="selectAll" class="select-all-checkbox">
+                    <label for="selectAll" class="form-check-label">全选当前页</label>
+                    <span class="text-muted ms-2">已选择 <span id="selectedCount">0</span> 个订单</span>
+                </div>
+                <div class="batch-action-buttons">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="clearSelection()">
+                        <i class="fas fa-times me-2"></i>清空选择
+                    </button>
+                    <button class="btn btn-sm btn-success" onclick="showBatchShipModal()">
+                        <i class="fas fa-shipping-fast me-2"></i>批量发货
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 订单列表 -->
+        <div id="ordersList">
+            <!-- 订单卡片将动态加载 -->
+        </div>
+
+        <!-- 加载中状态 -->
+        <div id="loadingSpinner" class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-3 text-muted">正在加载待发货订单...</p>
+        </div>
+
+        <!-- 分页控件 -->
+        <div id="paginationContainer" class="pagination-container" style="display: none;">
+            <nav>
+                <ul class="pagination justify-content-center" id="pagination">
+                    <!-- 分页按钮将动态生成 -->
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- 单个订单发货模态框 -->
+<div class="modal fade" id="shipModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-shipping-fast me-2"></i>发货操作
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="order-preview mb-4">
+                    <h6>订单信息</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>订单号：</strong> <span id="modalOrderNumber"></span></p>
+                            <p class="mb-1"><strong>收货人：</strong> <span id="modalRecipientName"></span></p>
+                            <p class="mb-1"><strong>联系电话：</strong> <span id="modalRecipientPhone"></span></p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>收货地址：</strong> <span id="modalShippingAddress"></span></p>
+                            <p class="mb-1"><strong>订单金额：</strong> ¥<span id="modalTotalAmount"></span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="shipForm">
+                    <input type="hidden" id="modalOrderId">
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-truck me-2"></i>物流公司 <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="modalShippingCompany" required>
+                            <option value="">选择物流公司</option>
+                            <option value="顺丰速运">顺丰速运</option>
+                            <option value="圆通快递">圆通快递</option>
+                            <option value="申通快递">申通快递</option>
+                            <option value="中通快递">中通快递</option>
+                            <option value="韵达快递">韵达快递</option>
+                            <option value="EMS">EMS</option>
+                            <option value="京东物流">京东物流</option>
+                            <option value="德邦快递">德邦快递</option>
+                            <option value="其他">其他（手动输入）</option>
+                        </select>
+                        <div class="mt-2" id="otherCompanyContainer" style="display: none;">
+                            <input type="text" class="form-control" id="otherCompany"
+                                   placeholder="请输入物流公司名称">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-barcode me-2"></i>物流单号 <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="modalShippingNumber"
+                               placeholder="请输入物流单号" required>
+                        <div class="form-text">
+                            请准确填写物流单号，方便用户查询物流信息
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        发货后订单状态将变为"已发货"，用户可以确认收货
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitShipment()">
+                    <i class="fas fa-check me-2"></i>确认发货
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量发货模态框 -->
+<div class="modal fade" id="batchShipModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-boxes me-2"></i>批量发货
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>您选择了 <span id="batchOrderCount">0</span> 个订单进行批量发货</p>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">物流公司 <span class="text-danger">*</span></label>
+                    <select class="form-select" id="batchShippingCompany" required>
+                        <option value="">选择物流公司</option>
+                        <option value="顺丰速运">顺丰速运</option>
+                        <option value="圆通快递">圆通快递</option>
+                        <option value="申通快递">申通快递</option>
+                        <option value="中通快递">中通快递</option>
+                        <option value="韵达快递">韵达快递</option>
+                        <option value="EMS">EMS</option>
+                        <option value="京东物流">京东物流</option>
+                        <option value="德邦快递">德邦快递</option>
+                    </select>
+                </div>
+
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    注意：批量发货将使用相同的物流公司和相同的物流单号前缀
+                </div>
+
+                <div id="batchOrderList" class="mt-3">
+                    <!-- 订单列表将动态生成 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-success" onclick="submitBatchShipment()">
+                    <i class="fas fa-shipping-fast me-2"></i>确认批量发货
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/bootstrap.bundle.min.js}"></script>
+<script th:src="@{/js/datatables.min.js}"></script>
+<script>
+    let currentPage = 1;
+    let pageSize = 10;
+    let totalPages = 0;
+    let totalCount = 0;
+    let selectedOrders = new Set();
+
+    // 页面加载
+    document.addEventListener('DOMContentLoaded', function() {
+        loadPendingShipmentOrders();
+
+        // 监听物流公司选择变化
+        const companySelect = document.getElementById('modalShippingCompany');
+        if (companySelect) {
+            companySelect.addEventListener('change', function() {
+                const otherContainer = document.getElementById('otherCompanyContainer');
+                otherContainer.style.display = this.value === '其他' ? 'block' : 'none';
+                if (this.value !== '其他') {
+                    document.getElementById('otherCompany').value = '';
+                }
+            });
+        }
+    });
+
+    // 加载待发货订单
+    async function loadPendingShipmentOrders(page = 1) {
+        currentPage = page;
+
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const ordersList = document.getElementById('ordersList');
+        const paginationContainer = document.getElementById('paginationContainer');
+
+        loadingSpinner.style.display = 'block';
+        ordersList.innerHTML = '';
+        paginationContainer.style.display = 'none';
+
+        try {
+            const response = await fetch(`/admin/orders/pending-shipment/list?page=${page}&size=${pageSize}`);
+            const data = await response.json();
+
+            if (data.success) {
+                const orders = data.orders || [];
+                totalCount = data.totalCount || 0;
+                totalPages = data.totalPages || 0;
+
+                // 更新统计
+                updateStatistics(orders.length, totalCount);
+
+                if (orders.length > 0) {
+                    // 渲染订单列表
+                    renderOrders(orders);
+                    // 渲染分页
+                    renderPagination();
+                    // 显示批量发货区域
+                    document.getElementById('batchShipSection').style.display = 'block';
+                } else {
+                    showNoOrders();
+                }
+            } else {
+                throw new Error(data.message || '加载失败');
+            }
+        } catch (error) {
+            console.error('加载待发货订单失败:', error);
+            ordersList.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    加载订单失败: ${error.message}
+                </div>
+            `;
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    }
+
+    // 更新统计信息
+    function updateStatistics(currentPageCount, totalCount) {
+        document.getElementById('pendingCount').textContent = totalCount;
+    }
+
+    // 渲染订单列表
+    function renderOrders(orders) {
+        const ordersList = document.getElementById('ordersList');
+        ordersList.innerHTML = '';
+
+        orders.forEach((order, index) => {
+            const orderCard = createOrderCard(order);
+            ordersList.appendChild(orderCard);
+        });
+    }
+
+    // 创建订单卡片
+    function createOrderCard(order) {
+        const card = document.createElement('div');
+        card.className = 'order-card pending';
+        card.setAttribute('data-order-id', order.id);
+
+        // 格式化金额
+        const totalAmount = order.totalAmount ? order.totalAmount.toFixed(2) : '0.00';
+        const createdTime = new Date(order.createdTime).toLocaleString('zh-CN');
+
+        // 商品列表HTML
+        let productsHtml = '';
+        if (order.orderItems && order.orderItems.length > 0) {
+            order.orderItems.forEach(item => {
+                const itemTotal = (item.unitPrice * item.quantity).toFixed(2);
+                productsHtml += `
+                    <div class="product-item">
+                        <img src="${item.flowerImage || '/images/default-flower.jpg'}"
+                             alt="${item.flowerName}" class="product-img">
+                        <div class="flex-grow-1">
+                            <div class="product-name">${item.flowerName}</div>
+                            <div class="product-meta">
+                                单价: ¥${item.unitPrice?.toFixed(2) || '0.00'} |
+                                数量: ${item.quantity || 0}件 |
+                                小计: ¥${itemTotal}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        card.innerHTML = `
+            <div class="order-header">
+                <div class="d-flex align-items-center">
+                    <input type="checkbox" class="form-check-input me-3 order-checkbox"
+                           id="order_${order.id}"
+                           onchange="toggleOrderSelection(${order.id})">
+                    <div>
+                        <div class="order-number">
+                            <i class="fas fa-file-invoice me-2"></i>${order.orderNumber}
+                        </div>
+                        <div class="order-time">
+                            <i class="far fa-clock me-1"></i>${createdTime}
+                        </div>
+                    </div>
+                </div>
+                <span class="badge bg-warning">待发货</span>
+            </div>
+
+            <div class="order-info">
+                <div class="info-item">
+                    <span class="info-label">收货人</span>
+                    <span class="info-value">${order.recipientName || '未填写'}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">联系电话</span>
+                    <span class="info-value">${order.recipientPhone || '未填写'}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">订单金额</span>
+                    <span class="info-value">¥${totalAmount}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">支付方式</span>
+                    <span class="info-value">${order.paymentMethod || '未支付'}</span>
+                </div>
+            </div>
+
+            <div class="products-section">
+                <h6>商品清单</h6>
+                <div class="product-list">
+                    ${productsHtml}
+                </div>
+            </div>
+
+            <div class="ship-form">
+                <div class="form-section-title">发货信息填写</div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">物流公司</label>
+                        <input type="text" class="form-control"
+                               id="company_${order.id}"
+                               placeholder="如：顺丰速运、圆通快递">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">物流单号</label>
+                        <input type="text" class="form-control"
+                               id="number_${order.id}"
+                               placeholder="输入物流单号">
+                    </div>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="showShipModal(${order.id})">
+                        <i class="fas fa-check me-2"></i>确认发货
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="viewOrderDetail(${order.id})">
+                        <i class="fas fa-eye me-2"></i>查看详情
+                    </button>
+                </div>
+            </div>
+        `;
+
+        return card;
+    }
+
+    // 渲染分页
+    function renderPagination() {
+        const paginationContainer = document.getElementById('paginationContainer');
+        const paginationUl = document.getElementById('pagination');
+
+        if (totalPages <= 1) {
+            paginationContainer.style.display = 'none';
+            return;
+        }
+
+        paginationContainer.style.display = 'block';
+        paginationUl.innerHTML = '';
+
+        // 上一页按钮
+        const prevLi = document.createElement('li');
+        prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+        prevLi.innerHTML = `
+            <a class="page-link" href="javascript:void(0)"
+               onclick="loadPendingShipmentOrders(${currentPage - 1})">
+                <i class="fas fa-chevron-left"></i>
+            </a>
+        `;
+        paginationUl.appendChild(prevLi);
+
+        // 页码按钮
+        const startPage = Math.max(1, currentPage - 2);
+        const endPage = Math.min(totalPages, currentPage + 2);
+
+        for (let i = startPage; i <= endPage; i++) {
+            const pageLi = document.createElement('li');
+            pageLi.className = `page-item ${i === currentPage ? 'active' : ''}`;
+            pageLi.innerHTML = `
+                <a class="page-link" href="javascript:void(0)"
+                   onclick="loadPendingShipmentOrders(${i})">${i}</a>
+            `;
+            paginationUl.appendChild(pageLi);
+        }
+
+        // 下一页按钮
+        const nextLi = document.createElement('li');
+        nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+        nextLi.innerHTML = `
+            <a class="page-link" href="javascript:void(0)"
+               onclick="loadPendingShipmentOrders(${currentPage + 1})">
+                <i class="fas fa-chevron-right"></i>
+            </a>
+        `;
+        paginationUl.appendChild(nextLi);
+    }
+
+    // 显示无订单提示
+    function showNoOrders() {
+        const ordersList = document.getElementById('ordersList');
+        ordersList.innerHTML = `
+            <div class="no-orders">
+                <i class="fas fa-check-circle"></i>
+                <h4 class="mt-3">没有待发货的订单</h4>
+                <p class="text-muted">所有已支付的订单都已发货</p>
+                <button class="btn btn-outline-primary mt-3" onclick="window.location.href='/admin/orders'">
+                    <i class="fas fa-list me-2"></i>查看所有订单
+                </button>
+            </div>
+        `;
+        document.getElementById('batchShipSection').style.display = 'none';
+    }
+
+    // 显示发货模态框
+    async function showShipModal(orderId) {
+        try {
+            // 获取订单详情
+            const response = await fetch(`/admin/orders/${orderId}/detail`);
+            const data = await response.json();
+
+            if (data.success) {
+                const order = data.order;
+
+                // 填充模态框内容
+                document.getElementById('modalOrderId').value = order.id;
+                document.getElementById('modalOrderNumber').textContent = order.orderNumber;
+                document.getElementById('modalRecipientName').textContent = order.recipientName || '未填写';
+                document.getElementById('modalRecipientPhone').textContent = order.recipientPhone || '未填写';
+                document.getElementById('modalShippingAddress').textContent = order.shippingAddress || '未填写';
+                document.getElementById('modalTotalAmount').textContent = order.totalAmount ? order.totalAmount.toFixed(2) : '0.00';
+
+                // 显示模态框
+                const modal = new bootstrap.Modal(document.getElementById('shipModal'));
+                modal.show();
+            } else {
+                throw new Error(data.message || '获取订单详情失败');
+            }
+        } catch (error) {
+            console.error('获取订单详情失败:', error);
+            alert('获取订单详情失败: ' + error.message);
+        }
+    }
+
+    // 提交发货
+    async function submitShipment() {
+        const orderId = document.getElementById('modalOrderId').value;
+        let shippingCompany = document.getElementById('modalShippingCompany').value;
+        const shippingNumber = document.getElementById('modalShippingNumber').value.trim();
+
+        if (shippingCompany === '其他') {
+            shippingCompany = document.getElementById('otherCompany').value.trim();
+        }
+
+        if (!shippingCompany) {
+            alert('请输入物流公司');
+            return;
+        }
+
+        if (!shippingNumber) {
+            alert('请输入物流单号');
+            return;
+        }
+
+        if (!confirm('确认要发货此订单吗？发货后订单状态将变为"已发货"，用户可以确认收货。')) {
+            return;
+        }
+
+        const submitBtn = document.querySelector('#shipModal .btn-primary');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        submitBtn.disabled = true;
+
+        try {
+            // 发货请求
+            const response = await fetch(`/admin/orders/${orderId}/ship-with-info`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    shippingCompany: shippingCompany,
+                    shippingNumber: shippingNumber
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                alert('发货成功！');
+                // 关闭模态框
+                const modal = bootstrap.Modal.getInstance(document.getElementById('shipModal'));
+                modal.hide();
+                // 刷新订单列表
+                loadPendingShipmentOrders(currentPage);
+            } else {
+                throw new Error(data.message || '发货失败');
+            }
+        } catch (error) {
+            console.error('发货失败:', error);
+            alert('发货失败: ' + error.message);
+        } finally {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    }
+
+    // 查看订单详情
+    function viewOrderDetail(orderId) {
+        window.open(`/order/detail/${orderId}`, '_blank');
+    }
+
+    // 刷新订单列表
+    function refreshOrders() {
+        loadPendingShipmentOrders(currentPage);
+        selectedOrders.clear();
+        updateSelectedCount();
+    }
+
+    // 切换订单选择
+    function toggleOrderSelection(orderId) {
+        const checkbox = document.getElementById(`order_${orderId}`);
+
+        if (checkbox.checked) {
+            selectedOrders.add(orderId);
+        } else {
+            selectedOrders.delete(orderId);
+        }
+
+        updateSelectedCount();
+        updateSelectAllCheckbox();
+    }
+
+    // 更新选择数量
+    function updateSelectedCount() {
+        document.getElementById('selectedCount').textContent = selectedOrders.size;
+
+        if (selectedOrders.size > 0) {
+            document.getElementById('batchShipSection').style.display = 'block';
+        }
+    }
+
+    // 更新全选复选框
+    function updateSelectAllCheckbox() {
+        const selectAll = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.order-checkbox');
+
+        const allChecked = checkboxes.length > 0 &&
+            Array.from(checkboxes).every(cb => cb.checked);
+
+        selectAll.checked = allChecked;
+    }
+
+    // 全选/取消全选
+    document.getElementById('selectAll').addEventListener('change', function(e) {
+        const checkboxes = document.querySelectorAll('.order-checkbox');
+
+        checkboxes.forEach(checkbox => {
+            const orderId = checkbox.id.replace('order_', '');
+            checkbox.checked = e.target.checked;
+
+            if (e.target.checked) {
+                selectedOrders.add(parseInt(orderId));
+            } else {
+                selectedOrders.delete(parseInt(orderId));
+            }
+        });
+
+        updateSelectedCount();
+    });
+
+    // 清空选择
+    function clearSelection() {
+        selectedOrders.clear();
+        const checkboxes = document.querySelectorAll('.order-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        updateSelectedCount();
+        updateSelectAllCheckbox();
+    }
+
+    // 显示批量发货模态框
+    function showBatchShipModal() {
+        if (selectedOrders.size === 0) {
+            alert('请先选择要发货的订单');
+            return;
+        }
+
+        document.getElementById('batchOrderCount').textContent = selectedOrders.size;
+
+        // 填充订单列表
+        const orderListDiv = document.getElementById('batchOrderList');
+        orderListDiv.innerHTML = `
+            <div class="list-group">
+                ${Array.from(selectedOrders).map(orderId => `
+                    <div class="list-group-item">
+                        <i class="fas fa-file-invoice me-2"></i>订单ID: ${orderId}
+                    </div>
+                `).join('')}
+            </div>
+        `;
+
+        const modal = new bootstrap.Modal(document.getElementById('batchShipModal'));
+        modal.show();
+    }
+
+    // 提交批量发货
+    async function submitBatchShipment() {
+        const shippingCompany = document.getElementById('batchShippingCompany').value;
+
+        if (!shippingCompany) {
+            alert('请选择物流公司');
+            return;
+        }
+
+        if (!confirm(`确认要对选中的 ${selectedOrders.size} 个订单进行批量发货吗？`)) {
+            return;
+        }
+
+        const submitBtn = document.querySelector('#batchShipModal .btn-success');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        submitBtn.disabled = true;
+
+        try {
+            const shipmentList = Array.from(selectedOrders).map(orderId => {
+                // 生成唯一的物流单号（订单ID + 时间戳）
+                const timestamp = Date.now();
+                const shippingNumber = `SF${orderId}${timestamp.toString().slice(-6)}`;
+
+                return {
+                    orderId: orderId,
+                    shippingCompany: shippingCompany,
+                    shippingNumber: shippingNumber
+                };
+            });
+
+            // 批量发货请求
+            const response = await fetch('/admin/orders/batch-ship', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(shipmentList)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`批量发货完成！\n成功: ${data.successCount} 个，失败: ${data.failCount} 个`);
+
+                if (data.failMessages && data.failMessages.length > 0) {
+                    console.log('失败详情:', data.failMessages);
+                }
+
+                // 关闭模态框
+                const modal = bootstrap.Modal.getInstance(document.getElementById('batchShipModal'));
+                modal.hide();
+
+                // 刷新订单列表
+                loadPendingShipmentOrders(currentPage);
+                selectedOrders.clear();
+                updateSelectedCount();
+            } else {
+                throw new Error(data.message || '批量发货失败');
+            }
+        } catch (error) {
+            console.error('批量发货失败:', error);
+            alert('批量发货失败: ' + error.message);
+        } finally {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>

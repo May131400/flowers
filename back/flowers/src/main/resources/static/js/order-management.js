@@ -1,4 +1,5 @@
 // 订单管理页面JavaScript
+let autoRefreshInterval = null;
 document.addEventListener('DOMContentLoaded', function () {
     // 初始化变量
     let currentPage = 1;
@@ -16,9 +17,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let orderStatusWebSocket = null;
     let orderStatusUpdateCallbacks = new Map();
 
+
     // 全局变量
     let currentOrderId = null;
     let currentOrderNumber = '';
+    let autoRefreshInterval = null;
 
     // 合并的状态映射（包含支付状态）
     const combinedStatusMap = {
@@ -161,6 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 初始化页面
     function initPage() {
+        autoRefreshInterval = null;
         setupStatCardsHeader();
         loadAllStats();
         loadOrders();
@@ -171,6 +175,7 @@ document.addEventListener('DOMContentLoaded', function () {
         setupStatsEventListeners();
         setupAutoRefresh();
         setupOrderStatusPolling(); // 添加轮询检查
+        setupAutoRefresh();
     }
 
     // 移除WebSocket相关函数，添加轮询函数
@@ -273,17 +278,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // 设置自动刷新
-    let autoRefreshInterval = null;
     function setupAutoRefresh() {
-        const manualRefreshBtn = document.getElementById('manualRefreshStatsBtn');
-        const refreshIntervalItems = document.querySelectorAll('#refreshIntervalDropdown + .dropdown-menu .dropdown-item');
-
         // 手动刷新按钮
-        manualRefreshBtn.addEventListener('click', function() {
-            refreshAllStats();
-        });
+        const manualRefreshBtn = document.getElementById('manualRefreshStatsBtn');
+        if (manualRefreshBtn) {
+            manualRefreshBtn.addEventListener('click', function() {
+                refreshAllStats();
+            });
+        }
 
         // 自动刷新间隔设置
+        const refreshIntervalItems = document.querySelectorAll('#refreshIntervalDropdown + .dropdown-menu .dropdown-item');
         refreshIntervalItems.forEach(item => {
             item.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -304,7 +309,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 } else if (interval === 600) {
                     text = '10分钟';
                 }
-                dropdownBtn.innerHTML = `<i class="fas fa-clock me-1"></i>${text}`;
+                if (dropdownBtn) {
+                    dropdownBtn.innerHTML = `<i class="fas fa-clock me-1"></i>${text}`;
+                }
             });
         });
 
@@ -1377,10 +1384,38 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 显示发货确认模态框
+    // 显示模态框
     function showShipConfirmModal() {
         document.getElementById('shipOrderNumber').textContent = currentOrderNumber;
-        const modal = new bootstrap.Modal(document.getElementById('shipConfirmModal'));
+
+        // 获取模态框元素
+        const modalElement = document.getElementById('shipConfirmModal');
+
+        // 移除可能导致问题的aria-hidden属性
+        modalElement.removeAttribute('aria-hidden');
+
+        // 显示模态框
+        const modal = new bootstrap.Modal(modalElement, {
+            backdrop: 'static',
+            keyboard: true
+        });
+
+        // 监听模态框事件
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            // 模态框关闭后清理
+            this.style.display = 'none';
+            this.setAttribute('aria-hidden', 'true');
+        });
+
+        modalElement.addEventListener('shown.bs.modal', function () {
+            // 模态框显示时设置正确属性
+            this.setAttribute('aria-hidden', 'false');
+            // 设置焦点到确认按钮
+            setTimeout(() => {
+                document.getElementById('confirmShipBtn').focus();
+            }, 100);
+        });
+
         modal.show();
     }
 
@@ -1418,36 +1453,31 @@ document.addEventListener('DOMContentLoaded', function () {
         showModalLoading('shipConfirmModal');
 
         try {
-            const response = await fetch(`/admin/orders/${currentOrderId}/ship`, {
+            const result = await handleApiCall(`/admin/orders/${currentOrderId}/ship`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
+                body: JSON.stringify({})
             });
 
-            if (!response.ok) throw new Error('发货失败');
-
-            const data = await response.json();
-            hideModalLoading('shipConfirmModal');
-
-            if (data.success) {
+            if (result && result.success) {
                 showAlert('订单发货成功', 'success');
-                closeModal('shipConfirmModal');
 
-                // 立即刷新页面数据
-                await Promise.all([
-                    loadOrders(currentPage),
-                    loadAllStats()
-                ]);
+                // 关闭所有模态框
+                closeAllModals();
 
-                showAlert('页面已刷新', 'info');
+                // 延迟刷新确保模态框完全关闭
+                setTimeout(() => {
+                    loadOrders(currentPage);
+                    loadAllStats();
+                }, 300);
+
             } else {
-                showAlert('发货失败: ' + data.message, 'danger');
+                throw new Error(result?.message || '发货失败');
             }
         } catch (error) {
+            console.error('发货失败:', error);
+            showAlert(`发货失败: ${error.message}`, 'danger');
+        } finally {
             hideModalLoading('shipConfirmModal');
-            console.error('Error shipping order:', error);
-            showAlert('发货失败，请检查网络连接', 'danger');
         }
     }
 
@@ -1683,7 +1713,14 @@ document.addEventListener('DOMContentLoaded', function () {
         // 发货确认按钮
         const confirmShipBtn = document.getElementById('confirmShipBtn');
         if (confirmShipBtn) {
-            confirmShipBtn.addEventListener('click', shipOrder);
+            // 移除旧的事件监听器
+            confirmShipBtn.removeEventListener('click', shipOrder);
+            // 添加新的事件监听器
+            confirmShipBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                shipOrder();
+            });
         }
 
         // 确认收货按钮
@@ -2065,7 +2102,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-// 获取状态文本
+    // 获取状态文本
     function getStatusText(status) {
         const statusMap = {
             'pending': '待支付',
@@ -2076,5 +2113,55 @@ document.addEventListener('DOMContentLoaded', function () {
             'cancelled': '已取消'
         };
         return statusMap[status] || status;
+    }
+
+    // 通用API错误处理
+    async function handleApiCall(url, options = {}) {
+        try {
+            const defaultOptions = {
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                }
+            };
+
+            const mergedOptions = { ...defaultOptions, ...options };
+
+            const response = await fetch(url, mergedOptions);
+
+            // 检查响应状态
+            if (!response.ok) {
+                if (response.status === 401) {
+                    // 未授权，重定向到登录
+                    window.location.href = '/login';
+                    return null;
+                }
+
+                const errorText = await response.text();
+                throw new Error(`HTTP ${response.status}: ${errorText}`);
+            }
+
+            return await response.json();
+        } catch (error) {
+            console.error(`API调用失败 (${url}):`, error);
+            throw error;
+        }
+    }
+
+    // 关闭所有打开的模态框
+    function closeAllModals() {
+        // 关闭所有Bootstrap模态框
+        document.querySelectorAll('.modal.show').forEach(modal => {
+            const bsModal = bootstrap.Modal.getInstance(modal);
+            if (bsModal) {
+                bsModal.hide();
+            }
+        });
+
+        // 清理模态框背景
+        document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.overflow = '';
+        document.body.style.paddingRight = '';
     }
 });

@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,15 +23,21 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Controller
 @RequestMapping("/admin/orders")
 public class AdminOrderController {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminOrderController.class);
+
+    // 订单状态常量
+    private static final String STATUS_PENDING = "pending";
+    private static final String STATUS_PAID = "paid";
+    private static final String STATUS_SHIPPED = "shipped";
+    private static final String STATUS_RECEIVED = "received";
+    private static final String STATUS_COMPLETED = "completed";
+    private static final String STATUS_CANCELLED = "cancelled";
 
     @Autowired
     private OrderService orderService;
@@ -189,13 +196,14 @@ public class AdminOrderController {
         }
     }
 
+
     /**
-     * 管理员发货订单
+     * 批量发货（多个订单）
      */
-    @PostMapping("/{orderId}/ship")
+    @PostMapping("/batch-ship")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> shipOrder(
-            @PathVariable Long orderId,
+    public ResponseEntity<Map<String, Object>> batchShipOrders(
+            @RequestBody List<Map<String, Object>> shipmentList,
             HttpSession session) {
 
         if (!checkAdminPermission(session)) {
@@ -206,21 +214,54 @@ public class AdminOrderController {
         }
 
         try {
-            orderService.shipOrder(orderId);
+            int successCount = 0;
+            int failCount = 0;
+            List<String> failMessages = new ArrayList<>();
+
+            for (Map<String, Object> shipment : shipmentList) {
+                try {
+                    Long orderId = Long.valueOf(shipment.get("orderId").toString());
+                    String shippingCompany = shipment.get("shippingCompany").toString();
+                    String shippingNumber = shipment.get("shippingNumber").toString();
+
+                    orderService.shipOrder(orderId, shippingCompany, shippingNumber);
+                    successCount++;
+
+                    logger.info("批量发货成功 - 订单ID: {}, 物流公司: {}, 物流单号: {}",
+                            orderId, shippingCompany, shippingNumber);
+                } catch (Exception e) {
+                    failCount++;
+                    failMessages.add("订单 " + shipment.get("orderId") + ": " + e.getMessage());
+                    logger.error("批量发货失败 - 订单ID: {}", shipment.get("orderId"), e);
+                }
+            }
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("message", "订单发货成功");
+            response.put("total", shipmentList.size());
+            response.put("successCount", successCount);
+            response.put("failCount", failCount);
 
-            logger.info("管理员 {} 发货订单，订单ID: {}",
-                    getCurrentAdmin(session).getUsername(), orderId);
+            if (failCount == 0) {
+                response.put("message", String.format("批量发货完成，成功 %d 个订单", successCount));
+            } else if (successCount > 0) {
+                response.put("message", String.format("批量发货完成，成功 %d 个订单，失败 %d 个订单", successCount, failCount));
+                response.put("failMessages", failMessages);
+            } else {
+                response.put("message", "批量发货全部失败");
+                response.put("failMessages", failMessages);
+                response.put("success", false);
+            }
+
+            logger.info("管理员 {} 批量发货完成 - 总数: {}, 成功: {}, 失败: {}",
+                    getCurrentAdmin(session).getUsername(), shipmentList.size(), successCount, failCount);
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            logger.error("发货订单失败", e);
+            logger.error("批量发货失败", e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
-            response.put("message", "发货失败: " + e.getMessage());
+            response.put("message", "批量发货失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -543,7 +584,20 @@ public class AdminOrderController {
         try {
             // 获取筛选后的订单数据
             Map<String, Object> orderData = orderService.getAllOrdersWithPagination(status, keyword, 1, Integer.MAX_VALUE);
-            List<Order> orders = (List<Order>) orderData.get("orders");
+
+            // 修复这里的类型转换，添加类型检查和转换
+            Object ordersObj = orderData.get("orders");
+            List<Order> orders = new ArrayList<>();
+
+            if (ordersObj instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<?> list = (List<?>) ordersObj;
+                for (Object obj : list) {
+                    if (obj instanceof Order) {
+                        orders.add((Order) obj);
+                    }
+                }
+            }
 
             // 设置响应头
             response.setContentType("text/csv");
@@ -622,4 +676,155 @@ public class AdminOrderController {
             return ResponseEntity.badRequest().body(response);
         }
     }
+
+    /**
+     * 待发货订单管理页面
+     */
+    @GetMapping("/pending-shipment")
+    public String pendingShipmentView(HttpSession session, Model model) {
+        if (!checkAdminPermission(session)) {
+            return "redirect:/login?role=admin&error=请以管理员身份登录";
+        }
+
+        User admin = getCurrentAdmin(session);
+        model.addAttribute("admin", admin);
+        return "admin/order-shipment";
+    }
+
+    /**
+     * 管理员发货订单（带物流信息）
+     */
+    @PostMapping("/{orderId}/ship-with-info")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> shipOrderWithInfo(
+            @PathVariable Long orderId,
+            @RequestBody Map<String, String> request,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限操作");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            String shippingCompany = request.get("shippingCompany");
+            String shippingNumber = request.get("shippingNumber");
+
+            if (shippingCompany == null || shippingCompany.trim().isEmpty()) {
+                throw new RuntimeException("请输入物流公司");
+            }
+
+            if (shippingNumber == null || shippingNumber.trim().isEmpty()) {
+                throw new RuntimeException("请输入物流单号");
+            }
+
+            // 调用新的发货方法，带物流信息
+            orderService.shipOrder(orderId, shippingCompany, shippingNumber);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "订单发货成功");
+
+            logger.info("管理员 {} 发货订单成功，订单ID: {}, 物流公司: {}, 物流单号: {}",
+                    getCurrentAdmin(session).getUsername(), orderId, shippingCompany, shippingNumber);
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("发货订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "发货失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 获取待发货订单列表
+     */
+    @GetMapping("/pending-shipment/list")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getPendingShipmentOrdersList(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限访问");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            Map<String, Object> orderData = orderService.getPendingShipmentOrders(page, size);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("orders", orderData.get("orders"));
+            response.put("totalCount", orderData.get("totalCount"));
+            response.put("totalPages", orderData.get("totalPages"));
+            response.put("currentPage", page);
+            response.put("pageSize", size);
+
+            logger.info("管理员 {} 查看待发货订单列表，页码: {}, 大小: {}",
+                    getCurrentAdmin(session).getUsername(), page, size);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("获取待发货订单列表失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "获取待发货订单列表失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 管理员发货订单（简化版，默认物流信息）
+     */
+    @PostMapping("/{orderId}/ship")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> shipOrder(
+            @PathVariable Long orderId,
+            HttpSession session) {
+
+        if (!checkAdminPermission(session)) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "无权限操作");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        try {
+            // 调用发货方法，使用默认物流信息
+            orderService.shipOrder(orderId, "默认快递", generateTrackingNumber());
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "订单发货成功");
+
+            logger.info("管理员 {} 发货订单成功（简化版），订单ID: {}",
+                    getCurrentAdmin(session).getUsername(), orderId);
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("发货订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "发货失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 生成物流单号
+     */
+    private String generateTrackingNumber() {
+        return "EX" + System.currentTimeMillis() + String.format("%04d", new Random().nextInt(10000));
+    }
+
 }

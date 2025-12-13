@@ -137,6 +137,13 @@ public class OrderController {
         try {
             Order order = orderService.getOrderDetail(id);
 
+            // 添加调试信息
+            logger.info("=== 订单详情调试 ===");
+            logger.info("订单ID: {}, 订单号: {}", order.getId(), order.getOrderNumber());
+            logger.info("主状态: {}", order.getStatus());
+            logger.info("支付状态: {}", order.getPaymentStatus());
+            logger.info("支付方式: {}", order.getPaymentMethod());
+
             if (!order.getUserId().equals(user.getId())) {
                 return "redirect:/order/list";
             }
@@ -152,8 +159,21 @@ public class OrderController {
                 logger.info("修复预订单ID显示 - 订单ID: {}, 新预订单ID: {}", id, newPreorderId);
             }
 
-            // 获取订单的评价
+            // ★★★★ 获取订单的评价（包含图片） ★★★★
             List<Review> reviews = reviewService.getReviewsByOrderId(id);
+
+            // 调试评价和图片信息
+            logger.info("订单 {} 的评价记录数: {}", id, reviews.size());
+            for (Review review : reviews) {
+                logger.info("评价 ID: {}, 商品名: {}, 评分: {}, 图片数量: {}",
+                        review.getId(), review.getFlowerName(), review.getRating(),
+                        review.getImages() != null ? review.getImages().size() : 0);
+                if (review.getImages() != null && !review.getImages().isEmpty()) {
+                    for (int i = 0; i < review.getImages().size(); i++) {
+                        logger.info("  图片 {}: {}", i + 1, review.getImages().get(i));
+                    }
+                }
+            }
 
             // 检查预订单是否可以确认收货
             boolean canConfirmReceipt = true;
@@ -161,19 +181,24 @@ public class OrderController {
                 canConfirmReceipt = orderService.canConfirmReservationOrder(order);
             }
 
+            // 检查订单是否已评价
+            boolean hasReviewed = reviewService.hasUserReviewedOrder(user.getId(), id);
+
             model.addAttribute("order", order);
             model.addAttribute("reviews", reviews);
             model.addAttribute("reservations", reservations);
             model.addAttribute("canConfirmReceipt", canConfirmReceipt);
+            model.addAttribute("hasReviewed", hasReviewed);
 
             // 调试信息
-            logger.info("订单详情 - 订单ID: {}, 预订单ID: {}, 备注: {}, 预订记录数: {}",
-                    order.getId(), order.getPreorderId(), order.getNote(), reservations.size());
+            logger.info("订单详情 - 订单ID: {}, 预订单ID: {}, 备注: {}, 预订记录数: {}, 评价数: {}",
+                    order.getId(), order.getPreorderId(), order.getNote(),
+                    reservations.size(), reviews.size());
 
             return "order-detail";
 
         } catch (Exception e) {
-            logger.error("获取订单详情失败: {}", e.getMessage());
+            logger.error("获取订单详情失败: {}", e.getMessage(), e);
             return "redirect:/order/list";
         }
     }
@@ -446,18 +471,73 @@ public class OrderController {
                 }
             }
 
-            orderService.updateOrderStatus(orderId, "已完成");
+            // 关键修改：更新为中文状态 "已收货"
+            orderService.updateOrderStatus(orderId, "已收货");
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "确认收货成功");
+
+            logger.info("用户 {} 确认收货，订单ID: {}", user.getUsername(), orderId);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("确认收货失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+
+    /**
+     * 完成订单（从已收货到已完成）
+     */
+    @PostMapping("/completeOrder")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> markOrderCompleted(
+            @RequestBody Map<String, Long> request, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            Long orderId = request.get("orderId");
+            Order order = orderService.getOrderDetail(orderId);
+
+            if (!order.getUserId().equals(user.getId())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "无权操作此订单");
+                return ResponseEntity.status(403).body(response);
+            }
+
+            // 检查订单状态是否可以完成
+            if (!"received".equalsIgnoreCase(order.getStatus())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "只有已收货的订单可以完成");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 从 received -> completed
+            orderService.updateOrderStatus(orderId, "completed");
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "订单已完成");
 
-            logger.info("用户 {} 确认收货，订单ID: {}",
+            logger.info("用户 {} 完成订单，订单ID: {}",
                     user.getUsername(), orderId);
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            logger.error("确认收货失败", e);
+            logger.error("完成订单失败", e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", e.getMessage());
@@ -659,26 +739,6 @@ public class OrderController {
     }
 
     /**
-     * 快速测试预订订单创建
-     */
-    @GetMapping("/quick-test")
-    @ResponseBody
-    public Map<String, Object> quickTest(HttpSession session) {
-        Map<String, Object> result = new HashMap<>();
-        try {
-            logger.info("🎯 用户请求快速测试");
-            orderService.quickTestReservationOrder();
-            result.put("success", true);
-            result.put("message", "快速测试完成，请查看控制台日志");
-        } catch (Exception e) {
-            logger.error("快速测试失败", e);
-            result.put("success", false);
-            result.put("message", "测试失败: " + e.getMessage());
-        }
-        return result;
-    }
-
-    /**
      * 评价预订订单的API
      */
     @PostMapping("/{orderId}/review-reservation")
@@ -831,5 +891,82 @@ public class OrderController {
     @ModelAttribute
     public void addOrderServiceToModel(Model model) {
         model.addAttribute("orderService", orderService);
+    }
+
+    /**
+     * 用户确认收货
+     */
+    @PostMapping("/receive")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> receiveOrder(
+            @RequestBody Map<String, Object> request,
+            HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            Long orderId = Long.valueOf(request.get("orderId").toString());
+            orderService.confirmReceipt(orderId, user.getId());
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "确认收货成功");
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "确认收货失败");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    // 评价订单详情页
+    @GetMapping("/review/create/{orderId}")
+    public String createReviewPage(@PathVariable Long orderId, Model model, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            return "redirect:/user/login";
+        }
+
+        try {
+            Order order = orderService.getOrderDetail(orderId);
+
+            // 检查订单是否属于该用户
+            if (!order.getUserId().equals(user.getId())) {
+                return "redirect:/order/list";
+            }
+
+            // 检查订单状态是否可以评价
+            if (!orderValidationService.canReviewOrder(order)) {
+                return "redirect:/order/detail/" + orderId;
+            }
+
+            // 检查是否已经评价过
+            if (reviewService.hasUserReviewedOrder(user.getId(), orderId)) {
+                return "redirect:/order/detail/" + orderId;
+            }
+
+            model.addAttribute("order", order);
+            model.addAttribute("orderId", orderId);
+
+            return "review-create";
+
+        } catch (Exception e) {
+            logger.error("进入评价页面失败", e);
+            return "redirect:/order/list";
+        }
     }
 }

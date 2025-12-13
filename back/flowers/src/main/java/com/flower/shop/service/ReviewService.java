@@ -65,7 +65,7 @@ public class ReviewService {
     private OrderValidationService orderValidationService;
 
     /**
-     * 提交评价（支持批量评价）
+     * 提交评价
      */
     @Transactional
     public void submitReview(Long userId, ReviewRequest request) {
@@ -74,18 +74,6 @@ public class ReviewService {
 
         logger.info("开始提交评价 - 用户ID: {}, 订单ID: {}, 评价项数量: {}",
                 userId, orderId, reviewItems != null ? reviewItems.size() : 0);
-
-        // 详细日志记录接收到的数据
-        if (reviewItems != null) {
-            for (int i = 0; i < reviewItems.size(); i++) {
-                ReviewRequest.ReviewItem item = reviewItems.get(i);
-                logger.info("评价项 {} - 商品ID: {}, 商品名: {}, 评分: {}, 内容长度: {}, 图片数量: {}",
-                        i + 1, item.getFlowerId(), item.getFlowerName(),
-                        item.getRating(),
-                        item.getContent() != null ? item.getContent().length() : 0,
-                        item.getImages() != null ? item.getImages().size() : 0);
-            }
-        }
 
         // 验证请求数据
         if (orderId == null) {
@@ -105,15 +93,16 @@ public class ReviewService {
 
         Order order = orderOpt.get();
 
-        // 验证订单权限和状态
+        // 验证订单权限
         if (!order.getUserId().equals(userId)) {
             throw new RuntimeException("无权评价此订单");
         }
 
-        // 检查订单状态是否可以评价
-        if (!orderValidationService.canReviewOrder(order)) {
-            throw new RuntimeException("只能评价已完成的订单");
-        }
+        // ★★★★ 更新订单状态为"已评价" ★★★★
+        order.setStatus("已评价");
+        order.setUpdatedTime(LocalDateTime.now());
+        orderRepository.save(order);
+        logger.info("更新订单 {} 状态为: 已评价", orderId);
 
         // 检查是否已经评价过该订单
         if (hasUserReviewedOrder(userId, orderId)) {
@@ -161,17 +150,35 @@ public class ReviewService {
             review.setCreatedTime(LocalDateTime.now());
             review.setUpdatedTime(LocalDateTime.now());
 
-            // 先保存评价获取ID
+            // ★★★★ 处理图片 - 先保存评价获取ID ★★★★
             Review savedReview = reviewRepository.save(review);
             logger.info("评价保存成功 - 评价ID: {}", savedReview.getId());
 
-            // 处理图片 - 在保存评价后处理
             boolean hasImages = false;
             if (item.getImages() != null && !item.getImages().isEmpty()) {
                 logger.info("开始保存评价图片 - 数量: {}", item.getImages().size());
-                saveReviewImages(savedReview, item.getImages());
-                hasImages = true;
-                logger.info("评价图片保存完成");
+
+                // 创建ReviewImage实体并关联
+                List<ReviewImage> reviewImages = new ArrayList<>();
+                for (String imageUrl : item.getImages()) {
+                    if (imageUrl != null && !imageUrl.trim().isEmpty()) {
+                        ReviewImage reviewImage = new ReviewImage();
+                        reviewImage.setReview(savedReview);  // 关键：设置关联
+                        reviewImage.setImageUrl(imageUrl.trim());
+                        reviewImage.setCreatedTime(LocalDateTime.now());
+                        reviewImages.add(reviewImage);
+                        logger.info("创建评价图片记录 - URL: {}", imageUrl);
+                    }
+                }
+
+                if (!reviewImages.isEmpty()) {
+                    // 批量保存图片
+                    reviewImageRepository.saveAll(reviewImages);
+                    savedReview.setReviewImages(reviewImages);
+                    savedReview.setImages(item.getImages());  // 设置临时字段
+                    hasImages = true;
+                    logger.info("保存评价图片成功 - 评价ID: {}, 图片数量: {}", savedReview.getId(), reviewImages.size());
+                }
             }
 
             // 更新has_images字段
@@ -373,18 +380,46 @@ public class ReviewService {
     public List<Review> getReviewsByOrderId(Long orderId) {
         List<Review> reviews = reviewRepository.findByOrderId(orderId);
 
-        // 为每个评价加载图片
+        // ★★★★ 为每个评价加载图片 ★★★★
         for (Review review : reviews) {
+            // 方法1：通过Repository查询关联的图片
             List<ReviewImage> images = reviewImageRepository.findByReviewId(review.getId());
-            // 将图片URL提取到review的images列表中
+            review.setReviewImages(images);
+
+            // 方法2：提取图片URL到临时字段
             List<String> imageUrls = new ArrayList<>();
             for (ReviewImage image : images) {
                 imageUrls.add(image.getImageUrl());
             }
             review.setImages(imageUrls);
+
+            logger.debug("评价 {} 加载了 {} 张图片", review.getId(), imageUrls.size());
         }
 
         return reviews;
+    }
+
+    /**
+     * 根据ID获取评价
+     */
+    public Review getReviewById(Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new RuntimeException("评价不存在"));
+
+        // ★★★★ 加载图片 ★★★★
+        List<ReviewImage> images = reviewImageRepository.findByReviewId(reviewId);
+        review.setReviewImages(images);
+
+        // 提取图片URL到临时字段
+        List<String> imageUrls = new ArrayList<>();
+        for (ReviewImage image : images) {
+            imageUrls.add(image.getImageUrl());
+        }
+        review.setImages(imageUrls);
+
+        logger.info("评价 {} 加载了 {} 张图片", reviewId, imageUrls.size());
+
+        return review;
     }
 
     /**
@@ -423,24 +458,6 @@ public class ReviewService {
         }
 
         return reviews;
-    }
-
-    /**
-     * 根据ID获取评价
-     */
-    public Review getReviewById(Long reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new RuntimeException("评价不存在"));
-
-        // 加载图片
-        List<ReviewImage> images = reviewImageRepository.findByReviewId(reviewId);
-        List<String> imageUrls = new ArrayList<>();
-        for (ReviewImage image : images) {
-            imageUrls.add(image.getImageUrl());
-        }
-        review.setImages(imageUrls);
-
-        return review;
     }
 
     /**

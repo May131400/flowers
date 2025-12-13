@@ -132,12 +132,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                                                            @Param("paymentStatuses") List<String> paymentStatuses);
 
     /**
-     * 根据状态统计订单数量
-     */
-    @Query("SELECT COUNT(o) FROM Order o WHERE o.status = :status")
-    Long countByStatus(@Param("status") String status);
-
-    /**
      * 根据备注统计订单数
      */
     @Query("SELECT COUNT(o) FROM Order o WHERE o.note LIKE %:keyword%")
@@ -227,4 +221,16 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // 根据日期范围统计收入
     @Query("SELECT SUM(o.totalAmount) FROM Order o WHERE o.paymentStatus = 'paid' AND o.createdTime >= :startTime AND o.createdTime <= :endTime")
     Double sumRevenueByDateRange(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+
+    /**
+     * 根据状态分页查询订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.status = :status ORDER BY o.createdTime DESC")
+    List<Order> findByStatusWithPagination(@Param("status") String status, Pageable pageable);
+
+    /**
+     * 统计指定状态的订单数量
+     */
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.status = :status")
+    Long countByStatus(@Param("status") String status);
 }
