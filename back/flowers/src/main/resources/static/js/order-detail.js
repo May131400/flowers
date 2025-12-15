@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', function () {
     initStarRating();
     initCharCounters();
     setupEventListeners();
+    // 安全的调试
+    safeDebug();
 
     // 为确认收货按钮绑定事件（如果使用事件委托可以跳过）
     setupConfirmReceiptButton();
@@ -160,27 +162,133 @@ function cancelOrder(orderId) {
 
 // 再来一单
 function reorder(orderId) {
-    console.log('再来一单，订单ID:', orderId);
-    if (confirm('确定要再次购买这个订单的商品吗？')) {
-        fetch('/order/reorder/' + orderId, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'}
+    console.log('再来一单函数被调用，订单ID:', orderId, typeof orderId);
+
+    // 验证orderId
+    if (!orderId || orderId === 'null' || orderId === 'undefined') {
+        console.error('无效的订单ID:', orderId);
+        alert('订单信息无效，请刷新页面后重试');
+        return;
+    }
+
+    // 转换为数字
+    orderId = parseInt(orderId);
+    if (isNaN(orderId) || orderId <= 0) {
+        console.error('订单ID不是有效数字:', orderId);
+        alert('订单信息格式错误');
+        return;
+    }
+
+    // 确认对话框
+    const userConfirmed = confirm('确定要再次购买这个订单的商品吗？\n\n商品将添加到您的购物车中。');
+    if (!userConfirmed) {
+        console.log('用户取消操作');
+        return;
+    }
+
+    console.log('开始处理再来一单，订单ID:', orderId);
+
+    // 获取当前按钮
+    const button = event?.target || document.querySelector(`[data-order-id="${orderId}"]`);
+    let originalHTML = '';
+
+    // 显示加载状态
+    if (button) {
+        originalHTML = button.innerHTML;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
+        button.disabled = true;
+        console.log('按钮状态已更新为加载中');
+    }
+
+    // 构建URL
+    const url = `/order/reorder/${orderId}`;
+    console.log('请求URL:', url);
+
+    // 发送请求
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        credentials: 'include' // 包含cookies
+    })
+        .then(response => {
+            console.log('响应状态:', response.status, response.statusText);
+
+            // 恢复按钮状态
+            if (button) {
+                button.innerHTML = originalHTML;
+                button.disabled = false;
+            }
+
+            if (!response.ok) {
+                // 尝试解析错误消息
+                return response.text().then(text => {
+                    console.error('错误响应:', text);
+                    throw new Error(`请求失败 (${response.status}): ${text || '未知错误'}`);
+                });
+            }
+            return response.json();
         })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showSuccessMessage(data.message || '商品已添加到购物车');
-                    setTimeout(() => {
-                        window.location.href = '/cart';
-                    }, 1500);
-                } else {
-                    showErrorMessage(data.message || '操作失败');
+        .then(data => {
+            console.log('响应数据:', data);
+
+            if (data.success) {
+                // 显示成功消息
+                const message = data.message || '商品已成功添加到购物车！';
+                alert(message);
+
+                // 可选：显示购物车数量
+                if (data.cartItemCount !== undefined) {
+                    updateCartCount(data.cartItemCount);
                 }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showErrorMessage('再来一单失败');
-            });
+
+                // 跳转到购物车页面
+                setTimeout(() => {
+                    console.log('跳转到购物车页面');
+                    window.location.href = '/cart';
+                }, 1000);
+
+            } else {
+                // 显示错误消息
+                const errorMsg = data.message || '操作失败，请稍后重试';
+                alert(errorMsg);
+
+                // 如果需要登录，跳转到登录页面
+                if (data.redirect) {
+                    setTimeout(() => {
+                        window.location.href = data.redirect;
+                    }, 1500);
+                }
+            }
+        })
+        .catch(error => {
+            console.error('再来一单请求失败:', error);
+
+            // 恢复按钮状态
+            if (button) {
+                button.innerHTML = originalHTML;
+                button.disabled = false;
+            }
+
+            // 显示错误消息
+            alert('操作失败: ' + error.message);
+
+            // 备用方案：使用表单提交
+            console.log('尝试备用方案...');
+            fallbackReorder(orderId);
+        });
+}
+
+// 更新购物车数量
+function updateCartCount(count) {
+    const cartCountElement = document.getElementById('cartCount') ||
+        document.querySelector('.cart-count');
+    if (cartCountElement) {
+        cartCountElement.textContent = count;
+        cartCountElement.style.display = 'inline-block';
+        console.log('购物车数量已更新为:', count);
     }
 }
 
@@ -1018,7 +1126,6 @@ setTimeout(() => {
     });
 }, 1000);
 
-// 订单详情页面JavaScript
 document.addEventListener('DOMContentLoaded', function () {
     console.log('页面加载完成，初始化功能...');
 
@@ -1068,24 +1175,33 @@ document.getElementById('reviewModalForm')?.addEventListener('submit', function 
     return true;
 });
 
-// 在页面加载时输出调试信息
-window.addEventListener('DOMContentLoaded', function() {
-    const status = document.getElementById('debugStatus').textContent;
-    const showReceipt = document.getElementById('debugShowReceipt').textContent;
-
+//调试函数
+function safeDebug() {
     console.log('🛠️ 调试信息:');
-    console.log('订单状态:', status);
-    console.log('状态长度:', status.length);
-    console.log('显示确认收货按钮:', showReceipt === 'true');
-    console.log('是否为已发货:', status === '已发货');
-    console.log('是否包含"发货":', status.includes('发货'));
 
-    // 输出每个字符的Unicode编码
-    console.log('状态字符编码:');
-    for(let i = 0; i < status.length; i++) {
-        console.log(`  字符[${i}]: "${status[i]}" (Unicode: ${status.charCodeAt(i).toString(16)})`);
+    // 检查调试元素是否存在
+    const debugStatus = document.getElementById('debugStatus');
+    if (debugStatus) {
+        console.log('订单状态:', debugStatus.textContent);
     }
-});
+
+    const debugShowReceipt = document.getElementById('debugShowReceipt');
+    if (debugShowReceipt) {
+        console.log('显示确认收货按钮:', debugShowReceipt.textContent === 'true');
+    }
+
+    // 从页面上获取实际状态
+    const statusBadge = document.querySelector('.status-badge');
+    if (statusBadge) {
+        const currentStatus = statusBadge.textContent.trim();
+        console.log('页面显示的订单状态:', currentStatus);
+        console.log('状态长度:', currentStatus.length);
+        console.log('是否为已发货:', currentStatus === '已发货');
+    }
+}
+
+// 在页面加载时调用安全调试
+document.addEventListener('DOMContentLoaded', safeDebug);
 
 // 事件委托处理按钮点击
 function setupButtonEventDelegation() {
@@ -1142,3 +1258,70 @@ function setupConfirmReceiptButton() {
         console.log('测试：可在控制台输入 confirmReceipt(' + orderId + ') 测试功能');
     }
 }
+
+// 事件委托处理所有按钮点击
+function setupEventDelegation() {
+    document.addEventListener('click', function(e) {
+        // 处理再来一单按钮
+        if (e.target.closest('.reorder-btn')) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const button = e.target.closest('.reorder-btn');
+            const orderId = button.getAttribute('data-order-id');
+
+            console.log('事件委托捕获到再来一单点击:', {
+                button: button,
+                orderId: orderId,
+                event: e
+            });
+
+            if (orderId) {
+                reorder(orderId);
+            } else {
+                console.error('按钮没有data-order-id属性');
+                alert('无法获取订单信息');
+            }
+        }
+    });
+}
+
+// 在页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('页面加载完成，初始化再来一单功能...');
+
+    // 设置事件委托
+    setupEventDelegation();
+
+    // 检查所有再来一单按钮
+    const reorderButtons = document.querySelectorAll('.reorder-btn, [onclick*="reorder"]');
+    console.log('找到的再来一单按钮数量:', reorderButtons.length);
+
+    // 为每个按钮添加调试信息
+    reorderButtons.forEach((btn, index) => {
+        console.log(`按钮 ${index + 1}:`, {
+            class: btn.className,
+            onclick: btn.getAttribute('onclick'),
+            dataOrderId: btn.getAttribute('data-order-id'),
+            innerHTML: btn.innerHTML
+        });
+    });
+
+    // 如果按钮没有正确的事件绑定，重新绑定
+    setTimeout(() => {
+        reorderButtons.forEach(btn => {
+            if (!btn.hasAttribute('data-order-id')) {
+                // 从onclick属性中提取订单ID
+                const onclickAttr = btn.getAttribute('onclick');
+                if (onclickAttr) {
+                    const match = onclickAttr.match(/reorder\(([^)]+)\)/);
+                    if (match) {
+                        const orderId = match[1].replace(/[\[\]]/g, '');
+                        btn.setAttribute('data-order-id', orderId);
+                        console.log('已添加data-order-id属性:', orderId);
+                    }
+                }
+            }
+        });
+    }, 100);
+});

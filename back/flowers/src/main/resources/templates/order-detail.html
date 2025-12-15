@@ -331,21 +331,27 @@
 
                     <!-- 已完成订单 -->
                     <div th:if="${order.status == '已完成'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn" onclick="reorder([[${order.id}]])">
+                        <button class="btn btn-outline-primary action-btn reorder-btn"
+                                th:data-order-id="${order.id}"
+                                onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
 
                     <!-- 已取消订单 -->
                     <div th:if="${order.status == '已取消'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn" onclick="reorder([[${order.id}]])">
+                        <button class="btn btn-outline-primary action-btn reorder-btn"
+                                th:data-order-id="${order.id}"
+                                onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
 
                     <!-- 已评价订单 -->
                     <div th:if="${order.status == '已评价'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn" onclick="reorder([[${order.id}]])">
+                        <button class="btn btn-outline-primary action-btn reorder-btn"
+                                th:data-order-id="${order.id}"
+                                onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
