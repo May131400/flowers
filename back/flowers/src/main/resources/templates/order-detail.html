@@ -23,7 +23,7 @@
     </div>
 </nav>
 
-<!--消息显示区域-->
+<!-- 消息显示区域 -->
 <div th:if="${success != null}" class="container mt-3">
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="fas fa-check-circle me-2"></i>
@@ -31,7 +31,6 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 </div>
-
 <div th:if="${error != null}" class="container mt-3">
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
         <i class="fas fa-exclamation-circle me-2"></i>
@@ -40,7 +39,7 @@
     </div>
 </div>
 
-<!--容器-->
+<!-- 主容器 -->
 <div class="container">
     <div class="order-detail-container">
         <div class="order-header">
@@ -51,8 +50,15 @@
                 </div>
                 <div class="col-md-4 text-md-end">
                     <div class="floating-status">
-                        <div class="status-badge" th:class="'status-' + ${order.status}"
-                             th:text="${order.status}">
+                        <!-- 修改状态元素 -->
+                        <div class="status-card status-已收货" th:class="'status-card status-' + ${order.status}">
+                            <div class="status-icon">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="status-content">
+                                <span class="status-label" th:text="${order.status}"></span>
+                                <span class="status-desc">订单已完成</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -65,8 +71,7 @@
                 <i class="fas fa-calendar-check me-2"></i>预订单 - 已安排配送
                 <span class="ms-2">
                     预订ID:
-                    <span th:if="${order.preorderId != null and order.preorderId != 'null'}"
-                          th:text="${order.preorderId}"></span>
+                    <span th:if="${order.preorderId != null and order.preorderId != 'null'}" th:text="${order.preorderId}"></span>
                     <span th:if="${(order.preorderId == null or order.preorderId == 'null') and reservations != null and !reservations.empty}"
                           th:text="${reservationService.getDisplayReservationId(reservations[0])}"></span>
                     <span th:if="${(order.preorderId == null or order.preorderId == 'null') and (reservations == null or reservations.empty)}"
@@ -85,7 +90,6 @@
                         <i class="fas fa-edit me-1"></i>修改时间
                     </button>
                 </div>
-
                 <div class="delivery-time-display">
                     <div class="delivery-time-title">
                         <i class="fas fa-clock me-1"></i>须在以下时间段内送达
@@ -96,17 +100,14 @@
                         <span th:if="${reservations == null or reservations.empty}"
                               th:text="${#strings.replace(order.note, '预订订单 - ', '')}"></span>
                     </div>
-
                     <div class="delivery-modify-notice">
                         <i class="fas fa-info-circle"></i>
                         <span>如需修改配送时间，请提前3小时操作。距离配送时间不足3小时将无法修改。</span>
                     </div>
                 </div>
-
                 <div class="preorder-guarantee">
                     <p class="guarantee-text">
-                        <i class="fas fa-shield-alt me-2"></i>
-                        准时送达保障：如超时送达，我们将提供补偿优惠券
+                        <i class="fas fa-shield-alt me-2"></i>准时送达保障：如超时送达，我们将提供补偿优惠券
                     </p>
                 </div>
             </div>
@@ -144,22 +145,15 @@
                                     </div>
                                     <small class="text-muted">格式：HH:mm，如 14:00-16:00</small>
                                 </div>
-
                                 <div class="time-limit-warning">
                                     <i class="fas fa-exclamation-triangle"></i>
                                     <strong>温馨提醒：</strong>如需修改配送时间，请提前3小时操作。如果距离配送时间不足3小时，将无法修改。
                                 </div>
-
                                 <div id="modifyLimitInfo" class="alert alert-info" style="display: none;">
-                                    <i class="fas fa-info-circle me-1"></i>
-                                    <span id="limitMessage"></span>
+                                    <i class="fas fa-info-circle me-1"></i><span id="limitMessage"></span>
                                 </div>
-
                                 <div class="alert alert-secondary">
-                                    <small>
-                                        <i class="fas fa-info-circle me-1"></i>
-                                        注意：只能修改"待支付"、"已支付"状态的预订订单。已发货的预订无法修改。
-                                    </small>
+                                    <small><i class="fas fa-info-circle me-1"></i>注意：只能修改"待支付"、"已支付"状态的预订订单。已发货的预订无法修改。</small>
                                 </div>
                             </form>
                         </div>
@@ -181,16 +175,9 @@
                         <div class="flex-grow-1">
                             <h6 th:text="${item.flowerName}" class="mb-2"></h6>
                             <div class="row text-muted">
-                                <div class="col-md-4">
-                                    <small>单价：¥<span th:text="${#numbers.formatDecimal(item.unitPrice, 1, 2)}"></span></small>
-                                </div>
-                                <div class="col-md-4">
-                                    <small>数量：<span th:text="${item.quantity}"></span> 件</small>
-                                </div>
-                                <div class="col-md-4">
-                                    <small>小计：¥<span
-                                            th:text="${#numbers.formatDecimal(item.totalPrice, 1, 2)}"></span></small>
-                                </div>
+                                <div class="col-md-4"><small>单价：¥<span th:text="${#numbers.formatDecimal(item.unitPrice, 1, 2)}"></span></small></div>
+                                <div class="col-md-4"><small>数量：<span th:text="${item.quantity}"></span> 件</small></div>
+                                <div class="col-md-4"><small>小计：¥<span th:text="${#numbers.formatDecimal(item.totalPrice, 1, 2)}"></span></small></div>
                             </div>
                         </div>
                     </div>
@@ -223,28 +210,22 @@
                     <div class="review-display-header">
                         <div class="review-display-info">
                             <div class="review-display-name">
-                                <span class="label">商品名称：</span>
-                                <span th:text="${review.flowerName}"></span>
+                                <span class="label">商品名称：</span><span th:text="${review.flowerName}"></span>
                             </div>
-
                             <div class="review-display-rating">
                                 <div class="stars">
-                        <span th:each="i : ${#numbers.sequence(1, 5)}">
-                            <i th:class="${i <= review.rating} ? 'fas fa-star text-warning' : 'far fa-star text-secondary'"></i>
-                        </span>
+                                    <span th:each="i : ${#numbers.sequence(1, 5)}">
+                                        <i th:class="${i <= review.rating} ? 'fas fa-star text-warning' : 'far fa-star text-secondary'"></i>
+                                    </span>
                                 </div>
                                 <span class="rating-text text-warning fw-bold" th:text="${review.rating}+'星'"></span>
                             </div>
                         </div>
-
                         <div class="review-display-time text-muted small">
-                            <i class="far fa-clock me-1"></i>
-                            <span th:text="${#temporals.format(review.createdTime, 'yyyy-MM-dd HH:mm')}"></span>
+                            <i class="far fa-clock me-1"></i><span th:text="${#temporals.format(review.createdTime, 'yyyy-MM-dd HH:mm')}"></span>
                         </div>
                     </div>
-
                     <div class="review-display-content mt-2 p-3 bg-light rounded" th:text="${review.content}"></div>
-
                     <!-- 显示图片 -->
                     <div th:if="${review.images != null and !review.images.isEmpty()}" class="mt-3">
                         <h6 class="review-images-title mb-2">
@@ -253,12 +234,8 @@
                         </h6>
                         <div class="review-images-container">
                             <div th:each="imageUrl, stat : ${review.images}" class="review-image-item">
-                                <img th:src="${imageUrl}"
-                                     class="review-display-image"
-                                     th:alt="'评价图片' + ${stat.index + 1}"
-                                     th:data-image-index="${stat.index}"
-                                     onclick="openReviewImageModal(this)">
-                                <div class="image-hover-overlay">
+                                <img th:src="${imageUrl}" class="review-display-image" th:alt="'评价图片' + ${stat.index + 1}" th:data-image-index="${stat.index}" onclick="openReviewImageModal(this)">
+                                <div class="image-hover-overlay" onclick="openReviewImageModal(this.previousElementSibling)">
                                     <i class="fas fa-search-plus"></i>
                                 </div>
                             </div>
@@ -271,30 +248,16 @@
             <div class="price-summary">
                 <h5 class="mb-3">价格汇总</h5>
                 <div class="price-rows">
-                    <div class="price-row">
-                        <span>商品总价：</span>
-                        <span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span>
-                    </div>
-                    <div class="price-row">
-                        <span>运费：</span>
-                        <span>¥0.00</span>
-                    </div>
-                    <div class="price-row">
-                        <span>优惠：</span>
-                        <span>-¥0.00</span>
-                    </div>
-                    <div class="price-row">
-                        <span>实付金额：</span>
-                        <span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span>
-                    </div>
+                    <div class="price-row"><span>商品总价：</span><span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span></div>
+                    <div class="price-row"><span>运费：</span><span>¥0.00</span></div>
+                    <div class="price-row"><span>优惠：</span><span>-¥0.00</span></div>
+                    <div class="price-row"><span>实付金额：</span><span>¥<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></span></span></div>
                 </div>
             </div>
 
             <!-- 操作按钮区域 -->
             <div class="action-buttons-container text-center">
                 <div class="action-buttons">
-                    <!-- 根据不同订单状态显示对应的按钮 -->
-
                     <!-- 待支付订单 -->
                     <div th:if="${order.status == '待支付'}" class="action-button-item">
                         <button class="btn btn-primary action-btn" onclick="payOrder([[${order.id}]])">
@@ -304,64 +267,48 @@
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
                     </div>
-
                     <!-- 已支付订单 -->
                     <div th:if="${order.status == '已支付'}" class="action-button-item">
                         <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder([[${order.id}]])">
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
                     </div>
-
                     <!-- 已发货订单 -->
                     <div th:if="${showConfirmReceipt}" class="action-button-item">
-                        <button class="btn btn-success action-btn confirm-receipt-btn"
-                                th:data-order-id="${order.id}"
-                                id="confirmReceiptBtn"
-                                onclick="confirmReceipt([[${order.id}]])">
+                        <button class="btn btn-success action-btn confirm-receipt-btn" th:data-order-id="${order.id}"
+                                id="confirmReceiptBtn" onclick="confirmReceipt(${order.id})">
                             <i class="fas fa-check me-2"></i>确认收货
                         </button>
                     </div>
-
                     <!-- 已收货订单 -->
                     <div th:if="${order.status == '已收货' and (reviews == null or reviews.isEmpty())}" class="action-button-item">
                         <button class="btn btn-warning action-btn" onclick="openReviewModal()">
                             <i class="fas fa-star me-2"></i>评价商品
                         </button>
                     </div>
-
                     <!-- 已完成订单 -->
                     <div th:if="${order.status == '已完成'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn reorder-btn"
-                                th:data-order-id="${order.id}"
-                                onclick="reorder(this.getAttribute('data-order-id'))">
+                        <button class="btn btn-outline-primary action-btn reorder-btn" th:data-order-id="${order.id}" onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
-
                     <!-- 已取消订单 -->
                     <div th:if="${order.status == '已取消'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn reorder-btn"
-                                th:data-order-id="${order.id}"
-                                onclick="reorder(this.getAttribute('data-order-id'))">
+                        <button class="btn btn-outline-primary action-btn reorder-btn" th:data-order-id="${order.id}" onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
-
                     <!-- 已评价订单 -->
                     <div th:if="${order.status == '已评价'}" class="action-button-item">
-                        <button class="btn btn-outline-primary action-btn reorder-btn"
-                                th:data-order-id="${order.id}"
-                                onclick="reorder(this.getAttribute('data-order-id'))">
+                        <button class="btn btn-outline-primary action-btn reorder-btn" th:data-order-id="${order.id}" onclick="reorder(this.getAttribute('data-order-id'))">
                             <i class="fas fa-redo me-2"></i>再来一单
                         </button>
                     </div>
-
-                    <!-- 通用按钮（所有订单都显示） -->
+                    <!-- 通用按钮 -->
                     <div class="action-button-item">
                         <a th:href="@{/order/list}" class="btn btn-outline-secondary action-btn">
                             <i class="fas fa-list me-2"></i>返回订单列表
                         </a>
-
                         <button class="btn btn-outline-primary action-btn" onclick="contactService()">
                             <i class="fas fa-headset me-2"></i>联系客服
                         </button>
@@ -372,156 +319,183 @@
     </div>
 </div>
 
-<!-- 整合评价模态框 -->
+<!-- 评价模态框 -->
 <div class="modal fade" id="reviewModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
+    <div class="modal-dialog modal-lg review-modal-dialog">
+        <div class="modal-content review-modal-content">
+            <div class="modal-header bg-primary text-white review-modal-header">
                 <h5 class="modal-title"><i class="fas fa-star me-2"></i>评价订单</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
+            <div class="modal-body review-modal-body p-0">
+                <div class="review-scroll-container" id="reviewScrollContainer">
+                    <form id="reviewModalForm" method="post" th:action="@{/order/submit-review}" enctype="multipart/form-data">
+                        <input type="hidden" name="orderId" th:value="${order.id}" />
 
-            <div class="modal-body">
-                <form id="reviewModalForm" method="post" th:action="@{/order/submit-review}" enctype="multipart/form-data">
-                    <input type="hidden" name="orderId" th:value="${order.id}" />
+                        <!-- 修改评分部分 -->
+                        <div class="review-section p-4 border-bottom">
+                            <div class="review-section-header mb-3">
+                                <label class="review-section-title mb-0">
+                                    <i class="fas fa-star me-2 text-warning"></i>总体评分
+                                    <span class="text-danger ms-1">*</span>
+                                </label>
+                            </div>
+                            <div class="star-rating-container">
+                                <!-- 改进的星星评分系统 -->
+                                <div class="star-rating-large" id="starRating">
+                                    <!-- 从左到右：1星到5星 -->
+                                    <input type="radio" id="rating-1" name="rating" value="1">
+                                    <label for="rating-1" title="非常不满意">
+                                        <i class="fas fa-star"></i>
+                                        <span class="rating-label">1星</span>
+                                    </label>
 
-                    <!-- 隐藏的商品信息 -->
-                    <div th:each="item, stat : ${order.orderItems}">
-                        <input type="hidden" th:name="|items[${stat.index}].flowerId|" th:value="${item.flowerId}" />
-                        <input type="hidden" th:name="|items[${stat.index}].flowerName|" th:value="${item.flowerName}" />
-                    </div>
+                                    <input type="radio" id="rating-2" name="rating" value="2">
+                                    <label for="rating-2" title="不满意">
+                                        <i class="fas fa-star"></i>
+                                        <span class="rating-label">2星</span>
+                                    </label>
 
-                    <!-- 商品列表 -->
-                    <div class="mb-4">
-                        <h6 class="mb-3"><i class="fas fa-box-open me-2"></i>订单包含的商品：</h6>
-                        <div class="row">
-                            <div th:each="item : ${order.orderItems}" class="col-md-6 mb-3">
-                                <div class="card h-100 border">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-center">
-                                            <img th:src="${item.flowerImage ?: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=80&h=80&fit=crop'}"
-                                                 th:alt="${item.flowerName}"
-                                                 class="rounded me-3" style="width: 80px; height: 80px; object-fit: cover;">
-                                            <div>
-                                                <h6 class="mb-1" th:text="${item.flowerName}"></h6>
-                                                <div class="small text-muted">
-                                                    数量：<span th:text="${item.quantity}"></span> 件
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <input type="radio" id="rating-3" name="rating" value="3">
+                                    <label for="rating-3" title="一般">
+                                        <i class="fas fa-star"></i>
+                                        <span class="rating-label">3星</span>
+                                    </label>
+
+                                    <input type="radio" id="rating-4" name="rating" value="4">
+                                    <label for="rating-4" title="满意">
+                                        <i class="fas fa-star"></i>
+                                        <span class="rating-label">4星</span>
+                                    </label>
+
+                                    <input type="radio" id="rating-5" name="rating" value="5">
+                                    <label for="rating-5" title="非常满意">
+                                        <i class="fas fa-star"></i>
+                                        <span class="rating-label">5星</span>
+                                    </label>
+                                </div>
+                                <div class="rating-text mt-3 text-center" id="ratingText">
+                                    <span class="text-muted">请选择评分（1星-非常不满意，5星-非常满意）</span>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- 评分部分 -->
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold mb-2">
-                            <i class="fas fa-star me-2"></i>总体评分<span class="text-danger">*</span>
-                        </label>
-                        <div class="star-rating-container text-center">
-                            <div class="star-rating mb-2">
-                                <input type="radio" id="rating-5" name="items[0].rating" value="5">
-                                <label for="rating-5" title="非常好">★</label>
-                                <input type="radio" id="rating-4" name="items[0].rating" value="4">
-                                <label for="rating-4" title="好">★</label>
-                                <input type="radio" id="rating-3" name="items[0].rating" value="3">
-                                <label for="rating-3" title="一般">★</label>
-                                <input type="radio" id="rating-2" name="items[0].rating" value="2">
-                                <label for="rating-2" title="差">★</label>
-                                <input type="radio" id="rating-1" name="items[0].rating" value="1">
-                                <label for="rating-1" title="非常差">★</label>
+                        <!-- 修改评价内容部分 -->
+                        <div class="review-section p-4 border-bottom">
+                            <div class="review-section-header mb-3">
+                                <label class="review-section-title mb-0">
+                                    <i class="fas fa-edit me-2 text-info"></i>评价内容
+                                    <span class="text-danger ms-1">*</span>
+                                </label>
                             </div>
-                            <div class="rating-text small text-muted" id="ratingText">请选择评分</div>
-                        </div>
-                    </div>
-
-                    <!-- 评价内容 -->
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold mb-2">
-                            <i class="fas fa-edit me-2"></i>评价内容<span class="text-danger">*</span>
-                        </label>
-                        <textarea name="items[0].content"
-                                  class="form-control review-content-textarea"
-                                  rows="4"
-                                  placeholder="请分享您对整个订单的感受，例如：鲜花的新鲜度、包装质量、配送服务等..."
-                                  maxlength="500"
-                                  required
-                                  oninput="updateCharCounter(this)"></textarea>
-                        <div class="char-counter text-end text-muted small mt-1">
-                            <span class="char-count">0</span>/500 字
-                        </div>
-                    </div>
-
-                    <!-- 图片上传 -->
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold mb-2">
-                            <i class="fas fa-images me-2"></i>上传图片（可选）
-                            <small class="text-muted">（最多5张，每张不超过5MB）</small>
-                        </label>
-
-                        <div class="file-upload-area border rounded p-5 text-center"
-                             onclick="document.getElementById('reviewImageUpload').click()"
-                             ondrop="handleDrop(event)"
-                             ondragover="handleDragOver(event)">
-                            <div class="upload-icon mb-3">
-                                <i class="fas fa-cloud-upload-alt fa-3x text-primary"></i>
-                            </div>
-                            <div class="upload-text">
-                                <h5 class="mb-2">点击或拖拽上传图片</h5>
-                                <p class="text-muted mb-0">支持 JPG、PNG 格式，将文件拖到此处或点击选择文件</p>
+                            <textarea name="content"
+                                      class="form-control review-textarea"
+                                      rows="3"
+                                      placeholder="请分享您对整个订单的感受，例如：鲜花的新鲜度、包装质量、配送服务等..."
+                                      maxlength="500"
+                                      minlength="5"
+                                      required
+                                      oninput="updateCharCounter(this)"></textarea>
+                            <div class="char-counter text-end text-muted small mt-2">
+                                <span class="char-count">0</span>/500 字 <span class="text-muted ms-2">(最少5个字)</span>
                             </div>
                         </div>
 
-                        <input type="file" id="reviewImageUpload" name="reviewImages"
-                               class="d-none"
-                               accept="image/*"
-                               multiple
-                               onchange="handleImageUpload(this)">
+                        <!-- 修改图片上传部分 -->
+                        <div class="review-section p-4">
+                            <div class="review-section-header mb-3">
+                                <label class="review-section-title mb-0">
+                                    <i class="fas fa-images me-2 text-success"></i>上传图片
+                                    <small class="text-muted ms-2">（可选，最多5张，每张不超过5MB）</small>
+                                </label>
+                            </div>
 
-                        <div id="imagePreviewContainer" class="mt-3" style="display: none;">
-                            <h6 class="mb-2"><i class="fas fa-images me-1"></i>已选择图片：</h6>
-                            <div id="imagePreview" class="d-flex flex-wrap gap-3"></div>
-                            <div class="mt-2 text-muted small">
-                                已选择 <span id="selectedCount" class="fw-bold">0</span>/5 张图片
+                            <!-- 文件上传区域 -->
+                            <div class="file-upload-area"
+                                 onclick="document.getElementById('reviewImages').click()"
+                                 ondrop="handleDrop(event)"
+                                 ondragover="handleDragOver(event)">
+                                <div class="upload-icon">
+                                    <i class="fas fa-cloud-upload-alt text-primary"></i>
+                                </div>
+                                <div class="upload-text">
+                                    <div class="upload-title">点击或拖拽上传图片</div>
+                                    <div class="upload-desc">支持 JPG、PNG 格式</div>
+                                </div>
+                            </div>
+
+                            <!-- 修改文件输入框的name属性 -->
+                            <input type="file" id="reviewImages" name="reviewImages[]"
+                                   class="d-none"
+                                   accept="image/*"
+                                   multiple
+                                   onchange="handleImageUpload(this)">
+
+                            <!-- 图片预览容器 -->
+                            <div id="imagePreviewContainer" class="mt-3" style="display: none;">
+                                <div class="preview-header d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="preview-title mb-0">
+                                        <i class="fas fa-images me-1"></i>已选择图片
+                                    </h6>
+                                    <div class="preview-count text-muted small">
+                                        已选择 <span id="selectedCount" class="fw-bold">0</span>/5 张
+                                    </div>
+                                </div>
+                                <div id="imagePreview" class="preview-grid"></div>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                            <i class="fas fa-times me-2"></i>取消
-                        </button>
-                        <button type="submit" class="btn btn-primary" id="modalSubmitBtn">
-                            <i class="fas fa-paper-plane me-2"></i>提交评价
-                        </button>
-                    </div>
-                </form>
+                    </form>
+                </div>
+            </div>
+            <div class="modal-footer review-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>取消
+                </button>
+                <button type="button" class="btn btn-primary" id="modalSubmitBtn" onclick="submitReviewForm()">
+                    <i class="fas fa-paper-plane me-2"></i>提交评价
+                </button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- 图片查看模态框 -->
-<div class="modal fade" id="imageModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+<div class="modal fade" id="imageViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
         <div class="modal-content border-0 bg-transparent shadow-none">
             <div class="modal-header border-0 pb-0">
-                <button type="button" class="btn-close btn-close-white bg-dark bg-opacity-50 rounded-circle p-2" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white bg-dark bg-opacity-75 rounded-circle p-2"
+                        data-bs-dismiss="modal" aria-label="关闭"></button>
             </div>
-            <div class="modal-body text-center p-0">
-                <div class="image-container position-relative">
-                    <img id="modalImage" src="" alt="查看图片" class="img-fluid rounded shadow-lg">
-                    <div class="image-counter-container position-absolute bottom-0 start-50 translate-middle-x mb-3">
-                        <span class="image-counter bg-dark bg-opacity-75 text-white px-3 py-1 rounded-pill" id="imageCounter">1/1</span>
+            <div class="modal-body p-0">
+                <div class="image-viewer-container">
+                    <!-- 主图片显示区域 -->
+                    <div class="image-main-view">
+                        <img id="viewerImage" src="" alt="预览图片" class="viewer-main-image">
+                        <div class="image-loader" id="imageLoader">
+                            <div class="spinner-border text-light" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                        </div>
                     </div>
-                    <button class="btn-nav btn-prev position-absolute top-50 start-0 translate-middle-y" onclick="prevImage()">
+
+                    <!-- 图片计数器 -->
+                    <div class="image-counter-wrapper">
+                        <span class="image-counter" id="viewerImageCounter">1/1</span>
+                    </div>
+
+                    <!-- 导航按钮 -->
+                    <button class="viewer-nav-btn viewer-prev-btn" onclick="viewerPrevImage()">
                         <i class="fas fa-chevron-left"></i>
                     </button>
-                    <button class="btn-nav btn-next position-absolute top-50 end-0 translate-middle-y" onclick="nextImage()">
+                    <button class="viewer-nav-btn viewer-next-btn" onclick="viewerNextImage()">
                         <i class="fas fa-chevron-right"></i>
                     </button>
+
+                    <!-- 缩略图导航 -->
+                    <div class="thumbnail-nav" id="thumbnailNav" style="display: none;">
+                        <div class="thumbnail-container" id="thumbnailContainer"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -530,5 +504,80 @@
 
 <script th:src="@{/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/js/order-detail.js}"></script>
+<script>
+    // 立即执行的调试代码
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('🔄 页面加载完成，开始诊断...');
+
+        // 1. 检查确认收货按钮是否存在
+        const confirmBtn = document.getElementById('confirmReceiptBtn');
+        console.log('🔍 确认收货按钮:', confirmBtn);
+
+        if (confirmBtn) {
+            console.log('✅ 按钮找到！信息如下：');
+            console.log('- 按钮文本:', confirmBtn.textContent);
+            console.log('- data-order-id:', confirmBtn.getAttribute('data-order-id'));
+            console.log('- onclick属性:', confirmBtn.getAttribute('onclick'));
+            console.log('- 是否可见:', confirmBtn.offsetParent !== null);
+            console.log('- 是否禁用:', confirmBtn.disabled);
+
+            // 2. 检查当前订单状态
+            const statusBadge = document.querySelector('.status-card');
+            if (statusBadge) {
+                console.log('📊 订单状态:', statusBadge.textContent);
+                console.log('📊 状态类名:', statusBadge.className);
+            }
+
+            // 3. 检查showConfirmReceipt变量的值
+            console.log('💡 showConfirmReceipt变量应该是true才能显示按钮');
+        } else {
+            console.log('❌ 没有找到确认收货按钮！可能的原因：');
+            console.log('1. showConfirmReceipt 变量是 false');
+            console.log('2. 按钮ID不正确');
+
+            // 检查所有按钮
+            const allBtns = document.querySelectorAll('button');
+            console.log('🔍 页面上的所有按钮:', allBtns);
+        }
+
+        // 初始化改进的星星评分
+        initImprovedStarRating();
+
+        // 修复评价图片点击事件
+        setupReviewImageClicks();
+    });
+
+    // 修复评价图片点击事件
+    function setupReviewImageClicks() {
+        // 为已存在的评价图片添加点击事件
+        document.querySelectorAll('.review-image-item').forEach(item => {
+            const img = item.querySelector('.review-display-image');
+            const overlay = item.querySelector('.image-hover-overlay');
+
+            if (img) {
+                // 确保图片可以点击
+                img.style.cursor = 'pointer';
+                img.style.pointerEvents = 'auto';
+                img.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    openReviewImageModal(this);
+                });
+            }
+
+            if (overlay) {
+                // 确保覆盖层可以点击
+                overlay.style.cursor = 'pointer';
+                overlay.style.pointerEvents = 'auto';
+                overlay.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const img = this.previousElementSibling;
+                    if (img && img.classList.contains('review-display-image')) {
+                        openReviewImageModal(img);
+                    }
+                });
+            }
+        });
+    }
+</script>
 </body>
 </html>

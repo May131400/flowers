@@ -126,61 +126,153 @@ body {
     letter-spacing: 0.025em;
 }
 
-/* 状态徽章 */
-.floating-status {
+/* 改进的状态卡片 */
+.status-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 16px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: statusGlow 2s ease-in-out infinite alternate;
     position: relative;
+    overflow: hidden;
 }
 
-.status-badge {
-    display: inline-flex;
+.status-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    z-index: 1;
+}
+
+.status-card:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+.status-icon {
+    position: relative;
+    z-index: 2;
+    width: 48px;
+    height: 48px;
+    background: white;
+    border-radius: 50%;
+    display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.625rem 1.5rem;
-    border-radius: 50rem;
-    font-weight: 600;
-    font-size: 0.875rem;
-    background: rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    font-size: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    animation: iconFloat 3s ease-in-out infinite;
+}
+
+.status-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.status-label {
+    font-size: 1.1rem;
+    font-weight: 700;
     color: white;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-    transition: all 0.3s ease;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    letter-spacing: 0.5px;
 }
 
-.status-badge:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-    background: rgba(255, 255, 255, 0.25);
+.status-desc {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 500;
 }
 
-/* 状态颜色 */
-.status-待支付 {
+/* 状态颜色动画 */
+@keyframes statusGlow {
+    0% {
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 0 20px rgba(16, 185, 129, 0.2);
+    }
+    100% {
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 0 30px rgba(16, 185, 129, 0.4);
+    }
+}
+
+@keyframes iconFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+/* 特定状态样式 */
+.status-card.status-待支付 .status-icon {
     background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: white;
 }
 
-.status-已支付 {
+.status-card.status-已支付 .status-icon {
     background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    color: white;
 }
 
-.status-已发货 {
+.status-card.status-已发货 .status-icon {
     background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-    animation: pulse 2s infinite;
+    color: white;
+    animation: iconFloat 3s ease-in-out infinite, iconPulse 2s ease-in-out infinite;
 }
 
-.status-已收货 {
+.status-card.status-已收货 .status-icon {
     background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
 }
 
-.status-已完成 {
+.status-card.status-已收货 {
+    animation: statusGlowGreen 2s ease-in-out infinite alternate;
+}
+
+@keyframes statusGlowGreen {
+    0% {
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 0 20px rgba(16, 185, 129, 0.3);
+    }
+    100% {
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 0 35px rgba(16, 185, 129, 0.5);
+    }
+}
+
+@keyframes iconPulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.status-card.status-已完成 .status-icon {
     background: linear-gradient(135deg, #6b7280, #4b5563);
+    color: white;
 }
 
-.status-已取消 {
+.status-card.status-已取消 .status-icon {
     background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
 }
 
-.status-已评价 {
+.status-card.status-已评价 .status-icon {
     background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+    color: white;
 }
 
 /* 内容区域 */
@@ -439,12 +531,6 @@ body {
     to { transform: rotate(360deg); }
 }
 
-@keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.4); }
-    70% { box-shadow: 0 0 0 10px rgba(139, 92, 246, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); }
-}
-
 /* 已评价样式 */
 .review-display-section {
     border-left: 4px solid #f59e0b !important;
@@ -553,99 +639,403 @@ body {
     font-size: 1.5rem;
 }
 
-/* 评价模态框样式 */
-.review-modal-content {
-    border: none;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+/* ==================== 评价模态框优化样式 - 修复部分 ==================== */
+
+/* 模态框容器 */
+.review-modal-dialog {
+    max-width: 600px;
 }
 
-.review-modal-scroll-container {
+.review-modal-content {
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.review-modal-header {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    padding: 1.25rem 1.5rem;
+}
+
+.review-modal-body {
     max-height: 70vh;
     overflow-y: auto;
+    padding: 0;
 }
 
-.review-modal-item {
-    background: white;
+.review-section {
+    padding: 1.5rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.review-section:last-child {
+    border-bottom: none;
+}
+
+.review-section-title {
+    font-weight: 600;
+    color: #2d3748;
+    font-size: 1.1rem;
+}
+
+/* ==================== 修复：添加滚动条 ==================== */
+.review-scroll-container {
+    height: 100%;
+    max-height: 60vh; /* 限制最大高度 */
+    overflow-y: auto; /* 添加垂直滚动 */
+    overflow-x: hidden; /* 防止水平滚动 */
+    scrollbar-width: thin;
+    scrollbar-color: #c1c1c1 transparent;
+}
+
+.review-scroll-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.review-scroll-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.review-scroll-container::-webkit-scrollbar-thumb {
+    background-color: #c1c1c1;
+    border-radius: 3px;
+}
+
+.review-scroll-container::-webkit-scrollbar-thumb:hover {
+    background-color: #a8a8a8;
+}
+
+/* ==================== 改进的星星评分系统 ==================== */
+
+/* 星星评分容器 */
+.star-rating-container {
+    background: #f8fafc;
     border-radius: 12px;
     padding: 1.5rem;
-    margin-bottom: 1.5rem;
+    margin: 1rem 0;
     border: 1px solid #e5e7eb;
 }
 
-/* 星星评分样式 */
-.star-rating {
+/* 改进的星星评分系统 - 从左到右 */
+.star-rating-large {
     display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
-    gap: 5px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    direction: ltr; /* 确保从左到右 */
 }
 
-.star-rating input[type="radio"] {
+.star-rating-large input[type="radio"] {
     display: none;
 }
 
-.star-rating label {
-    font-size: 2rem;
-    color: #d1d5db;
+.star-rating-large label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     cursor: pointer;
-    transition: color 0.2s ease;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    padding: 8px 4px;
+    border-radius: 8px;
+    position: relative;
+    min-width: 50px;
+    user-select: none;
 }
 
-.star-rating label:hover,
-.star-rating label:hover ~ label,
-.star-rating input[type="radio"]:checked ~ label {
-    color: #fbbf24;
+/* 星星图标样式 */
+.star-rating-large label i {
+    font-size: 2.2rem;
+    color: #e5e7eb;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-bottom: 4px;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
+
+/* 悬停效果：指到哪亮到哪 */
+.star-rating-large label:hover i,
+.star-rating-large label:hover ~ label i {
+    color: #fbbf24 !important;
+    transform: scale(1.1);
+    text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+}
+
+/* 选中星星时，前面的星星亮起 */
+.star-rating-large input[type="radio"]:checked ~ label i {
+    color: #fbbf24 !important;
+}
+
+/* 鼠标悬停时，重置后面的星星 */
+.star-rating-large label:hover ~ label:hover i,
+.star-rating-large input[type="radio"]:checked ~ label:hover i {
+    color: #e5e7eb !important;
+}
+
+/* 选中状态 */
+.star-rating-large input[type="radio"]:checked + label i {
+    color: #f59e0b !important;
+    transform: scale(1.2);
+    animation: starPulse 0.5s ease-in-out;
+}
+
+/* 悬停时标签背景 */
+.star-rating-large label:hover {
+    background: rgba(102, 126, 234, 0.05);
+    transform: translateY(-2px);
+}
+
+/* 星星标签文字 */
+.rating-label {
+    font-size: 0.8rem;
+    color: #6b7280;
+    font-weight: 500;
+    margin-top: 2px;
+    transition: color 0.3s ease;
+}
+
+.star-rating-large label:hover .rating-label {
+    color: #374151;
+    font-weight: 600;
+}
+
+.star-rating-large input[type="radio"]:checked + label .rating-label {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+@keyframes starPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1.2); }
+}
+
+/* 评分文字提示 */
+.rating-text {
+    font-size: 0.9rem;
+    min-height: 1.5rem;
+    transition: all 0.3s ease;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 20px;
+    background: #f3f4f6;
+    display: inline-block;
+    margin-top: 10px;
+}
+.rating-text span {
+    transition: all 0.3s ease;
+}
+
+.rating-text .text-muted {
+    color: #9ca3af;
+}
+
+.rating-text .text-danger {
+    color: #ef4444;
+    font-weight: 600;
+}
+
+.rating-text .text-warning {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.rating-text .text-success {
+    color: #10b981;
+    font-weight: 600;
+}
+
+/* ==================== 修复：文件上传区域显示 ==================== */
 
 /* 文件上传区域 */
 .file-upload-area {
     border: 2px dashed #cbd5e1;
-    border-radius: 12px;
-    padding: 40px 20px;
+    border-radius: 10px;
+    padding: 2.5rem 1.5rem;
     text-align: center;
     cursor: pointer;
-    transition: all 0.3s ease;
     background: #f8fafc;
+    transition: all 0.3s ease;
+    margin: 1rem 0;
 }
 
-.file-upload-area:hover,
-.file-upload-area.highlight {
+.file-upload-area:hover {
     border-color: #667eea;
     background: #f1f5f9;
     transform: translateY(-2px);
 }
 
-/* 图片预览样式 */
+.file-upload-area.drag-over {
+    border-color: #10b981;
+    background: #d1fae5;
+}
+
+.upload-icon i {
+    font-size: 3rem;
+    color: #667eea;
+    margin-bottom: 1rem;
+}
+
+.upload-title {
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 0.5rem;
+}
+
+.upload-desc {
+    color: #6b7280;
+    font-size: 0.9rem;
+}
+
+/* 文件上传输入框 */
+#reviewImages {
+    display: none;
+}
+
+/* ==================== 图片预览区域 ==================== */
+/* 图片预览项 */
+.preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
 .image-preview-item {
     position: relative;
-    width: 100px;
+    width: 100%;
     height: 100px;
-    border: 1px solid #dee2e6;
     border-radius: 8px;
     overflow: hidden;
-    background: #f8f9fa;
     cursor: pointer;
-    transition: all 0.3s ease;
+    border: 2px solid transparent;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    background: #f8f9fa;
+    aspect-ratio: 1/1;
 }
 
 .image-preview-item:hover {
-    transform: translateY(-2px) scale(1.05);
-    border-color: var(--primary-color);
-    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+    border-color: #667eea;
+    transform: translateY(-4px) scale(1.05);
+    box-shadow: 0 10px 25px rgba(102, 126, 234, 0.25);
 }
 
 .image-preview-item img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    display: block !important;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.image-preview-item:hover img {
+    transform: scale(1.1);
+}
+
+/* 删除按钮 */
+.remove-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, 0.95);
+    color: white;
+    border: 2px solid white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.image-preview-item:hover .remove-btn {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.remove-btn:hover {
+    background: #dc2626;
+    transform: scale(1.1) !important;
+    box-shadow: 0 3px 12px rgba(220, 38, 38, 0.4);
+}
+
+#imagePreviewContainer {
+    display: block !important; /* 强制显示 */
+    visibility: visible !important;
+    opacity: 1 !important;
+    margin-top: 1.5rem;
+    animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.preview-header {
+    padding: 0.5rem 0;
+    margin-bottom: 0.5rem;
+}
+
+.preview-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #2d3748;
+    margin: 0;
+}
+
+.preview-count {
+    font-size: 0.85rem;
+    color: #6b7280;
+}
+
+/* 修复：预览网格布局 */
+#imagePreview {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+/* 修复：图片预览项不撑开 */
+.image-preview-item {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    background: #f8f9fa;
+    flex-shrink: 0; /* 防止撑开 */
+}
+
+.image-preview-item:hover {
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+}
+
+.image-preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* 确保图片不撑开 */
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.image-preview-item:hover img {
+    transform: scale(1.05);
 }
 
 .remove-btn {
-    opacity: 0;
-    transition: all 0.3s ease;
     position: absolute;
     top: 5px;
     right: 5px;
@@ -660,69 +1050,121 @@ body {
     align-items: center;
     justify-content: center;
     font-size: 12px;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: all 0.3s ease;
 }
 
 .image-preview-item:hover .remove-btn {
     opacity: 1;
+    transform: scale(1);
 }
 
 .remove-btn:hover {
-    background: #dc2626 !important;
+    background: #dc2626;
     transform: scale(1.1);
 }
 
-/* 图片查看模态框样式 */
-#imageModal .modal-dialog {
-    max-width: 700px;
+.review-modal-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #e5e7eb;
+    background: #f9fafb;
 }
 
-#imageModal .modal-content {
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(10px);
-    border: none;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+/* ==================== 优化的图片查看器样式 ==================== */
+#imageViewerModal .modal-dialog {
+    max-width: 95%;
+    max-height: 95vh;
+    margin: 0 auto;
 }
 
-#imageModal .modal-header {
-    border-bottom: none;
-    padding: 15px 20px 5px 20px;
+/* 增强图片查看器背景效果 */
+#imageViewerModal .modal-content {
     background: transparent;
+    border: none;
+    box-shadow: none;
 }
 
-#imageModal .modal-body {
-    padding: 10px 20px 20px 20px;
+#imageViewerModal .modal-header {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    padding: 0;
+}
+
+#imageViewerModal .btn-close {
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(10px);
+    border-radius: 50%;
+    padding: 10px;
+    opacity: 0.8;
+    transition: all 0.3s ease;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+#imageViewerModal .btn-close:hover {
+    opacity: 1;
+    transform: scale(1.1);
+    background: rgba(0, 0, 0, 0.9);
+}
+
+.image-viewer-container {
     position: relative;
-    min-height: 300px;
+    width: 100%;
+    height: 80vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.image-main-view {
+    position: relative;
+    width: 100%;
+    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
 }
 
-.image-container {
-    padding: 0;
-    background: transparent;
-    border-radius: 0;
-    width: 100%;
-    text-align: center;
-}
-
-#modalImage {
-    max-width: 100%;
-    max-height: 500px;
+.viewer-main-image {
+    max-width: 90%;
+    max-height: 90%;
     object-fit: contain;
-    border-radius: 4px;
-    background: transparent;
-    box-shadow: none;
-    border: none;
-    padding: 0;
-    transition: transform 0.3s ease;
+    border-radius: 8px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    transform: scale(0.95);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: imageFadeIn 0.4s ease forwards;
 }
 
-#modalImage:hover {
-    transform: scale(1.02);
+@keyframes imageFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
 
-.image-counter-container {
+.image-loader {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+}
+
+.image-loader.active {
+    display: block;
+}
+
+.image-counter-wrapper {
     position: absolute;
     bottom: 30px;
     left: 0;
@@ -735,47 +1177,336 @@ body {
 .image-counter {
     background: rgba(0, 0, 0, 0.7);
     color: white;
-    padding: 6px 16px;
+    padding: 8px 20px;
     border-radius: 20px;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     font-weight: 500;
     display: inline-block;
     backdrop-filter: blur(4px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
-.btn-nav {
+.viewer-nav-btn {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid rgba(0, 0, 0, 0.1);
     color: #333;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
     z-index: 10;
     opacity: 0.9;
-    transition: all 0.3s ease;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
+    border: none;
 }
 
-.btn-nav:hover {
+.viewer-nav-btn:hover {
     background: white;
     opacity: 1;
     transform: translateY(-50%) scale(1.1);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
 }
 
-.btn-prev {
-    left: 20px;
+.viewer-nav-btn i {
+    font-size: 1.5rem;
+    transition: transform 0.2s ease;
 }
 
-.btn-next {
-    right: 20px;
+.viewer-nav-btn:hover i {
+    transform: scale(1.2);
+}
+
+.viewer-prev-btn {
+    left: 30px;
+}
+
+.viewer-next-btn {
+    right: 30px;
+}
+
+.thumbnail-nav {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 20px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+    z-index: 5;
+    transition: transform 0.3s ease;
+}
+
+.thumbnail-container {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 10px 0;
+    scrollbar-width: none;
+}
+
+.thumbnail-container::-webkit-scrollbar {
+    display: none;
+}
+
+.thumbnail-item {
+    width: 80px;
+    height: 80px;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 3px solid transparent;
+    opacity: 0.6;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+}
+
+.thumbnail-item:hover {
+    opacity: 0.8;
+    transform: translateY(-2px);
+}
+
+.thumbnail-item.active {
+    border-color: #667eea;
+    opacity: 1;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.thumbnail-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* 评价文本区域 */
+.review-textarea {
+    font-size: 0.9rem;
+    line-height: 1.5;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.75rem;
+    resize: vertical;
+    min-height: 100px;
+    max-height: 150px;
+    transition: border-color 0.2s ease;
+}
+
+.review-textarea:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.char-counter {
+    font-size: 0.8rem;
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    .review-modal-dialog {
+        margin: 10px;
+    }
+
+    .review-section {
+        padding: 1rem;
+    }
+
+    .file-upload-area {
+        padding: 2rem 1rem;
+    }
+
+    .review-modal-content {
+        max-height: 90vh;
+    }
+
+    .star-rating-large label {
+        min-width: 40px;
+    }
+
+    .star-rating-large label i {
+        font-size: 1.8rem;
+    }
+
+    .viewer-nav-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .viewer-prev-btn {
+        left: 15px;
+    }
+
+    .viewer-next-btn {
+        right: 15px;
+    }
+
+    .thumbnail-item {
+        width: 60px;
+        height: 60px;
+    }
+
+    .image-counter {
+        padding: 6px 16px;
+        font-size: 0.85rem;
+    }
+
+    /* 移动端优化 */
+    .file-upload-area {
+        padding: 30px 15px;
+        min-height: 150px;
+    }
+
+    #imagePreview {
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+        gap: 8px;
+    }
+
+    .image-preview-item {
+        width: 80px;
+        height: 80px;
+    }
+
+    /* 状态卡片响应式 */
+    .status-card {
+        padding: 12px 16px;
+        gap: 10px;
+    }
+
+    .status-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 1.2rem;
+    }
+
+    .status-label {
+        font-size: 1rem;
+    }
+
+    .status-desc {
+        font-size: 0.8rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .review-section {
+        padding: 1rem;
+    }
+
+    .file-upload-area {
+        padding: 20px 10px;
+        min-height: 130px;
+    }
+
+    .upload-icon i {
+        font-size: 2.5rem;
+    }
+
+    .viewer-nav-btn {
+        width: 36px;
+        height: 36px;
+    }
+
+    .viewer-nav-btn i {
+        font-size: 1.2rem;
+    }
+
+    .star-rating-large label {
+        min-width: 35px;
+    }
+
+    .star-rating-large label i {
+        font-size: 1.5rem;
+    }
+
+    /* 状态卡片响应式 */
+    .status-card {
+        flex-direction: column;
+        text-align: center;
+        padding: 16px 12px;
+    }
+
+    .status-icon {
+        margin-bottom: 8px;
+    }
+}
+
+/* 评价图片展示样式 */
+.review-images-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.review-image-item {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    background: #f8f9fa;
+    aspect-ratio: 1/1;
+}
+
+.review-image-item:hover {
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+}
+
+.review-display-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+
+.review-image-item:hover .review-display-image {
+    transform: scale(1.05);
+}
+
+.image-hover-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    z-index: 10;
+}
+
+.review-image-item:hover .image-hover-overlay {
+    opacity: 1;
+}
+
+.image-hover-overlay i {
+    color: white;
+    font-size: 1.8rem;
+    transform: scale(0.8);
+    transition: transform 0.3s ease;
+    pointer-events: none; /* 防止图标干扰点击事件 */
+}
+
+.review-image-item:hover .image-hover-overlay i {
+    transform: scale(1);
 }
 
 /* 滑入动画 */
@@ -799,27 +1530,6 @@ body {
         transform: translateX(0);
         opacity: 1;
     }
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-/* 自定义通知样式 */
-.custom-success-alert,
-.custom-error-alert {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 9999;
-    min-width: 300px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-    animation: slideInRight 0.5s ease;
 }
 
 /* 响应式调整 */

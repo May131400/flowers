@@ -1,6 +1,9 @@
 package com.flower.shop.entity;
 
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
 import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -35,6 +38,16 @@ public class Review {
     @Column(columnDefinition = "TEXT")
     private String content;
 
+    @Setter
+    @Getter
+    @Transient  // 表示这个字段不持久化到数据库
+    private boolean combinedDisplay = false;
+
+    @Setter
+    @Getter
+    @Transient
+    private int totalItems = 1;
+
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "review")
     private List<ReviewImage> reviewImages = new ArrayList<>();
 
@@ -49,4 +62,5 @@ public class Review {
 
     @Column(name = "updated_time")
     private LocalDateTime updatedTime;
+
 }

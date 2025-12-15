@@ -21,10 +21,15 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpSession;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.UUID;
 
 @Controller
 @RequestMapping("/order")
@@ -55,6 +60,9 @@ public class OrderController {
     // 修复1：修正变量名，这里应该注入 ReviewImageRepository
     @Autowired
     private ReviewImageRepository reviewImageRepository;
+
+    // 文件上传目录
+    private static final String UPLOAD_DIR = "uploads/reviews/";
 
 
     /**
@@ -204,36 +212,71 @@ public class OrderController {
             // 获取预订记录
             List<Reservation> reservations = orderService.getReservationsByOrderId(id);
 
-            // ★★★★ 修复：获取订单的评价并加载图片
-            List<Review> reviews = reviewService.getReviewsByOrderId(id);
+            // ★★★★ 修改：获取去重后的评价（只显示第一个评价）
+            List<Review> allReviews = reviewService.getReviewsByOrderId(id);
+            List<Review> displayedReviews = new ArrayList<>();
 
-            // ★★★★ 修复：手动为每个评价加载图片URL
-            for (Review review : reviews) {
-                // 确保images列表有数据
-                if (review.getImages() == null || review.getImages().isEmpty()) {
-                    // 修复2：使用正确的变量名 reviewImageRepository
-                    List<ReviewImage> reviewImages = reviewImageRepository.findByReviewId(review.getId());
+            if (allReviews != null && !allReviews.isEmpty()) {
+                // 只取第一个评价用于显示（因为是整体评价，所有商品评价内容相同）
+                Review firstReview = allReviews.get(0);
+
+                // ★★★★ 修复：手动加载图片URL
+                if (firstReview.getImages() == null || firstReview.getImages().isEmpty()) {
+                    // 修复：使用正确的变量名 reviewImageRepository
+                    List<ReviewImage> reviewImages = reviewImageRepository.findByReviewId(firstReview.getId());
                     if (reviewImages != null && !reviewImages.isEmpty()) {
                         List<String> imageUrls = new ArrayList<>();
                         for (ReviewImage image : reviewImages) {
                             imageUrls.add(image.getImageUrl());
                         }
-                        review.setImages(imageUrls);
-                        logger.info("手动为评价 {} 加载 {} 张图片", review.getId(), imageUrls.size());
+                        firstReview.setImages(imageUrls);
+                        logger.info("📸 手动为评价 {} 加载 {} 张图片", firstReview.getId(), imageUrls.size());
                     }
                 } else {
-                    logger.info("评价 {} 已有 {} 张图片", review.getId(), review.getImages().size());
+                    logger.info("📸 评价 {} 已有 {} 张图片", firstReview.getId(), firstReview.getImages().size());
                 }
+
+                // 设置商品名称列表（合并所有商品）
+                List<String> allFlowerNames = new ArrayList<>();
+                for (Review review : allReviews) {
+                    if (review.getFlowerName() != null && !allFlowerNames.contains(review.getFlowerName())) {
+                        allFlowerNames.add(review.getFlowerName());
+                    }
+                }
+
+                // 创建一个新的合并显示的Review对象
+                Review combinedReview = new Review();
+                combinedReview.setId(firstReview.getId());
+                combinedReview.setRating(firstReview.getRating());
+                combinedReview.setContent(firstReview.getContent());
+                combinedReview.setImages(firstReview.getImages());
+                combinedReview.setCreatedTime(firstReview.getCreatedTime());
+                combinedReview.setUpdatedTime(firstReview.getUpdatedTime());
+
+                // 设置合并的商品名称（用逗号分隔）
+                if (!allFlowerNames.isEmpty()) {
+                    combinedReview.setFlowerName(String.join("、", allFlowerNames));
+                } else {
+                    combinedReview.setFlowerName(firstReview.getFlowerName());
+                }
+
+                // 设置标记信息
+                combinedReview.setCombinedDisplay(true);
+                combinedReview.setTotalItems(allReviews.size());
+
+                displayedReviews.add(combinedReview);
+                logger.info("🔄 合并显示评价 - 订单ID: {}, 原评价数: {}, 合并后: 1, 包含商品: {}",
+                        id, allReviews.size(), combinedReview.getFlowerName());
             }
 
             // 检查订单是否已评价
             boolean hasReviewed = reviewService.hasUserReviewedOrder(user.getId(), id);
 
-            logger.info("订单详情页面 - 订单ID: {}, 状态: {}, 评价数量: {}, 显示确认收货: {}, 已评价: {}",
-                    id, order.getStatus(), reviews.size(), showConfirmReceipt, hasReviewed);
+            logger.info("📋 订单详情页面 - 订单ID: {}, 状态: {}, 显示评价数量: {}, 显示确认收货: {}, 已评价: {}",
+                    id, order.getStatus(), displayedReviews.size(), showConfirmReceipt, hasReviewed);
 
             model.addAttribute("order", order);
-            model.addAttribute("reviews", reviews);
+            model.addAttribute("reviews", displayedReviews); // 使用去重后的评价
             model.addAttribute("reservations", reservations);
             model.addAttribute("showConfirmReceipt", showConfirmReceipt); // 添加新的属性
             model.addAttribute("hasReviewed", hasReviewed);
@@ -1478,53 +1521,161 @@ public class OrderController {
     }
 
     /**
-     * 提交整合评价
+     * 提交评价（整体评价） - 修改后的方法
      */
     @PostMapping("/submit-review")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> submitIntegratedReview(
-            @ModelAttribute ReviewRequest request,
-            HttpSession session,
-            @RequestParam(value = "reviewImages", required = false) List<MultipartFile> reviewImages) {
+    public String submitReview(
+            @RequestParam("orderId") Long orderId,
+            @RequestParam("rating") Integer rating,
+            @RequestParam("content") String content,
+            @RequestParam(value = "reviewImages", required = false) MultipartFile[] reviewImages,
+            HttpSession session) {
 
         User user = (User) session.getAttribute("user");
         if (user == null) {
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", "请先登录");
-            return ResponseEntity.status(401).body(response);
+            return "redirect:/user/login";
         }
 
         try {
-            logger.info("用户 {} 提交整合评价，订单ID: {}", user.getUsername(), request.getOrderId());
+            logger.info("📝 用户 {} 提交整体评价，订单ID: {}, 评分: {}, 内容: {}",
+                    user.getUsername(), orderId, rating, content);
 
-            // 上传图片并设置到请求中
-            if (reviewImages != null && !reviewImages.isEmpty()) {
-                List<String> imageUrls = reviewService.uploadReviewImages(reviewImages);
-                if (!imageUrls.isEmpty()) {
-                    for (ReviewRequest.ReviewItem item : request.getItems()) {
-                        item.setImages(imageUrls); // 所有商品共享同一组图片
+            // 1. 验证订单
+            Order order = orderService.getOrderDetail(orderId);
+            if (order == null || !order.getUserId().equals(user.getId())) {
+                return "redirect:/order/list";
+            }
+
+            // 2. 检查是否可以评价
+            boolean canReview = orderValidationService.canReviewOrder(order);
+            if (!canReview) {
+                logger.warn("🚫 订单 {} 状态不可评价，状态: {}", orderId, order.getStatus());
+                return "redirect:/order/detail/" + orderId;
+            }
+
+            // 3. 检查是否已评价
+            if (reviewService.hasUserReviewedOrder(user.getId(), orderId)) {
+                logger.warn("🚫 用户 {} 已评价过订单 {}", user.getUsername(), orderId);
+                return "redirect:/order/detail/" + orderId;
+            }
+
+            // 4. 上传图片并获取图片URL列表
+            List<String> imageUrls = new ArrayList<>();
+            if (reviewImages != null && reviewImages.length > 0) {
+                logger.info("📸 开始上传评价图片，数量: {}", reviewImages.length);
+
+                int maxImages = 5; // 限制最多5张图片
+                int uploadedCount = 0;
+
+                for (MultipartFile image : reviewImages) {
+                    if (uploadedCount >= maxImages) {
+                        logger.info("📸 已达到最大图片数量限制: {}", maxImages);
+                        break;
                     }
+
+                    if (!image.isEmpty() && image.getSize() > 0) {
+                        try {
+                            // 调用本地的图片上传方法
+                            String imageUrl = uploadReviewImage(image);
+                            if (imageUrl != null && !imageUrl.isEmpty()) {
+                                imageUrls.add(imageUrl);
+                                uploadedCount++;
+                                logger.info("✅ 图片上传成功: {}", imageUrl);
+                            }
+                        } catch (Exception e) {
+                            logger.error("❌ 图片上传失败: {}", e.getMessage());
+                        }
+                    }
+                }
+                logger.info("📸 图片上传完成，成功上传 {} 张", imageUrls.size());
+            }
+
+            // 5. 获取订单中的所有商品
+            List<OrderItem> orderItems = orderService.getOrderItemsByOrderId(orderId);
+            if (orderItems == null || orderItems.isEmpty()) {
+                logger.warn("⚠️ 订单 {} 没有商品", orderId);
+                return "redirect:/order/detail/" + orderId;
+            }
+
+            logger.info("📦 订单 {} 包含 {} 个商品，创建整体评价", orderId, orderItems.size());
+
+            // 6. 为每个商品创建评价
+            for (OrderItem item : orderItems) {
+                try {
+                    // 创建ReviewRequest对象
+                    ReviewRequest request = new ReviewRequest();
+                    request.setOrderId(orderId);
+
+                    // 创建ReviewItem列表
+                    List<ReviewRequest.ReviewItem> items = new ArrayList<>();
+                    ReviewRequest.ReviewItem reviewItem = new ReviewRequest.ReviewItem();
+                    reviewItem.setFlowerId(item.getFlowerId());
+                    reviewItem.setFlowerName(item.getFlowerName());
+                    reviewItem.setRating(rating);
+                    reviewItem.setContent(content);
+                    reviewItem.setImages(imageUrls);
+                    items.add(reviewItem);
+
+                    request.setItems(items);
+
+                    // 调用reviewService提交评价
+                    reviewService.submitReview(user.getId(), request);
+
+                    logger.info("✅ 为商品 {} 创建评价成功", item.getFlowerName());
+
+                } catch (Exception e) {
+                    logger.error("❌ 为商品 {} 创建评价失败: {}", item.getFlowerName(), e.getMessage());
                 }
             }
 
-            // 提交评价
-            reviewService.submitIntegratedReview(user.getId(), request);
+            logger.info("🎉 整体评价提交完成，订单ID: {}", orderId);
 
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "评价提交成功");
-
-            logger.info("用户 {} 评价订单 {} 成功", user.getUsername(), request.getOrderId());
-
-            return ResponseEntity.ok(response);
+            // 7. 重定向回订单详情页
+            return "redirect:/order/detail/" + orderId;
 
         } catch (Exception e) {
-            logger.error("提交评价失败", e);
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.badRequest().body(response);
+            logger.error("❌ 提交评价失败: {}", e.getMessage(), e);
+            // 即使失败也重定向回订单详情页
+            return "redirect:/order/detail/" + orderId;
         }
+    }
+
+    /**
+     * 上传评价图片的辅助方法
+     */
+    private String uploadReviewImage(MultipartFile image) throws IOException {
+        if (image == null || image.isEmpty()) {
+            return null;
+        }
+
+        // 验证文件类型
+        String originalFilename = image.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.toLowerCase().matches(".*\\.(jpg|jpeg|png|gif|webp)$")) {
+            throw new IllegalArgumentException("只支持 JPG, PNG, GIF, WEBP 格式的图片");
+        }
+
+        // 验证文件大小（限制为5MB）
+        long fileSize = image.getSize();
+        long maxSize = 5 * 1024 * 1024; // 5MB
+        if (fileSize > maxSize) {
+            throw new IllegalArgumentException("图片大小不能超过5MB");
+        }
+
+        // 创建唯一文件名
+        String extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+        String filename = UUID.randomUUID().toString() + extension;
+
+        // 确保上传目录存在
+        Path uploadPath = Paths.get(UPLOAD_DIR);
+        if (!Files.exists(uploadPath)) {
+            Files.createDirectories(uploadPath);
+        }
+
+        // 保存文件
+        Path filePath = uploadPath.resolve(filename);
+        Files.copy(image.getInputStream(), filePath);
+
+        // 返回相对路径
+        return "/uploads/reviews/" + filename;
     }
 }
