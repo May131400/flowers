@@ -1248,11 +1248,10 @@ public class OrderController {
     /**
      * 修改预订订单配送时间
      */
-    @PostMapping("/reservation/{reservationId}/update-delivery-time")
+    @PostMapping("/update-delivery-time")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateDeliveryTime(
-            @PathVariable Long reservationId,
-            @RequestBody Map<String, String> request,
+            @RequestBody Map<String, String> params,
             HttpSession session) {
 
         User user = (User) session.getAttribute("user");
@@ -1264,59 +1263,166 @@ public class OrderController {
         }
 
         try {
-            String newDeliveryTime = request.get("deliveryTime");
-            if (newDeliveryTime == null || newDeliveryTime.trim().isEmpty()) {
-                throw new RuntimeException("请提供新的配送时间");
+            String orderIdStr = params.get("orderId");
+            String deliveryDate = params.get("deliveryDate");
+            String deliveryTime = params.get("deliveryTime");
+
+            if (orderIdStr == null || deliveryDate == null || deliveryTime == null) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "参数不完整");
+                return ResponseEntity.badRequest().body(response);
             }
 
-            // 验证预订是否属于该用户
-            Reservation reservation = reservationService.getReservationById(reservationId)
-                    .orElseThrow(() -> new RuntimeException("预订不存在"));
+            Long orderId = Long.parseLong(orderIdStr);
 
-            if (!reservation.getUserId().equals(user.getId())) {
-                throw new RuntimeException("无权修改此预订");
+            logger.info("🔄 修改配送时间请求 - 用户: {}, 订单ID: {}, 日期: {}, 时间: {}",
+                    user.getUsername(), orderId, deliveryDate, deliveryTime);
+
+            // 获取订单
+            Order order = orderRepository.findByIdAndUserId(orderId, user.getId())
+                    .orElseThrow(() -> new RuntimeException("订单不存在或无权操作"));
+
+            // 验证订单状态（只有待支付和已支付可以修改）
+            String status = order.getStatus();
+            if (!"待支付".equals(status) && !"已支付".equals(status)) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "当前订单状态不能修改配送时间，状态：" + status);
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 验证是否为预订订单
+            String note = order.getNote();
+            if (note == null || !note.contains("预订订单")) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "只有预订订单可以修改配送时间");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 验证新日期是否有效
+            LocalDate newDate = LocalDate.parse(deliveryDate);
+            LocalDate today = LocalDate.now();
+            if (newDate.isBefore(today)) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "不能选择过去的日期");
+                return ResponseEntity.badRequest().body(response);
             }
 
             // 验证时间格式
-            if (!newDeliveryTime.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}-\\d{2}:\\d{2}")) {
-                throw new RuntimeException("时间格式不正确，应为：YYYY-MM-DD HH:mm-HH:mm");
+            if (!deliveryTime.matches("\\d{2}:\\d{2}-\\d{2}:\\d{2}")) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "时间格式不正确，应为：HH:mm-HH:mm");
+                return ResponseEntity.badRequest().body(response);
             }
 
-            // 解析新时间
-            String[] parts = newDeliveryTime.split(" ");
-            LocalDate newDate = LocalDate.parse(parts[0]);
-            String[] timeParts = parts[1].split("-");
+            // 检查时间范围是否在08:00-20:00之间
+            String[] timeParts = deliveryTime.split("-");
             LocalTime startTime = LocalTime.parse(timeParts[0]);
             LocalTime endTime = LocalTime.parse(timeParts[1]);
 
-            // 检查新时间是否晚于当前时间
-            LocalDateTime newDeliveryStartTime = LocalDateTime.of(newDate, startTime);
-            if (newDeliveryStartTime.isBefore(LocalDateTime.now())) {
-                throw new RuntimeException("新配送时间不能早于当前时间");
+            if (startTime.isBefore(LocalTime.of(8, 0)) || endTime.isAfter(LocalTime.of(20, 0))) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "配送时间必须在08:00-20:00之间");
+                return ResponseEntity.badRequest().body(response);
             }
 
-            // 调用服务更新配送时间
-            boolean updated = reservationService.updateReservationDeliveryTime(reservationId, newDeliveryTime);
-
-            if (!updated) {
-                throw new RuntimeException("更新配送时间失败");
+            if (!startTime.isBefore(endTime)) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "结束时间必须晚于开始时间");
+                return ResponseEntity.badRequest().body(response);
             }
+
+            // 检查是否允许修改（提前3小时规则）
+            List<Reservation> reservations = orderService.getReservationsByOrderId(orderId);
+            if (!reservations.isEmpty()) {
+                Reservation reservation = reservations.get(0);
+                LocalDate currentDate = reservation.getReservationDate();
+                String currentTime = reservation.getReservationTime();
+
+                if (currentDate != null && currentTime != null && currentTime.contains("-")) {
+                    try {
+                        String currentStartTime = currentTime.split("-")[0];
+                        LocalDateTime currentDeliveryTime = LocalDateTime.of(currentDate, LocalTime.parse(currentStartTime));
+                        LocalDateTime threeHoursBefore = currentDeliveryTime.minusHours(3);
+                        LocalDateTime now = LocalDateTime.now();
+
+                        logger.info("⏰ 检查修改时间限制 - 当前配送时间: {}, 3小时前: {}, 现在: {}",
+                                currentDeliveryTime, threeHoursBefore, now);
+
+                        if (now.isAfter(threeHoursBefore)) {
+                            long minutesLate = java.time.Duration.between(threeHoursBefore, now).toMinutes();
+                            Map<String, Object> response = new HashMap<>();
+                            response.put("success", false);
+                            response.put("message", String.format("距离配送时间不足3小时（已超过 %d 分钟），无法修改", minutesLate));
+                            return ResponseEntity.badRequest().body(response);
+                        }
+                    } catch (Exception e) {
+                        logger.warn("解析当前配送时间失败", e);
+                        // 如果解析失败，继续执行
+                    }
+                }
+            }
+
+            // 更新预订记录的配送时间
+            boolean updated = false;
+            for (Reservation reservation : reservations) {
+                reservation.setReservationDate(newDate);
+                reservation.setReservationTime(deliveryTime);
+
+                // 更新备注信息
+                String newNote = "预订订单 - " + deliveryDate + " " + deliveryTime;
+                if (order.getPreorderId() != null && !order.getPreorderId().isEmpty()) {
+                    newNote += " | 预订ID: " + order.getPreorderId();
+                }
+                reservation.setNote(newNote);
+
+                // 保存预订记录
+                orderService.updateReservation(reservation);
+                updated = true;
+
+                logger.info("📅 更新预订记录配送时间 - 预订ID: {}, 新日期: {}, 新时间: {}",
+                        reservation.getId(), deliveryDate, deliveryTime);
+            }
+
+            // 更新订单备注
+            String newOrderNote = "预订订单 - " + deliveryDate + " " + deliveryTime;
+            if (order.getPreorderId() != null && !order.getPreorderId().isEmpty()) {
+                newOrderNote += " | 预订ID: " + order.getPreorderId();
+            }
+            order.setNote(newOrderNote);
+            order.setDeliveryTime(deliveryDate + " " + deliveryTime);
+
+            // 保存订单更新
+            orderRepository.save(order);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "配送时间修改成功");
-            response.put("newDeliveryTime", newDeliveryTime);
+            response.put("newDeliveryDate", deliveryDate);
+            response.put("newDeliveryTime", deliveryTime);
+            response.put("newNote", newOrderNote);
 
-            logger.info("✅ 用户 {} 修改预订配送时间成功 - 预订ID: {}, 新时间: {}",
-                    user.getUsername(), reservationId, newDeliveryTime);
+            logger.info("✅ 配送时间修改成功 - 订单ID: {}, 新时间: {} {}", orderId, deliveryDate, deliveryTime);
 
             return ResponseEntity.ok(response);
 
-        } catch (Exception e) {
-            logger.error("❌ 修改配送时间失败", e);
+        } catch (RuntimeException e) {
+            logger.error("❌ 修改配送时间失败: {}", e.getMessage());
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            logger.error("❌ 修改配送时间异常: {}", e.getMessage(), e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "修改失败，请稍后重试");
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -1677,5 +1783,84 @@ public class OrderController {
 
         // 返回相对路径
         return "/uploads/reviews/" + filename;
+    }
+
+    /**
+     * 详情页立即支付
+     */
+    @PostMapping("/detail-pay/{orderId}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> detailPagePayOrder(
+            @PathVariable Long orderId,
+            @RequestBody Map<String, String> request,
+            HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            logger.info("🔍 详情页支付 - 用户: {}, 订单ID: {}", user.getUsername(), orderId);
+
+            // 修复第1729行：添加Supplier参数
+            Order order = orderRepository.findByIdAndUserId(orderId, user.getId())
+                    .orElseThrow(() -> new RuntimeException("订单不存在或无权操作"));
+
+            logger.info("订单状态检查 - 订单ID: {}, 当前状态: {}, 是否预订订单: {}",
+                    orderId, order.getStatus(), orderService.isReservationOrder(order));
+
+            // 检查订单状态
+            if (!"待支付".equals(order.getStatus())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "订单当前状态无法支付，状态：" + order.getStatus());
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 获取支付方式
+            String paymentMethod = request.get("paymentMethod");
+            if (paymentMethod == null || paymentMethod.isEmpty()) {
+                paymentMethod = "wechat"; // 默认微信支付
+            }
+
+            logger.info("开始支付处理 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+
+            // 调用支付服务
+            orderService.payOrder(orderId, paymentMethod);
+
+            // 重新加载订单信息
+            order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new RuntimeException("订单重新加载失败"));
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "支付成功");
+            response.put("orderId", orderId);
+            response.put("orderNumber", order.getOrderNumber());
+            response.put("status", order.getStatus());
+            response.put("redirectUrl", "/order/payment-success/" + orderId);
+
+            logger.info("✅ 详情页支付成功 - 用户: {}, 订单ID: {}, 状态: {}",
+                    user.getUsername(), orderId, order.getStatus());
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            logger.error("❌ 详情页支付失败: {}", e.getMessage());
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            logger.error("❌ 详情页支付异常: {}", e.getMessage(), e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "支付异常，请稍后重试");
+            return ResponseEntity.badRequest().body(response);
+        }
     }
 }

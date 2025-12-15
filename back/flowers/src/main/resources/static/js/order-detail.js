@@ -5,6 +5,8 @@ let selectedFiles = []; // 存储选择的图片文件
 let viewerImages = []; // 查看器图片数组
 let viewerCurrentIndex = 0; // 当前查看的图片索引
 let isViewerOpen = false; // 查看器是否打开
+let currentReviewImages = [];
+let currentReviewImageIndex = 0;
 
 // ==================== 页面初始化 ====================
 document.addEventListener('DOMContentLoaded', function () {
@@ -203,14 +205,14 @@ function initCharCounters() {
 function setupEventListeners() {
     console.log('设置事件监听器...');
 
-    // 配送时间段选择事件
-    const deliveryTimeRange = document.getElementById('deliveryTimeRange');
-    if (deliveryTimeRange) {
-        deliveryTimeRange.addEventListener('change', function () {
-            const customTimeContainer = document.getElementById('customTimeContainer');
-            customTimeContainer.style.display = this.value === 'custom' ? 'block' : 'none';
-        });
-    }
+    // 配送时间段选择事件（移动到HTML中处理）
+    // const deliveryTimeRange = document.getElementById('deliveryTimeRange');
+    // if (deliveryTimeRange) {
+    //     deliveryTimeRange.addEventListener('change', function () {
+    //         const customTimeContainer = document.getElementById('customTimeContainer');
+    //         customTimeContainer.style.display = this.value === 'custom' ? 'block' : 'none';
+    //     });
+    // }
 
     // 表单提交验证
     const reviewForm = document.getElementById('reviewModalForm');
@@ -227,7 +229,7 @@ function setupEventListeners() {
 // ==================== 订单操作函数 ====================
 
 /**
- * 支付订单
+ * 支付订单（原来的支付函数，现在只用于订单列表页）
  */
 function payOrder(orderId) {
     if (confirm('确定要支付这个订单吗？')) {
@@ -917,10 +919,6 @@ function handleImageUpload(input) {
 
 // ==================== 图片查看功能 ====================
 
-// 全局变量
-let currentReviewImages = [];
-let currentReviewImageIndex = 0;
-
 /**
  * 打开评价图片模态框
  */
@@ -1340,69 +1338,69 @@ function showErrorMessage(message) {
 // ==================== 配送时间修改功能 ====================
 
 /**
- * 打开配送时间修改模态框
+ * 打开配送时间修改模态框（现在在HTML中处理）
  */
-function openDeliveryTimeModal(orderId) {
-    console.log('打开配送时间修改模态框，订单ID:', orderId);
-    const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
-    modal.show();
-}
+// function openDeliveryTimeModal(orderId) {
+//     console.log('打开配送时间修改模态框，订单ID:', orderId);
+//     const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+//     modal.show();
+// }
 
 /**
- * 提交配送时间修改
+ * 提交配送时间修改（现在在HTML中处理）
  */
-function submitDeliveryTimeUpdate() {
-    const orderId = document.querySelector('.modify-time-btn')?.dataset.orderId;
-    const deliveryDate = document.getElementById('deliveryDate').value;
-    const timeRange = document.getElementById('deliveryTimeRange').value;
+// function submitDeliveryTimeUpdate() {
+//     const orderId = document.querySelector('.modify-time-btn')?.dataset.orderId;
+//     const deliveryDate = document.getElementById('deliveryDate').value;
+//     const timeRange = document.getElementById('deliveryTimeRange').value;
 
-    if (!deliveryDate || !timeRange) {
-        showErrorMessage('请填写完整的配送时间信息');
-        return;
-    }
+//     if (!deliveryDate || !timeRange) {
+//         showErrorMessage('请填写完整的配送时间信息');
+//         return;
+//     }
 
-    let deliveryTime;
-    if (timeRange === 'custom') {
-        const startTime = document.getElementById('customStartTime').value;
-        const endTime = document.getElementById('customEndTime').value;
-        if (!startTime || !endTime) {
-            showErrorMessage('请填写自定义时间');
-            return;
-        }
-        deliveryTime = `${startTime}-${endTime}`;
-    } else {
-        deliveryTime = timeRange;
-    }
+//     let deliveryTime;
+//     if (timeRange === 'custom') {
+//         const startTime = document.getElementById('customStartTime').value;
+//         const endTime = document.getElementById('customEndTime').value;
+//         if (!startTime || !endTime) {
+//             showErrorMessage('请填写自定义时间');
+//             return;
+//         }
+//         deliveryTime = `${startTime}-${endTime}`;
+//     } else {
+//         deliveryTime = timeRange;
+//     }
 
-    // 发送更新请求
-    fetch('/order/update-delivery-time', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: JSON.stringify({
-            orderId: orderId,
-            deliveryDate: deliveryDate,
-            deliveryTime: deliveryTime
-        })
-    })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                showSuccessMessage('配送时间修改成功');
-                setTimeout(() => {
-                    location.reload();
-                }, 2000);
-            } else {
-                showErrorMessage(data.message || '修改失败');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showErrorMessage('网络错误，请稍后重试');
-        });
-}
+//     // 发送更新请求
+//     fetch('/order/update-delivery-time', {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//             'X-Requested-With': 'XMLHttpRequest'
+//         },
+//         body: JSON.stringify({
+//             orderId: orderId,
+//             deliveryDate: deliveryDate,
+//             deliveryTime: deliveryTime
+//         })
+//     })
+//         .then(response => response.json())
+//         .then(data => {
+//             if (data.success) {
+//                 showSuccessMessage('配送时间修改成功');
+//                 setTimeout(() => {
+//                     location.reload();
+//                 }, 2000);
+//             } else {
+//                 showErrorMessage(data.message || '修改失败');
+//             }
+//         })
+//         .catch(error => {
+//             console.error('Error:', error);
+//             showErrorMessage('网络错误，请稍后重试');
+//         });
+// }
 
 // ==================== 辅助函数 ====================
 
@@ -1567,3 +1565,263 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }, 100);
 });
+
+// ==================== 配送时间修改功能 ====================
+// 注意：以下函数已经移动到HTML中的内联脚本中，这里注释掉以避免重复
+
+// document.addEventListener('DOMContentLoaded', function() {
+//     console.log('🔄 页面加载完成，开始初始化配送时间修改功能...');
+
+//     // 查找修改配送时间按钮
+//     const modifyTimeBtn = document.querySelector('.modify-time-btn');
+//     console.log('🔍 修改配送时间按钮:', modifyTimeBtn);
+
+//     if (modifyTimeBtn) {
+//         modifyTimeBtn.addEventListener('click', function() {
+//             const orderId = this.getAttribute('data-order-id');
+//             console.log('📅 点击修改配送时间按钮，订单ID:', orderId);
+
+//             // 打开模态框
+//             const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+//             modal.show();
+
+//             // 加载当前配送时间
+//             loadCurrentDeliveryTime(orderId);
+//         });
+//     } else {
+//         console.warn('⚠️ 没有找到修改配送时间按钮！检查HTML中是否有class="modify-time-btn"的按钮');
+//     }
+
+//     // 2. 确认修改按钮事件
+//     const confirmModifyBtn = document.getElementById('confirmModifyBtn');
+//     if (confirmModifyBtn) {
+//         confirmModifyBtn.addEventListener('click', function() {
+//             const orderId = document.getElementById('orderIdInput').value;
+//             const newDeliveryTime = document.getElementById('newDeliveryTime').value;
+
+//             if (!newDeliveryTime) {
+//                 alert('请选择新的配送时间');
+//                 return;
+//             }
+
+//             console.log('📅 提交修改配送时间，订单ID:', orderId, '新时间:', newDeliveryTime);
+
+//             // 调用API修改配送时间
+//             updateDeliveryTime(orderId, newDeliveryTime);
+//         });
+//     }
+// });
+
+// 加载当前配送时间（移动到HTML中）
+// function loadCurrentDeliveryTime(orderId) {
+//     console.log('📋 加载当前配送时间，订单ID:', orderId);
+
+//     // 从页面获取当前配送时间
+//     const deliveryTimeElement = document.querySelector('.delivery-time-info');
+//     if (deliveryTimeElement) {
+//         const currentTime = deliveryTimeElement.textContent.trim();
+//         console.log('🕐 当前配送时间:', currentTime);
+
+//         // 设置订单ID
+//         document.getElementById('orderIdInput').value = orderId;
+
+//         // 设置默认时间
+//         if (currentTime) {
+//             document.getElementById('newDeliveryTime').value = currentTime;
+//         }
+//     }
+// }
+
+// 更新配送时间（移动到HTML中）
+// function updateDeliveryTime(orderId, newDeliveryTime) {
+//     console.log('🔄 开始更新配送时间...');
+
+//     // 首先检查是否可以修改
+//     checkCanModifyTime(orderId, newDeliveryTime)
+//         .then(canModify => {
+//             if (!canModify) {
+//                 alert('当前时间无法修改配送时间');
+//                 return;
+//             }
+
+//             // 获取预订ID
+//             const reservationId = document.querySelector('.reservation-id')?.textContent?.trim() || '';
+
+//             // 调用API
+//             fetch(`/order/reservation/${reservationId}/update-delivery-time`, {
+//                 method: 'POST',
+//                 headers: {
+//                     'Content-Type': 'application/json',
+//                 },
+//                 body: JSON.stringify({
+//                     deliveryTime: newDeliveryTime
+//                 })
+//             })
+//                 .then(response => response.json())
+//                 .then(data => {
+//                     if (data.success) {
+//                         alert('配送时间修改成功！');
+//                         location.reload(); // 刷新页面
+//                     } else {
+//                         alert('修改失败：' + data.message);
+//                     }
+//                 })
+//                 .catch(error => {
+//                     console.error('❌ 修改配送时间失败:', error);
+//                     alert('修改失败，请稍后重试');
+//                 });
+//         });
+// }
+
+// 检查是否可以修改时间（移动到HTML中）
+// function checkCanModifyTime(orderId, currentTime) {
+//     return fetch(`/order/check-modify-time/${orderId}`, {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({
+//             currentTime: currentTime
+//         })
+//     })
+//         .then(response => response.json())
+//         .then(data => {
+//             console.log('⏰ 检查结果:', data);
+//             return data.canModify || false;
+//         })
+//         .catch(error => {
+//             console.error('❌ 检查时间失败:', error);
+//             return false;
+//         });
+// }
+
+// ==================== 立即支付功能 ====================
+// 注意：支付功能已移动到HTML中的内联脚本中，这里注释掉以避免重复
+
+// // 立即支付功能
+// function initPayButton() {
+//     console.log('💰 初始化立即支付按钮...');
+
+//     const payButtons = document.querySelectorAll('.pay-order-btn');
+//     console.log('🔍 找到支付按钮数量:', payButtons.length);
+
+//     payButtons.forEach(button => {
+//         button.addEventListener('click', function(e) {
+//             e.preventDefault();
+
+//             const orderId = this.getAttribute('data-order-id');
+//             console.log('💳 点击立即支付，订单ID:', orderId);
+
+//             if (!orderId) {
+//                 alert('订单ID无效');
+//                 return;
+//             }
+
+//             // 确认支付
+//             if (!confirm('确定要支付此订单吗？')) {
+//                 return;
+//             }
+
+//             // 调用支付API
+//             payOrderFromDetail(orderId);
+//         });
+//     });
+// }
+
+// // 详情页支付函数
+// function payOrderFromDetail(orderId) {
+//     console.log('🔄 开始支付订单:', orderId);
+
+//     const paymentMethod = 'wechat'; // 默认微信支付
+
+//     // 显示加载中
+//     const originalText = document.querySelector(`[data-order-id="${orderId}"]`).innerText;
+//     document.querySelector(`[data-order-id="${orderId}"]`).innerText = '支付中...';
+//     document.querySelector(`[data-order-id="${orderId}"]`).disabled = true;
+
+//     fetch('/order/detail-pay/' + orderId, {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({
+//             paymentMethod: paymentMethod
+//         })
+//     })
+//         .then(response => {
+//             if (!response.ok) {
+//                 throw new Error('网络响应错误');
+//             }
+//             return response.json();
+//         })
+//         .then(data => {
+//             console.log('💳 支付响应:', data);
+
+//             if (data.success) {
+//                 alert('支付成功！');
+//                 // 跳转到支付成功页面或刷新当前页面
+//                 if (data.redirectUrl) {
+//                     window.location.href = data.redirectUrl;
+//                 } else {
+//                     window.location.reload();
+//                 }
+//             } else {
+//                 alert('支付失败：' + data.message);
+//                 // 恢复按钮状态
+//                 document.querySelector(`[data-order-id="${orderId}"]`).innerText = originalText;
+//                 document.querySelector(`[data-order-id="${orderId}"]`).disabled = false;
+//             }
+//         })
+//         .catch(error => {
+//             console.error('❌ 支付请求失败:', error);
+//             alert('支付失败，请稍后重试');
+//             // 恢复按钮状态
+//             const button = document.querySelector(`[data-order-id="${orderId}"]`);
+//             if (button) {
+//                 button.innerText = originalText;
+//                 button.disabled = false;
+//             }
+//         });
+// }
+
+// ==================== 初始化所有功能 ====================
+// 在HTML中初始化
+// document.addEventListener('DOMContentLoaded', function() {
+//     console.log('🔄 页面加载完成，初始化所有功能...');
+
+//     // 初始化支付按钮
+//     initPayButton();
+
+//     // 初始化修改配送时间按钮
+//     initModifyTimeButton();
+
+//     // 其他初始化代码...
+// });
+
+// // 初始化修改配送时间按钮（移动到HTML中）
+// function initModifyTimeButton() {
+//     const modifyTimeBtn = document.querySelector('.modify-time-btn');
+//     if (modifyTimeBtn) {
+//         console.log('✅ 找到修改配送时间按钮');
+
+//         modifyTimeBtn.addEventListener('click', function() {
+//             const orderId = this.getAttribute('data-order-id');
+//             console.log('📅 打开配送时间修改模态框，订单ID:', orderId);
+
+//             // 设置订单ID
+//             document.getElementById('orderIdInput').value = orderId;
+
+//             // 获取当前配送时间
+//             const deliveryTimeElement = document.querySelector('.delivery-time');
+//             if (deliveryTimeElement) {
+//                 const currentTime = deliveryTimeElement.textContent.trim();
+//                 console.log('🕐 当前配送时间:', currentTime);
+//                 document.getElementById('newDeliveryTime').value = currentTime;
+//             }
+
+//             // 打开模态框
+//             const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+//             modal.show();
+//         });
+//     }
+// }

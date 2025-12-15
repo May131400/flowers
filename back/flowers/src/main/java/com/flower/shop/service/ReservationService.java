@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Service
@@ -613,23 +614,60 @@ public class ReservationService {
             LocalDate newDate = LocalDate.parse(dateStr);
             String newTime = timeStr;
 
-            // 检查是否在预订日期之前
-            LocalDate today = LocalDate.now();
-            if (newDate.isBefore(today)) {
-                throw new RuntimeException("不能预订过去的时间");
+            // 修复：检查时间格式是否正确
+            if (!newTime.contains("-")) {
+                throw new RuntimeException("时间格式错误，请使用'开始时间-结束时间'格式，如：14:00-16:00");
             }
 
-            // 检查是否在当前时间之后（如果是今天）
-            if (newDate.equals(today)) {
-                LocalTime currentTime = LocalTime.now();
-                // 解析开始时间
-                String startTimeStr = timeStr.split("-")[0];
-                LocalTime startTime = LocalTime.parse(startTimeStr);
+            // 解析时间范围
+            String[] timeParts = newTime.split("-");
+            if (timeParts.length != 2) {
+                throw new RuntimeException("时间格式错误，请使用'开始时间-结束时间'格式");
+            }
 
-                if (startTime.isBefore(currentTime)) {
-                    throw new RuntimeException("今天的配送时间必须在当前时间之后");
+            String startTimeStr = timeParts[0].trim();
+            String endTimeStr = timeParts[1].trim();
+
+            LocalTime startTime;
+            LocalTime endTime;
+            try {
+                startTime = LocalTime.parse(startTimeStr);
+                endTime = LocalTime.parse(endTimeStr);
+            } catch (Exception e) {
+                throw new RuntimeException("时间格式错误，请使用24小时制时间，如：14:00");
+            }
+
+            // 检查结束时间是否晚于开始时间
+            if (!endTime.isAfter(startTime)) {
+                throw new RuntimeException("结束时间必须晚于开始时间");
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime newDeliveryStartTime = LocalDateTime.of(newDate, startTime);
+
+            // 修复：严格的时间检查
+            // 1. 不能选择今天之前的日子
+            if (newDate.isBefore(LocalDate.now())) {
+                throw new RuntimeException("不能选择过去的日期");
+            }
+
+            // 2. 如果是今天，开始时间必须晚于当前时间至少30分钟
+            if (newDate.equals(LocalDate.now())) {
+                LocalTime currentTime = LocalTime.now();
+                LocalTime minStartTime = currentTime.plusMinutes(30); // 至少30分钟后
+
+                if (startTime.isBefore(minStartTime)) {
+                    long minutesNeeded = java.time.Duration.between(startTime, minStartTime).toMinutes();
+                    throw new RuntimeException("今天的选择时间必须在当前时间至少30分钟后，请选择 " +
+                            minStartTime + " 之后的时间");
                 }
             }
+
+            // 3. 检查是否在预订日期的3小时前（允许修改）
+            // 如果需要3小时限制，可以在这里添加
+
+            logger.info("🕐 时间验证通过 - 新配送时间: {} {}, 当前时间: {}",
+                    newDate, newTime, now);
 
             // 更新预订时间
             reservation.setReservationDate(newDate);
@@ -657,12 +695,13 @@ public class ReservationService {
             reservation.setNote(newNote);
             reservationRepository.save(reservation);
 
-            // 同时更新关联订单的备注
+            // 同时更新关联订单的备注和配送时间
             if (reservation.getOrderId() != null) {
                 Order order = orderRepository.findById(reservation.getOrderId()).orElse(null);
-                if (order != null && order.getNote() != null) {
+                if (order != null) {
+                    // 更新订单备注
                     String orderNote = order.getNote();
-                    if (orderNote.contains("预订订单 - ")) {
+                    if (orderNote != null && orderNote.contains("预订订单 - ")) {
                         String[] orderNoteParts = orderNote.split("预订订单 - ");
                         if (orderNoteParts.length >= 2) {
                             String remainingNote = orderNoteParts[1];
@@ -680,16 +719,20 @@ public class ReservationService {
                             order.setDeliveryTime(deliveryInfo);
                             order.setUpdatedTime(LocalDateTime.now());
                             orderRepository.save(order);
+
+                            logger.info("✅ 同时更新了关联订单 {} 的配送时间", order.getId());
                         }
                     }
                 }
             }
 
-            logger.info("预订配送时间修改成功 - 预订ID: {}, 新时间: {}", reservationId, newDeliveryTime);
+            logger.info("✅ 预订配送时间修改成功 - 预订ID: {}, 新时间: {}", reservationId, newDeliveryTime);
             return true;
 
+        } catch (DateTimeParseException e) {
+            throw new RuntimeException("日期或时间格式错误，请使用正确的格式：YYYY-MM-DD HH:mm-HH:mm");
         } catch (Exception e) {
-            logger.error("修改配送时间失败: {}", e.getMessage());
+            logger.error("❌ 修改配送时间失败: {}", e.getMessage());
             throw new RuntimeException("修改配送时间失败: " + e.getMessage());
         }
     }

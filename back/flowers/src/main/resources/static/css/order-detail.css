@@ -1777,3 +1777,149 @@ body {
 @keyframes spinner-border {
     to { transform: rotate(360deg); }
 }
+
+/* 支付成功后隐藏支付按钮 */
+.pay-order-btn.paid {
+    display: none !important;
+}
+
+/* 订单状态为已支付时隐藏支付按钮 */
+.order-status-paid ~ .action-buttons .pay-order-btn {
+    display: none !important;
+}
+
+/* 状态卡片样式优化 */
+.status-card {
+    /* 原有样式保持不变 */
+}
+
+/* 支付按钮加载状态 */
+.pay-order-btn.loading {
+    position: relative;
+    color: transparent !important;
+}
+
+.pay-order-btn.loading::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    margin-top: -10px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 0.8s linear infinite;
+}
+
+/* ==================== 右上角浮动消息样式 ==================== */
+.floating-message-container {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 9999;
+    max-width: 400px;
+}
+
+.floating-message {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    animation: slideInRight 0.3s ease-out forwards;
+    max-width: 400px;
+    min-width: 300px;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* 容器内的消息样式 */
+.message-container {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 9999;
+    max-width: 400px;
+}
+
+.message-container .alert {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    animation: slideInRight 0.3s ease-out forwards;
+    max-width: 400px;
+    min-width: 300px;
+}
+
+/* 配送时间模态框优化 */
+#deliveryTimeModal .modal-body {
+    padding: 1.5rem;
+}
+
+#deliveryDate {
+    padding: 0.75rem;
+    font-size: 1rem;
+}
+
+#deliveryTimeRange {
+    padding: 0.75rem;
+    font-size: 1rem;
+}
+
+#customStartTime, #customEndTime {
+    padding: 0.75rem;
+    font-size: 1rem;
+}
+
+/* 配送时间显示样式优化 */
+.delivery-time-value {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #2c5282;
+    background: #ebf8ff;
+    padding: 0.75rem;
+    border-radius: 8px;
+    border-left: 4px solid #4299e1;
+    margin: 0.5rem 0;
+}
+
+/* 配送时间修改按钮样式 */
+.modify-time-btn {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+.modify-time-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.modify-time-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 表单验证样式 */
+#deliveryDate:invalid,
+#customStartTime:invalid,
+#customEndTime:invalid {
+    border-color: #fc8181;
+}
+
+#deliveryDate:valid,
+#customStartTime:valid,
+#customEndTime:valid {
+    border-color: #48bb78;
+}

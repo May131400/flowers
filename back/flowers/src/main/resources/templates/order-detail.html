@@ -23,24 +23,11 @@
     </div>
 </nav>
 
-<!-- 消息显示区域 -->
-<div th:if="${success != null}" class="container mt-3">
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="fas fa-check-circle me-2"></i>
-        <span th:text="${success}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-</div>
-<div th:if="${error != null}" class="container mt-3">
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fas fa-exclamation-circle me-2"></i>
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-</div>
-
 <!-- 主容器 -->
 <div class="container">
+    <!-- 消息显示区域 - 移到容器顶部 -->
+    <div id="messageContainer" class="message-container"></div>
+
     <div class="order-detail-container">
         <div class="order-header">
             <div class="row align-items-center">
@@ -113,53 +100,61 @@
             </div>
 
             <!-- 配送时间修改模态框 -->
-            <div class="modal fade" id="deliveryTimeModal" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog">
+            <div class="modal fade" id="deliveryTimeModal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title"><i class="fas fa-clock me-2"></i>修改配送时间</h5>
+                            <h5 class="modal-title">修改配送时间</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
-                            <form id="deliveryTimeForm">
-                                <div class="mb-3">
-                                    <label for="deliveryDate" class="form-label">配送日期</label>
-                                    <input type="date" class="form-control" id="deliveryDate" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="deliveryTimeRange" class="form-label">配送时间段</label>
-                                    <select class="form-select" id="deliveryTimeRange" required>
-                                        <option value="09:00-12:00">上午 09:00-12:00</option>
-                                        <option value="12:00-15:00">中午 12:00-15:00</option>
-                                        <option value="15:00-18:00">下午 15:00-18:00</option>
-                                        <option value="18:00-21:00">晚上 18:00-21:00</option>
-                                        <option value="custom">自定义时间</option>
-                                    </select>
-                                </div>
-                                <div class="mb-3" id="customTimeContainer" style="display: none;">
-                                    <label for="customTime" class="form-label">自定义时间</label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" id="customStartTime" placeholder="开始时间" value="09:00">
-                                        <span class="input-group-text">至</span>
-                                        <input type="text" class="form-control" id="customEndTime" placeholder="结束时间" value="12:00">
+                            <input type="hidden" id="orderIdInput" th:value="${order.id}">
+
+                            <!-- 配送日期选择 -->
+                            <div class="mb-3">
+                                <label for="deliveryDate" class="form-label">配送日期</label>
+                                <input type="date" id="deliveryDate" class="form-control" required>
+                                <div class="form-text">请选择未来的配送日期</div>
+                            </div>
+
+                            <!-- 配送时间段选择 -->
+                            <div class="mb-3">
+                                <label for="deliveryTimeRange" class="form-label">配送时间段</label>
+                                <select id="deliveryTimeRange" class="form-select">
+                                    <option value="08:00-12:00">08:00-12:00 上午</option>
+                                    <option value="12:00-14:00">12:00-14:00 中午</option>
+                                    <option value="14:00-17:00">14:00-17:00 下午</option>
+                                    <option value="17:00-20:00">17:00-20:00 晚上</option>
+                                    <option value="custom">自定义时间段</option>
+                                </select>
+                            </div>
+
+                            <!-- 自定义时间段 -->
+                            <div id="customTimeContainer" style="display: none;">
+                                <div class="row mb-3">
+                                    <div class="col">
+                                        <label for="customStartTime" class="form-label">开始时间</label>
+                                        <input type="time" id="customStartTime" class="form-control" min="08:00" max="20:00" value="08:00">
                                     </div>
-                                    <small class="text-muted">格式：HH:mm，如 14:00-16:00</small>
+                                    <div class="col">
+                                        <label for="customEndTime" class="form-label">结束时间</label>
+                                        <input type="time" id="customEndTime" class="form-control" min="08:00" max="20:00" value="12:00">
+                                    </div>
                                 </div>
-                                <div class="time-limit-warning">
-                                    <i class="fas fa-exclamation-triangle"></i>
-                                    <strong>温馨提醒：</strong>如需修改配送时间，请提前3小时操作。如果距离配送时间不足3小时，将无法修改。
+                            </div>
+
+                            <div class="alert alert-info mt-3">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <div class="small">
+                                    <div>• 配送时间需提前3小时修改</div>
+                                    <div>• 配送时间为 08:00-20:00</div>
+                                    <div>• 可修改未来30天内的配送时间</div>
                                 </div>
-                                <div id="modifyLimitInfo" class="alert alert-info" style="display: none;">
-                                    <i class="fas fa-info-circle me-1"></i><span id="limitMessage"></span>
-                                </div>
-                                <div class="alert alert-secondary">
-                                    <small><i class="fas fa-info-circle me-1"></i>注意：只能修改"待支付"、"已支付"状态的预订订单。已发货的预订无法修改。</small>
-                                </div>
-                            </form>
+                            </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                            <button type="button" class="btn btn-primary" id="confirmModifyBtn" onclick="submitDeliveryTimeUpdate()">确认修改</button>
+                            <button type="button" class="btn btn-primary" id="confirmModifyBtn">确认修改</button>
                         </div>
                     </div>
                 </div>
@@ -260,16 +255,19 @@
                 <div class="action-buttons">
                     <!-- 待支付订单 -->
                     <div th:if="${order.status == '待支付'}" class="action-button-item">
-                        <button class="btn btn-primary action-btn" onclick="payOrder([[${order.id}]])">
+                        <button class="btn btn-primary action-btn pay-order-btn"
+                                th:data-order-id="${order.id}"
+                                th:id="'payButton_' + ${order.id}"
+                                onclick="payOrderFromDetail(${order.id})">
                             <i class="fas fa-credit-card me-2"></i>立即支付
                         </button>
-                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder([[${order.id}]])">
+                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder(${order.id})">
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
                     </div>
                     <!-- 已支付订单 -->
                     <div th:if="${order.status == '已支付'}" class="action-button-item">
-                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder([[${order.id}]])">
+                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder(${order.id})">
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
                     </div>
@@ -545,6 +543,12 @@
 
         // 修复评价图片点击事件
         setupReviewImageClicks();
+
+        // 初始化支付按钮
+        initPayButton();
+
+        // 初始化配送时间修改功能
+        initDeliveryTimeModification();
     });
 
     // 修复评价图片点击事件
@@ -577,6 +581,348 @@
                 });
             }
         });
+    }
+
+    // 配送时间修改功能
+    function initDeliveryTimeModification() {
+        // 配送时间段选择事件
+        const deliveryTimeRange = document.getElementById('deliveryTimeRange');
+        if (deliveryTimeRange) {
+            deliveryTimeRange.addEventListener('change', function() {
+                const customTimeContainer = document.getElementById('customTimeContainer');
+                customTimeContainer.style.display = this.value === 'custom' ? 'block' : 'none';
+            });
+        }
+
+        // 配送日期设置最小日期为明天
+        const deliveryDate = document.getElementById('deliveryDate');
+        if (deliveryDate) {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const minDate = tomorrow.toISOString().split('T')[0];
+
+            const maxDate = new Date();
+            maxDate.setDate(maxDate.getDate() + 30);
+            const maxDateStr = maxDate.toISOString().split('T')[0];
+
+            deliveryDate.min = minDate;
+            deliveryDate.max = maxDateStr;
+
+            // 设置默认值为明天
+            deliveryDate.value = minDate;
+        }
+
+        // 确认修改按钮事件
+        const confirmModifyBtn = document.getElementById('confirmModifyBtn');
+        if (confirmModifyBtn) {
+            confirmModifyBtn.addEventListener('click', function() {
+                submitDeliveryTimeUpdate();
+            });
+        }
+    }
+
+    // 打开配送时间模态框
+    function openDeliveryTimeModal(orderId) {
+        console.log('📅 打开配送时间修改模态框，订单ID:', orderId);
+        document.getElementById('orderIdInput').value = orderId;
+
+        // 获取当前配送时间
+        const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');
+        if (deliveryTimeDisplay) {
+            const currentTime = deliveryTimeDisplay.textContent.trim();
+            console.log('🕐 当前配送时间:', currentTime);
+
+            // 解析当前配送时间
+            if (currentTime) {
+                const dateMatch = currentTime.match(/(\d{4}-\d{2}-\d{2})/);
+                const timeMatch = currentTime.match(/(\d{2}:\d{2})-(\d{2}:\d{2})/);
+
+                // 设置日期
+                const deliveryDate = document.getElementById('deliveryDate');
+                if (deliveryDate && dateMatch) {
+                    deliveryDate.value = dateMatch[1];
+                }
+
+                // 设置时间段
+                const deliveryTimeRange = document.getElementById('deliveryTimeRange');
+                if (deliveryTimeRange && timeMatch) {
+                    const timeStr = timeMatch[1] + '-' + timeMatch[2];
+                    const timeSlots = {
+                        '08:00-12:00': '08:00-12:00',
+                        '12:00-14:00': '12:00-14:00',
+                        '14:00-17:00': '14:00-17:00',
+                        '17:00-20:00': '17:00-20:00'
+                    };
+
+                    let matched = false;
+                    for (const [slot, value] of Object.entries(timeSlots)) {
+                        if (timeStr === value) {
+                            deliveryTimeRange.value = slot;
+                            matched = true;
+                            break;
+                        }
+                    }
+
+                    if (!matched) {
+                        deliveryTimeRange.value = 'custom';
+                        document.getElementById('customTimeContainer').style.display = 'block';
+                        document.getElementById('customStartTime').value = timeMatch[1];
+                        document.getElementById('customEndTime').value = timeMatch[2];
+                    }
+                }
+            }
+        }
+
+        // 打开模态框
+        const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+        modal.show();
+    }
+
+    // 提交配送时间修改
+    function submitDeliveryTimeUpdate() {
+        const orderId = document.getElementById('orderIdInput').value;
+        const deliveryDate = document.getElementById('deliveryDate').value;
+        const timeRange = document.getElementById('deliveryTimeRange').value;
+
+        if (!orderId || !deliveryDate || !timeRange) {
+            showErrorMessage('请填写完整的配送时间信息');
+            return;
+        }
+
+        // 验证日期
+        const selectedDate = new Date(deliveryDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (selectedDate < today) {
+            showErrorMessage('不能选择过去的日期');
+            return;
+        }
+
+        let deliveryTime;
+        if (timeRange === 'custom') {
+            const startTime = document.getElementById('customStartTime').value;
+            const endTime = document.getElementById('customEndTime').value;
+            if (!startTime || !endTime) {
+                showErrorMessage('请填写完整的自定义时间');
+                return;
+            }
+
+            // 验证时间格式
+            if (startTime >= endTime) {
+                showErrorMessage('结束时间必须晚于开始时间');
+                return;
+            }
+
+            deliveryTime = startTime + '-' + endTime;
+        } else {
+            deliveryTime = timeRange;
+        }
+
+        console.log('📅 提交配送时间修改，订单ID:', orderId, '日期:', deliveryDate, '时间:', deliveryTime);
+
+        // 显示加载中
+        const confirmBtn = document.getElementById('confirmModifyBtn');
+        const originalText = confirmBtn.innerHTML;
+        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
+        confirmBtn.disabled = true;
+
+        // 发送更新请求
+        fetch('/order/update-delivery-time', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                orderId: orderId,
+                deliveryDate: deliveryDate,
+                deliveryTime: deliveryTime
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showSuccessMessage('配送时间修改成功！');
+
+                    // 更新页面显示
+                    const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');
+                    if (deliveryTimeDisplay) {
+                        // 格式化时间段显示
+                        let displayText = deliveryDate + ' ' + deliveryTime;
+                        if (deliveryTime.includes('-')) {
+                            const [start, end] = deliveryTime.split('-');
+                            displayText = deliveryDate + ' ' + start + '~' + end;
+                        }
+
+                        deliveryTimeDisplay.textContent = displayText;
+                    }
+
+                    // 关闭模态框
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('deliveryTimeModal'));
+                    modal.hide();
+
+                    // 2秒后刷新页面
+                    setTimeout(() => {
+                        location.reload();
+                    }, 2000);
+                } else {
+                    showErrorMessage(data.message || '修改失败');
+                    // 恢复按钮状态
+                    confirmBtn.innerHTML = originalText;
+                    confirmBtn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('❌ 修改配送时间失败:', error);
+                showErrorMessage('网络错误，请稍后重试');
+                // 恢复按钮状态
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+            });
+    }
+
+    // 初始化支付按钮
+    function initPayButton() {
+        console.log('💰 初始化立即支付按钮...');
+
+        const payButtons = document.querySelectorAll('.pay-order-btn');
+        console.log('🔍 找到支付按钮数量:', payButtons.length);
+
+        payButtons.forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const orderId = this.getAttribute('data-order-id');
+                console.log('💳 点击立即支付，订单ID:', orderId);
+
+                if (!orderId) {
+                    alert('订单ID无效');
+                    return;
+                }
+
+                // 确认支付
+                if (!confirm('确定要支付此订单吗？')) {
+                    return;
+                }
+
+                // 调用支付函数
+                payOrderFromDetail(orderId);
+            });
+        });
+    }
+
+    // 详情页支付函数
+    function payOrderFromDetail(orderId) {
+        console.log('🔄 开始支付订单:', orderId);
+
+        // 显示加载中
+        const button = document.getElementById('payButton_' + orderId) ||
+            document.querySelector('.pay-order-btn[data-order-id="' + orderId + '"]');
+
+        if (button) {
+            const originalText = button.innerHTML;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>支付中...';
+            button.disabled = true;
+
+            // 发送支付请求
+            fetch('/order/detail-pay/' + orderId, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    paymentMethod: 'wechat'
+                })
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应错误: ' + response.status);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('💳 支付响应:', data);
+
+                    if (data.success) {
+                        showSuccessMessage('支付成功！');
+                        // 隐藏支付按钮
+                        button.style.display = 'none';
+
+                        // 刷新页面以更新状态
+                        setTimeout(() => {
+                            location.reload();
+                        }, 1500);
+                    } else {
+                        showErrorMessage('支付失败：' + data.message);
+                        // 恢复按钮状态
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    console.error('❌ 支付请求失败:', error);
+                    showErrorMessage('支付失败，请稍后重试');
+                    // 恢复按钮状态
+                    if (button) {
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                    }
+                });
+        }
+    }
+
+    // 显示成功消息（右上角浮动消息）
+    function showSuccessMessage(message) {
+        showMessage(message, 'success');
+    }
+
+    // 显示错误消息（右上角浮动消息）
+    function showErrorMessage(message) {
+        showMessage(message, 'error');
+    }
+
+    // 显示消息的通用函数
+    function showMessage(message, type) {
+        // 创建消息元素
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'floating-message alert ' +
+            (type === 'success' ? 'alert-success' : 'alert-danger') +
+            ' alert-dismissible fade show';
+
+        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        messageDiv.innerHTML =
+            '<i class="fas ' + icon + ' me-2"></i>' +
+            message +
+            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+
+        // 添加到消息容器
+        const messageContainer = document.getElementById('messageContainer');
+        if (messageContainer) {
+            messageContainer.appendChild(messageDiv);
+
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.remove();
+                }
+            }, 3000);
+        } else {
+            // 如果容器不存在，创建一个
+            const container = document.createElement('div');
+            container.id = 'messageContainer';
+            container.className = 'floating-message-container';
+            container.appendChild(messageDiv);
+            document.body.appendChild(container);
+
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (messageDiv.parentNode && messageDiv.parentNode.parentNode) {
+                    messageDiv.parentNode.remove();
+                }
+            }, 3000);
+        }
     }
 </script>
 </body>
