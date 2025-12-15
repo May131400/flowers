@@ -962,7 +962,58 @@ function openReviewImageModal(imgElement) {
  * 显示图片查看器模态框
  */
 function showImageViewerModal() {
-    const imageViewerModal = new bootstrap.Modal(document.getElementById('imageViewerModal'));
+    const modalElement = document.getElementById('imageViewerModal');
+    const imageViewerModal = new bootstrap.Modal(modalElement);
+
+    // 清除之前的事件监听器
+    modalElement.removeEventListener('hidden.bs.modal', handleModalClose);
+
+    // 添加新的关闭事件处理
+    function handleModalClose() {
+        console.log('模态框关闭，重置状态');
+        isViewerOpen = false;
+        document.removeEventListener('keydown', handleViewerKeyboard);
+
+        // 重置图片查看器状态
+        const viewerImage = document.getElementById('viewerImage');
+        if (viewerImage) {
+            viewerImage.src = '';
+            viewerImage.style.opacity = '0';
+        }
+
+        // 隐藏加载动画
+        const imageLoader = document.getElementById('imageLoader');
+        if (imageLoader) {
+            imageLoader.classList.remove('active');
+        }
+
+        // 清理缩略图
+        const thumbnailContainer = document.getElementById('thumbnailContainer');
+        if (thumbnailContainer) {
+            thumbnailContainer.innerHTML = '';
+        }
+
+        // 重置索引
+        viewerCurrentIndex = 0;
+
+        // 强制移除Bootstrap模态框的backdrop
+        setTimeout(() => {
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => {
+                backdrop.parentNode.removeChild(backdrop);
+            });
+
+            // 恢复body的滚动
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+        }, 100);
+    }
+
+    // 绑定关闭事件
+    modalElement.addEventListener('hidden.bs.modal', handleModalClose);
+
+    // 显示模态框
     imageViewerModal.show();
     isViewerOpen = true;
 
@@ -987,12 +1038,16 @@ function showImageViewerModal() {
         if (nextBtn) nextBtn.style.display = 'none';
     }
 
-    // 模态框关闭时清理
-    document.getElementById('imageViewerModal').addEventListener('hidden.bs.modal', function() {
-        isViewerOpen = false;
-        document.removeEventListener('keydown', handleViewerKeyboard);
-        // 注意：不要清空 viewerImages，因为可能还在使用
-    });
+    // 确保模态框可以点击关闭
+    const modalContent = modalElement.querySelector('.modal-content');
+    if (modalContent) {
+        modalContent.addEventListener('click', function(e) {
+            // 如果点击的是模态框内容而不是图片，不阻止事件冒泡
+            if (!e.target.closest('.image-main-view') && !e.target.closest('.viewer-nav-btn')) {
+                e.stopPropagation();
+            }
+        });
+    }
 }
 
 /**
