@@ -359,6 +359,18 @@
     color: #424242;
 }
 
+/* 删除按钮样式 - 添加到现有按钮样式后 */
+.btn-delete {
+    background: linear-gradient(135deg, #ffebee, #ffcdd2);
+    color: #c62828;
+    border: 1px solid #ffcdd2;
+}
+
+.btn-delete:hover {
+    background: linear-gradient(135deg, #ffcdd2, #ef9a9a);
+    color: #b71c1c;
+}
+
 /* 表单控件 */
 .filter-dropdown .form-control,
 .filter-dropdown .form-select {
@@ -548,10 +560,6 @@
     align-items: center;
     z-index: 9999; /* 确保在最上层 */
 }
-/* 禁用滚动 */
-body.loading {
-    overflow: hidden;
-}
 
 /* 移除禁用的样式 */
 .loading-spinner {
@@ -576,7 +584,6 @@ body.loading {
         background-position: -200% 0;
     }
 }
-
 
 .loading-text {
     margin-top: 10px;
@@ -1135,7 +1142,6 @@ body.loading {
     min-height: 200px;
 }
 
-/* order-management.css - 添加实时更新样式 */
 /* 订单行更新动画 */
 tr.updated {
     animation: highlightUpdate 1s ease;
@@ -1197,6 +1203,165 @@ tr.updated {
 
 .notification-content .btn-close:hover {
     opacity: 1;
+}
+
+.reservation-order-row {
+    background-color: #f8f9fa !important;
+    border-left: 4px solid #ffc107 !important;
+}
+
+.reservation-order-row:hover {
+    background-color: #fff8e1 !important;
+}
+
+.delivery-time {
+    font-size: 0.85rem;
+    color: #666;
+}
+
+.btn-reservation {
+    background-color: #ffc107;
+    color: #212529;
+    border: 1px solid #ffc107;
+}
+
+.btn-reservation:hover {
+    background-color: #e0a800;
+    border-color: #d39e00;
+}
+
+.btn-reservation:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* 预订订单样式 */
+.reservation-order-row {
+    background-color: #fff8e1 !important;
+}
+
+.reservation-order-row:hover {
+    background-color: #fff3cd !important;
+}
+
+.delivery-time-badge {
+    display: inline-block;
+    background-color: #e9ecef;
+    color: #495057;
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 4px;
+}
+
+.status-badge i {
+    margin-right: 4px;
+}
+
+/* 禁用的发货按钮 */
+.btn-disabled {
+    background-color: #6c757d !important;
+    border-color: #6c757d !important;
+    color: white !important;
+    opacity: 0.7;
+    cursor: not-allowed !important;
+}
+
+/* 移入回收站按钮 */
+.btn-archive {
+    background-color: #ffc107 !important;
+    border-color: #ffc107 !important;
+    color: #212529 !important;
+}
+
+.btn-archive:hover {
+    background-color: #e0a800 !important;
+    border-color: #d39e00 !important;
+}
+
+/* 删除订单按钮 */
+.btn-delete {
+    background: linear-gradient(135deg, #ffebee, #ffcdd2);
+    color: #c62828 !important;
+    border: 1px solid #ffcdd2;
+}
+
+.btn-delete:hover {
+    background: linear-gradient(135deg, #ffcdd2, #ef9a9a);
+    color: #b71c1c !important;
+}
+
+.border-warning {
+    border-color: #ffc107 !important;
+}
+
+.border-info {
+    border-color: #0dcaf0 !important;
+}
+
+.border-success {
+    border-color: #198754 !important;
+}
+
+.table tr.archived-row {
+    opacity: 0.7;
+    background-color: #f8f9fa;
+}
+
+.table tr.archived-row:hover {
+    opacity: 1;
+    background-color: #fff8e1;
+}
+
+.expiring-soon {
+    border-left: 3px solid #dc3545 !important;
+    background-color: #fff5f5;
+}
+
+.restored-row {
+    animation: restoreAnimation 0.5s ease-out;
+}
+
+.user-info-simple {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.user-info-simple .user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #f8f9fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.user-info-simple .user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.user-info-simple .user-avatar.no-image {
+    background-color: #e9ecef;
+    color: #6c757d;
+}
+
+.user-info-simple .user-name {
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+@keyframes restoreAnimation {
+    0% {
+        background-color: #d1e7dd;
+    }
+    100% {
+        background-color: transparent;
+    }
 }
 
 /* 响应式调整 */

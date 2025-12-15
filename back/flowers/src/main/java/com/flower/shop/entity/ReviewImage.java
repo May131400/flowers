@@ -1,17 +1,14 @@
 package com.flower.shop.entity;
 
-import lombok.Getter;
-import lombok.Setter;
-
+import lombok.Data;
 import javax.persistence.*;
 import java.time.LocalDateTime;
 
-@Setter
-@Getter
 @Entity
 @Table(name = "review_images")
+@Data
 public class ReviewImage {
-    // Getter和Setter方法
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,14 +22,4 @@ public class ReviewImage {
 
     @Column(name = "created_time")
     private LocalDateTime createdTime;
-
-    // 构造函数
-    public ReviewImage() {}
-
-    public ReviewImage(Review review, String imageUrl) {
-        this.review = review;
-        this.imageUrl = imageUrl;
-        this.createdTime = LocalDateTime.now();
-    }
-
 }

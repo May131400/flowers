@@ -19,4 +19,5 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     @Modifying
     @Query("DELETE FROM OrderItem oi WHERE oi.orderId = :orderId")
     void deleteByOrderId(@Param("orderId") Long orderId);
+
 }

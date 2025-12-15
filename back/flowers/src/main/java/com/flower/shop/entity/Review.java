@@ -1,18 +1,16 @@
 package com.flower.shop.entity;
 
-import lombok.Getter;
-
+import lombok.Data;
 import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-@Getter
 @Entity
 @Table(name = "reviews")
+@Data
 public class Review {
 
-    // Getter和Setter方法
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -37,11 +35,9 @@ public class Review {
     @Column(columnDefinition = "TEXT")
     private String content;
 
-    // 使用一对多关系存储图片
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "review")
     private List<ReviewImage> reviewImages = new ArrayList<>();
 
-    // 临时字段，用于前端显示图片URL
     @Transient
     private List<String> images = new ArrayList<>();
 
@@ -53,46 +49,4 @@ public class Review {
 
     @Column(name = "updated_time")
     private LocalDateTime updatedTime;
-
-    // 构造函数
-    public Review() {}
-
-    public Review(Order order, Flower flower, User user, Integer rating, String content) {
-        this.order = order;
-        this.flower = flower;
-        this.user = user;
-        this.rating = rating;
-        this.content = content;
-        this.createdTime = LocalDateTime.now();
-        this.updatedTime = LocalDateTime.now();
-    }
-
-    public void setId(Long id) { this.id = id; }
-
-    public void setOrder(Order order) { this.order = order; }
-
-    public void setFlower(Flower flower) { this.flower = flower; }
-
-    public void setUser(User user) { this.user = user; }
-
-    public void setFlowerName(String flowerName) { this.flowerName = flowerName; }
-
-    public void setRating(Integer rating) { this.rating = rating; }
-
-    public void setContent(String content) { this.content = content; }
-
-    public void setReviewImages(List<ReviewImage> reviewImages) {
-        this.reviewImages = reviewImages;
-    }
-
-    public void setImages(List<String> images) {
-        this.images = images;
-        this.hasImages = images != null && !images.isEmpty();
-    }
-
-    public void setHasImages(Boolean hasImages) { this.hasImages = hasImages; }
-
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
 }

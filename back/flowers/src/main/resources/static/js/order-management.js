@@ -1,4 +1,4 @@
-// 订单管理页面JavaScript
+// order-management.js订单管理页面JavaScript
 let autoRefreshInterval = null;
 document.addEventListener('DOMContentLoaded', function () {
     // 初始化变量
@@ -14,18 +14,16 @@ document.addEventListener('DOMContentLoaded', function () {
         timeRange: 'week' // 默认显示一周的数据
     };
 
-    let orderStatusWebSocket = null;
-    let orderStatusUpdateCallbacks = new Map();
-
-
     // 全局变量
     let currentOrderId = null;
     let currentOrderNumber = '';
-    let autoRefreshInterval = null;
 
-    // 合并的状态映射（包含支付状态）
+    // 存储已删除的订单ID（纯前端存储）
+    let deletedOrderIds = new Set();
+
+    //状态映射
     const combinedStatusMap = {
-        'pending': {
+        '待支付': {
             text: '待支付',
             class: 'status-badge status-unpaid',
             icon: 'far fa-clock',
@@ -34,7 +32,7 @@ document.addEventListener('DOMContentLoaded', function () {
             canReceive: false,
             canDelete: false
         },
-        'paid': {
+        '已支付': {
             text: '已支付',
             class: 'status-badge status-paid',
             icon: 'far fa-credit-card',
@@ -43,7 +41,7 @@ document.addEventListener('DOMContentLoaded', function () {
             canReceive: false,
             canDelete: false
         },
-        'shipped': {
+        '已发货': {
             text: '已发货',
             class: 'status-badge status-shipped',
             icon: 'fas fa-shipping-fast',
@@ -52,16 +50,16 @@ document.addEventListener('DOMContentLoaded', function () {
             canReceive: true,
             canDelete: false
         },
-        'received': {
+        '已收货': {
             text: '已收货',
             class: 'status-badge status-received',
             icon: 'fas fa-check-circle',
             canCancel: false,
             canShip: false,
             canReceive: false,
-            canDelete: false
+            canDelete: true  // 添加这一行
         },
-        'completed': {
+        '已完成': {
             text: '已完成',
             class: 'status-badge status-completed',
             icon: 'fas fa-flag-checkered',
@@ -70,7 +68,7 @@ document.addEventListener('DOMContentLoaded', function () {
             canReceive: false,
             canDelete: true
         },
-        'cancelled': {
+        '已取消': {
             text: '已取消',
             class: 'status-badge status-cancelled',
             icon: 'fas fa-times-circle',
@@ -79,28 +77,10 @@ document.addEventListener('DOMContentLoaded', function () {
             canReceive: false,
             canDelete: true
         },
-        'cancelled_user': {
-            text: '用户取消',
-            class: 'status-badge status-cancelled-user',
-            icon: 'fas fa-user-times',
-            canCancel: false,
-            canShip: false,
-            canReceive: false,
-            canDelete: true
-        },
-        'cancelled_admin': {
-            text: '管理员取消',
-            class: 'status-badge status-cancelled-admin',
-            icon: 'fas fa-user-cog',
-            canCancel: false,
-            canShip: false,
-            canReceive: false,
-            canDelete: true
-        },
-        'cancelled_system': {
-            text: '系统取消',
-            class: 'status-badge status-cancelled-system',
-            icon: 'fas fa-robot',
+        '已评价': {
+            text: '已评价',
+            class: 'status-badge status-reviewed',
+            icon: 'fas fa-star',
             canCancel: false,
             canShip: false,
             canReceive: false,
@@ -110,8 +90,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 取消原因选项
     const cancelReasons = [
-        {value: 'timeout', text: '超时未支付'},
         {value: 'user_cancel', text: '用户取消'},
+        {value: 'timeout', text: '超时未支付'},
         {value: 'stock_out', text: '缺货/库存不足'},
         {value: 'price_error', text: '价格错误'},
         {value: 'address_error', text: '地址错误无法配送'},
@@ -120,7 +100,6 @@ document.addEventListener('DOMContentLoaded', function () {
     ];
 
     // 统计卡片配置
-    // 统计卡片配置 - 添加更多时间筛选选项
     const statConfigs = {
         'totalOrders': {
             elementId: 'totalOrders',
@@ -156,31 +135,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
-    // 统计数据缓存
-    const statsCache = new Map();
-
     // 初始化页面
     initPage();
 
-    // 初始化页面
     function initPage() {
-        autoRefreshInterval = null;
         setupStatCardsHeader();
         loadAllStats();
         loadOrders();
         setupEventListeners();
         setupDatePickers();
         setupStatusFilter();
-        setupTimeRangeFilter();
         setupStatsEventListeners();
         setupAutoRefresh();
-        setupOrderStatusPolling(); // 添加轮询检查
-        setupAutoRefresh();
+        setupOrderStatusPolling();
     }
 
-    // 移除WebSocket相关函数，添加轮询函数
+    // 设置轮询检查
     function setupOrderStatusPolling() {
-        // 每30秒检查一次订单状态更新
         setInterval(() => {
             checkForOrderUpdates();
         }, 30000);
@@ -189,13 +160,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // 检查订单状态更新
     async function checkForOrderUpdates() {
         try {
-            // 获取当前订单列表的最新状态
             const response = await fetch('/admin/orders/list?page=1&size=8');
             if (!response.ok) return;
 
             const data = await response.json();
             if (data.success && data.orders && data.orders.length > 0) {
-                // 检查是否有订单状态发生变化
                 checkOrderStatusChanges(data.orders);
             }
         } catch (error) {
@@ -205,7 +174,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 检查订单状态变化
     function checkOrderStatusChanges(newOrders) {
-        // 获取当前表格中的订单
         const currentRows = document.querySelectorAll('#ordersTableBody tr[data-order-id]');
         const updatedOrders = [];
 
@@ -213,7 +181,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const orderId = row.getAttribute('data-order-id');
             const currentStatus = row.querySelector('.status-badge')?.textContent;
 
-            // 查找对应的新订单
             const newOrder = newOrders.find(order => order.id == orderId);
             if (newOrder) {
                 const newStatus = getCombinedStatusInfo(newOrder, true).text;
@@ -228,7 +195,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        // 如果有订单状态变化，刷新页面
         if (updatedOrders.length > 0) {
             console.log('检测到订单状态变化:', updatedOrders);
             refreshAllData();
@@ -242,7 +208,7 @@ document.addEventListener('DOMContentLoaded', function () {
         showAlert('检测到订单状态更新，正在刷新数据...', 'info');
     }
 
-    // 设置统计卡片头部（包含刷新按钮）
+    // 设置统计卡片头部
     function setupStatCardsHeader() {
         const statsSection = document.querySelector('.row.mt-4');
         if (!statsSection) return;
@@ -279,7 +245,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 设置自动刷新
     function setupAutoRefresh() {
-        // 手动刷新按钮
         const manualRefreshBtn = document.getElementById('manualRefreshStatsBtn');
         if (manualRefreshBtn) {
             manualRefreshBtn.addEventListener('click', function() {
@@ -287,7 +252,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-        // 自动刷新间隔设置
         const refreshIntervalItems = document.querySelectorAll('#refreshIntervalDropdown + .dropdown-menu .dropdown-item');
         refreshIntervalItems.forEach(item => {
             item.addEventListener('click', function(e) {
@@ -295,7 +259,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 const interval = parseInt(this.getAttribute('data-interval'));
                 setAutoRefreshInterval(interval);
 
-                // 更新下拉按钮文本
                 const dropdownBtn = document.getElementById('refreshIntervalDropdown');
                 let text = '自动刷新';
                 if (interval === 0) {
@@ -315,7 +278,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
 
-        // 默认30秒刷新
         setAutoRefreshInterval(30);
     }
 
@@ -376,7 +338,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const today = new Date();
         const defaultEndDate = formatDateForInput(today);
 
-        // 默认显示最近一周
         const startDate = new Date(today);
         startDate.setDate(startDate.getDate() - 7);
         const defaultStartDate = formatDateForInput(startDate);
@@ -404,56 +365,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!statusFilter) return;
 
         statusFilter.innerHTML = `
-            <option value="">全部状态</option>
-            <option value="pending">待支付</option>
-            <option value="paid">已支付</option>
-            <option value="shipped">已发货</option>
-            <option value="received">已收货</option>
-            <option value="completed">已完成</option>
-            <option value="cancelled">已取消</option>
-        `;
-    }
-
-    // 设置时间范围筛选
-    function setupTimeRangeFilter() {
-        const timeRangeContainer = document.createElement('div');
-        timeRangeContainer.className = 'mb-3';
-        timeRangeContainer.innerHTML = `
-            <label class="form-label">时间范围</label>
-            <div class="btn-group time-range-group" role="group">
-                <input type="radio" class="btn-check" name="timeRange" id="timeRangeToday" value="today">
-                <label class="btn btn-outline-primary" for="timeRangeToday">今天</label>
-
-                <input type="radio" class="btn-check" name="timeRange" id="timeRangeYesterday" value="yesterday">
-                <label class="btn btn-outline-primary" for="timeRangeYesterday">昨天</label>
-
-                <input type="radio" class="btn-check" name="timeRange" id="timeRangeWeek" value="week" checked>
-                <label class="btn btn-outline-primary" for="timeRangeWeek">本周</label>
-
-                <input type="radio" class="btn-check" name="timeRange" id="timeRangeMonth" value="month">
-                <label class="btn btn-outline-primary" for="timeRangeMonth">本月</label>
-
-                <input type="radio" class="btn-check" name="timeRange" id="timeRangeYear" value="year">
-                <label class="btn btn-outline-primary" for="timeRangeYear">本年</label>
-            </div>
-        `;
-
-        // 插入到筛选容器中
-        const filterDropdown = document.querySelector('.filter-dropdown .row');
-        if (filterDropdown) {
-            const statusFilterDiv = filterDropdown.querySelector('.col-6:first-child');
-            if (statusFilterDiv) {
-                filterDropdown.insertBefore(timeRangeContainer, statusFilterDiv.nextSibling);
-            }
-        }
-
-        // 绑定时间范围选择事件
-        document.querySelectorAll('input[name="timeRange"]').forEach(radio => {
-            radio.addEventListener('change', function () {
-                currentFilters.timeRange = this.value;
-                applyTimeRangeFilter();
-            });
-        });
+        <option value="">全部状态</option>
+        <option value="待支付">待支付</option>
+        <option value="已支付">已支付</option>
+        <option value="已发货">已发货</option>
+        <option value="已收货">已收货</option>
+        <option value="已完成">已完成</option>
+        <option value="已取消">已取消</option>
+        <option value="已评价">已评价</option>
+    `;
     }
 
     // 应用时间范围筛选
@@ -513,17 +433,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 更新所有统计数据
     function updateAllStats(stats) {
-        // 总订单数
         updateStatCard('totalOrders', stats.totalOrders || 0, 0);
-
-        // 今日订单
         updateStatCard('todayOrders', stats.todayOrders || 0, 0);
-
-        // 待处理订单数 = 已支付的订单数
         const pendingOrders = stats.paidOrders || 0;
         updateStatCard('pendingOrders', pendingOrders, 0);
-
-        // 总收入
         updateStatCard('totalRevenue', stats.totalRevenue || 0, 0);
     }
 
@@ -548,51 +461,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 设置统计下拉框事件监听器
     function setupStatsEventListeners() {
-        // 统计下拉框变化事件
         document.querySelectorAll('.stat-time-select').forEach(select => {
             select.addEventListener('change', function() {
                 const statType = this.getAttribute('data-stat-type');
                 const timeRange = this.value;
 
-                // 更新对应统计卡片的配置
                 if (statConfigs[statType]) {
                     statConfigs[statType].timeRange = timeRange;
                 }
 
-                // 重新加载该统计卡片的数据
                 loadSingleStat(statType, timeRange);
             });
         });
-
-        // 添加刷新按钮（可选）
-        const refreshBtn = document.createElement('button');
-        refreshBtn.className = 'admin-btn-outline btn-sm';
-        refreshBtn.innerHTML = '<i class="fas fa-sync-alt me-1"></i>刷新统计';
-        refreshBtn.style.marginTop = '10px';
-        refreshBtn.style.fontSize = '0.8rem';
-        refreshBtn.style.padding = '3px 8px';
-        refreshBtn.onclick = function() {
-            // 清除缓存并重新加载所有统计
-            statsCache.clear();
-            loadAllStats();
-            showAlert('统计信息已刷新', 'info');
-        };
-
-        // 将刷新按钮添加到统计区域
-        const firstStatCard = document.querySelector('.stat-card .card-body');
-        if (firstStatCard) {
-            firstStatCard.appendChild(refreshBtn);
-        }
     }
 
     // 加载单个统计
     function loadSingleStat(statType, timeRange) {
-        const cacheKey = `${statType}_${timeRange}`;
-
-        // 显示加载状态
         showSingleStatLoading(statType);
 
-        // 对于当前的统计实现，由于后端只提供一个接口，我们使用相同的API
         fetch('/admin/orders/stats')
             .then(response => {
                 if (!response.ok) {
@@ -603,10 +489,6 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(data => {
                 hideSingleStatLoading(statType);
                 if (data.success) {
-                    // 缓存数据
-                    statsCache.set(cacheKey, data.stats);
-
-                    // 根据不同的统计类型和时间范围计算值
                     const stats = data.stats;
                     let value = 0;
 
@@ -616,26 +498,15 @@ document.addEventListener('DOMContentLoaded', function () {
                                 value = stats.totalOrders || 0;
                             } else if (timeRange === 'today') {
                                 value = stats.todayOrders || 0;
-                            } else if (timeRange === 'week') {
-                                // 这里需要后端支持，暂时使用总订单数
-                                value = stats.totalOrders || 0;
-                            } else if (timeRange === 'month') {
-                                value = stats.totalOrders || 0;
                             }
                             break;
                         case 'todayOrders':
                             if (timeRange === 'today') {
                                 value = stats.todayOrders || 0;
-                            } else if (timeRange === 'yesterday') {
-                                // 需要后端支持，暂时设为0
-                                value = 0;
                             }
                             break;
                         case 'pendingOrders':
                             if (timeRange === 'all') {
-                                value = stats.paidOrders || 0; // 待处理 = 已支付的订单
-                            } else if (timeRange === 'today') {
-                                // 今天待处理的订单数，需要后端支持
                                 value = stats.paidOrders || 0;
                             }
                             break;
@@ -644,16 +515,10 @@ document.addEventListener('DOMContentLoaded', function () {
                                 value = stats.totalRevenue || 0;
                             } else if (timeRange === 'today') {
                                 value = stats.todayRevenue || 0;
-                            } else if (timeRange === 'week') {
-                                // 需要后端支持，暂时使用总收入
-                                value = stats.totalRevenue || 0;
-                            } else if (timeRange === 'month') {
-                                value = stats.totalRevenue || 0;
                             }
                             break;
                     }
 
-                    // 更新统计卡片（暂时不计算变化百分比）
                     updateStatCard(statType, value, 0);
                 }
             })
@@ -736,10 +601,31 @@ document.addEventListener('DOMContentLoaded', function () {
                 return response.json();
             })
             .then(data => {
+                console.log('API响应:', data);
                 if (data.success) {
-                    updateOrdersTable(data.orders);
+                    // 过滤掉已删除的订单
+                    const filteredOrders = data.orders.filter(order => !deletedOrderIds.has(order.id.toString()));
+
+                    console.log('过滤后订单数据:', {
+                        total: data.totalCount,
+                        filtered: filteredOrders.length,
+                        deletedCount: deletedOrderIds.size,
+                        orders: filteredOrders.map(order => ({
+                            id: order.id,
+                            orderNumber: order.orderNumber,
+                            status: order.status,
+                            totalAmount: order.totalAmount,
+                            createdTime: order.createdTime,
+                            paymentStatus: order.paymentStatus,
+                            note: order.note,
+                            preorderId: order.preorderId
+                        }))
+                    });
+
+                    updateOrdersTable(filteredOrders);
+                    // 注意：分页信息还是使用原始的总数，因为这是前端过滤
                     updatePagination(data.totalPages, data.totalCount, page);
-                    updateRecordsDisplay(data.totalCount, page);
+                    updateRecordsDisplay(filteredOrders.length, page);
                 } else {
                     console.error('订单列表API返回错误:', data.message);
                     showAlert('获取订单列表失败: ' + data.message, 'danger');
@@ -750,7 +636,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 showAlert('获取订单列表失败，请检查网络连接', 'danger');
             })
             .finally(() => {
-                // 确保一定会执行
                 hideTableLoading();
             });
     }
@@ -775,20 +660,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         orders.forEach(order => {
             const orderItemCount = order.orderItems ? order.orderItems.length : 0;
-            const isReservation = isReservationOrder(order);
+            const reservationInfo = getReservationInfo(order);
             const statusInfo = getCombinedStatusInfo(order, true);
-
-            // 获取用户信息（包含头像和名称）
             const userInfo = getUserInfo(order);
-            const userAvatar = userInfo.avatar;
-            const userName = userInfo.name;
-            const userDisplayName = userInfo.displayName; // 新增：格式化显示名称
-
             const orderTime = formatFullDateTime(order.createdTime);
 
             const tr = document.createElement('tr');
-            if (isReservation) {
+            tr.setAttribute('data-order-id', order.id);
+
+            if (reservationInfo.isReservation) {
                 tr.classList.add('reservation-order-row');
+                tr.setAttribute('data-reservation-id', reservationInfo.reservationId || '');
             }
 
             tr.innerHTML = `
@@ -796,25 +678,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="order-number">${order.orderNumber || ''}</div>
                 <div class="order-meta">
                     <span class="item-count">${orderItemCount}件商品</span>
+                    ${reservationInfo.deliveryTimeText ?
+                `<span class="delivery-time-badge">
+                            <i class="fas fa-calendar-alt me-1"></i>${reservationInfo.deliveryTimeText}
+                        </span>` :
+                ''}
                 </div>
             </td>
             <td>
-                <div class="user-info">
-                    <div class="user-avatar ${userAvatar ? '' : 'no-image'}">
-                        ${userAvatar ?
-                `<img src="${userAvatar}" alt="${userName}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';">` :
+                <div class="user-info-simple">
+                    <div class="user-avatar ${userInfo.avatar ? '' : 'no-image'}">
+                        ${userInfo.avatar ?
+                `<img src="${userInfo.avatar}" alt="${userInfo.name}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';">` :
                 '<i class="fas fa-user"></i>'
             }
                     </div>
-                    <div class="user-details">
-                        <div class="user-name">
-                            ${userDisplayName || '未知用户'}
-                        </div>
-                        ${order.recipientName ? `
-                            <div class="user-address text-muted small">
-                                <i class="fas fa-map-marker-alt me-1"></i>${order.recipientName}
-                            </div>
-                        ` : ''}
+                    <div class="user-name">
+                        ${userInfo.displayName}
+                        ${userInfo.phone ? `<small class="text-muted d-block">${userInfo.phone}</small>` : ''}
                     </div>
                 </div>
             </td>
@@ -823,6 +704,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
             <td>
                 <span class="status-badge ${statusInfo.class}">
+                    <i class="${statusInfo.icon}"></i>
                     ${statusInfo.text}
                 </span>
             </td>
@@ -843,92 +725,71 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 获取用户信息函数
     function getUserInfo(order) {
-        let userName = '';
-        let userAvatar = null;
-        let displayName = '';
+        // 优先显示收货人信息
+        if (order.recipientName) {
+            return {
+                name: order.recipientName,
+                avatar: null,
+                displayName: order.recipientName,
+                phone: order.recipientPhone ? `(${order.recipientPhone})` : ''
+            };
+        }
 
-        // 1. 优先从user对象获取信息
+        // 其次显示用户信息
         if (order.user) {
-            userName = order.user.username || order.user.name || '';
-            userAvatar = order.user.avatar || null;
+            const userName = order.user.username || order.user.name || '';
+            const userAvatar = order.user.avatar || null;
 
-            // 格式化显示名称："S songjiang" 格式
-            if (userName) {
-                const firstLetter = userName.charAt(0).toUpperCase();
-                displayName = `${firstLetter} ${userName}`;
-            }
+            return {
+                name: userName,
+                avatar: userAvatar,
+                displayName: userName,
+                phone: ''
+            };
         }
 
-        // 2. 如果没有用户信息但有userId
-        else if (order.userId) {
-            // 可以尝试获取用户信息，或者显示用户ID
-            displayName = `用户 ${order.userId}`;
-        }
-
-        // 3. 使用收货人信息作为备选
-        else if (order.recipientName) {
-            displayName = order.recipientName;
-            if (order.recipientPhone) {
-                displayName += ` (${order.recipientPhone})`;
-            }
-        }
-
-        // 4. 都没有则显示未知
-        else {
-            displayName = '未知用户';
-        }
-
+        // 都没有则显示未知
         return {
-            name: userName,
-            avatar: userAvatar,
-            displayName: displayName
+            name: '未知用户',
+            avatar: null,
+            displayName: '未知用户',
+            phone: ''
         };
-    }
-
-    // 判断是否为预订订单
-    function isReservationOrder(order) {
-        return order.preorderId ||
-            (order.note && (order.note.includes('预订订单') || order.note.includes('预订ID'))) ||
-            order.deliveryTime;
     }
 
     // 获取合并的状态信息
     function getCombinedStatusInfo(order, forList = true) {
         let status = order.status;
-        let cancelReason = order.cancelReason;
-        let cancelledBy = order.cancelledBy;
+
+        console.log('订单状态:', {
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            status: status,
+            paymentStatus: order.paymentStatus
+        });
+
+        // 特殊处理：已评价订单应视为已完成，不能发货
+        if (status === '已评价') {
+            console.log('已评价订单特殊处理，视为已完成');
+            return combinedStatusMap['已完成'];
+        }
+
+        // 特殊处理：已发货订单不能再次发货
+        if (status === '已发货') {
+            console.log('已发货订单不能再次发货');
+            return combinedStatusMap['已发货'];
+        }
 
         // 如果是列表显示（forList为true），只显示简单的"已取消"
-        if (forList && status === 'cancelled') {
-            return {
-                text: '已取消',
-                class: 'status-badge status-cancelled',
-                icon: 'fas fa-times-circle',
-                canCancel: false,
-                canShip: false,
-                canReceive: false,
-                canDelete: true
-            };
+        if (forList && status === '已取消') {
+            return combinedStatusMap['已取消'];
         }
 
-        // 如果是详情显示，显示详细分类
-        if (status === 'cancelled') {
-            if (cancelledBy === 'user') {
-                return combinedStatusMap.cancelled_user;
-            } else if (cancelledBy === 'admin') {
-                return combinedStatusMap.cancelled_admin;
-            } else if (cancelledBy === 'system') {
-                return combinedStatusMap.cancelled_system;
-            } else if (cancelReason && cancelReason.includes('超时')) {
-                return combinedStatusMap.cancelled_system;
-            } else if (cancelReason && cancelReason.includes('用户')) {
-                return combinedStatusMap.cancelled_user;
-            }
-            // 默认返回通用的已取消状态
-            return combinedStatusMap.cancelled;
-        }
+        // 返回对应的状态信息
+        const statusInfo = combinedStatusMap[status] || combinedStatusMap['待支付'];
 
-        return combinedStatusMap[status] || combinedStatusMap.pending;
+        console.log('最终状态信息:', statusInfo);
+        return statusInfo;
     }
 
     // 格式化完整日期时间
@@ -952,22 +813,66 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 获取操作按钮HTML
     function getActionButtons(order, statusInfo) {
+        console.log('获取操作按钮:', {
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            canShip: statusInfo.canShip
+        });
+
         let buttons = '';
 
-        // 查看详情按钮
+        // 查看详情按钮 - 始终显示
         buttons += `
-            <button class="action-btn btn-view" 
-                    data-order-id="${order.id}" 
-                    data-order-number="${order.orderNumber}"
-                    title="查看详情">
-                <i class="fas fa-eye"></i>
-                <span>查看</span>
-            </button>
-        `;
+        <button class="action-btn btn-view" 
+                data-order-id="${order.id}" 
+                data-order-number="${order.orderNumber}"
+                title="查看详情">
+            <i class="fas fa-eye"></i>
+            <span>查看</span>
+        </button>
+    `;
 
-        // 发货按钮
-        if (statusInfo.canShip) {
-            buttons += `
+        // 获取预订信息
+        const reservationInfo = getReservationInfo(order);
+
+        // 发货按钮逻辑
+        const shouldShowShipBtn = order.status === '已支付' && statusInfo.canShip === true;
+
+        if (shouldShowShipBtn) {
+            // 检查预订订单是否可以发货
+            let canShowShipBtn = true;
+            let disableReason = '';
+
+            if (reservationInfo.isReservation && reservationInfo.deliveryTime) {
+                try {
+                    // 尝试解析配送时间
+                    const deliveryTime = reservationInfo.deliveryTime;
+                    let deliveryDate;
+
+                    // 处理 "2025-12-15 15:00-17:00" 格式
+                    if (deliveryTime.includes('-') && deliveryTime.includes(' ')) {
+                        const parts = deliveryTime.split(' ');
+                        const datePart = parts[0];
+                        const timePart = parts[1].split('-')[0]; // 取开始时间
+                        deliveryDate = new Date(datePart + 'T' + timePart + ':00');
+                    } else {
+                        deliveryDate = new Date(deliveryTime);
+                    }
+
+                    const now = new Date();
+
+                    if (deliveryDate > now) {
+                        canShowShipBtn = false;
+                        disableReason = `预订配送时间: ${reservationInfo.deliveryTimeText}`;
+                    }
+                } catch (e) {
+                    console.error('检查预订配送时间失败:', e);
+                }
+            }
+
+            if (canShowShipBtn) {
+                buttons += `
                 <button class="action-btn btn-ship" 
                         data-order-id="${order.id}"
                         data-order-number="${order.orderNumber}"
@@ -976,48 +881,77 @@ document.addEventListener('DOMContentLoaded', function () {
                     <span>发货</span>
                 </button>
             `;
-        }
-
-        // 确认收货按钮
-        if (statusInfo.canReceive) {
-            buttons += `
-                <button class="action-btn btn-receive" 
+            } else {
+                // 预订订单未到配送时间，显示禁用的发货按钮
+                buttons += `
+                <button class="action-btn btn-disabled" 
                         data-order-id="${order.id}"
                         data-order-number="${order.orderNumber}"
-                        title="确认收货">
-                    <i class="fas fa-check-circle"></i>
-                    <span>收货</span>
+                        title="${disableReason || '未到发货时间'}" disabled>
+                    <i class="fas fa-clock"></i>
+                    <span>待发货</span>
                 </button>
             `;
+            }
         }
 
-        // 取消按钮
-        if (statusInfo.canCancel) {
+        // 确认收货按钮 - 只有已发货状态显示
+        if (order.status === '已发货' && statusInfo.canReceive) {
             buttons += `
-                <button class="action-btn btn-cancel" 
-                        data-order-id="${order.id}"
-                        data-order-number="${order.orderNumber}"
-                        title="取消订单">
-                    <i class="fas fa-times"></i>
-                    <span>取消</span>
-                </button>
-            `;
+            <button class="action-btn btn-receive" 
+                    data-order-id="${order.id}"
+                    data-order-number="${order.orderNumber}"
+                    title="确认收货">
+                <i class="fas fa-check-circle"></i>
+                <span>收货</span>
+            </button>
+        `;
         }
 
-        // 删除按钮
-        if (statusInfo.canDelete) {
+        // 取消按钮 - 只有待支付和已支付状态显示
+        if ((order.status === '待支付' || order.status === '已支付') && statusInfo.canCancel) {
+            buttons += `
+            <button class="action-btn btn-cancel" 
+                    data-order-id="${order.id}"
+                    data-order-number="${order.orderNumber}"
+                    title="取消订单">
+                <i class="fas fa-times"></i>
+                <span>取消</span>
+            </button>
+        `;
+        }
+
+        // 删除按钮 - 已完成、已取消、已评价、已收货状态显示
+        if(order.status === '已收货' || order.status === '已完成' || order.status === '已取消' || order.status === '已评价') {
             buttons += `
                 <button class="action-btn btn-delete" 
                         data-order-id="${order.id}"
                         data-order-number="${order.orderNumber}"
-                        title="删除订单">
-                    <i class="fas fa-trash"></i>
+                        title="删除订单（仅前端隐藏）">
+                    <i class="fas fa-trash-alt"></i>
                     <span>删除</span>
                 </button>
             `;
         }
 
         return buttons;
+    }
+
+    // 格式化配送时间
+    function formatDeliveryTime(deliveryTime) {
+        if (!deliveryTime) return '待确定';
+
+        try {
+            const date = new Date(deliveryTime);
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+
+            return `${month}-${day} ${hours}:${minutes}`;
+        } catch (e) {
+            return deliveryTime;
+        }
     }
 
     // 绑定订单操作事件
@@ -1057,7 +991,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
 
-        // 删除订单
+        // 删除订单（纯前端隐藏）
         document.querySelectorAll('.btn-delete').forEach(btn => {
             btn.addEventListener('click', function () {
                 currentOrderId = this.getAttribute('data-order-id');
@@ -1095,7 +1029,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 显示订单详情
     function displayOrderDetails(order) {
         const statusInfo = getCombinedStatusInfo(order, false);
-        const isReservation = isReservationOrder(order);
+        const reservationInfo = getReservationInfo(order);
         const isCancelled = order.status === 'cancelled';
 
         // 更新模态框标题
@@ -1135,31 +1069,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // 取消信息显示
         const cancelInfoSection = document.getElementById('cancelInfoSection');
-
         if (isCancelled) {
             cancelInfoSection.style.display = 'block';
-
-            // 使用智能判断函数获取取消信息
             const cancellationInfo = getCancellationInfo(order);
 
             document.getElementById('detailCancelReason').textContent = cancellationInfo.reason;
             document.getElementById('detailCancelledBy').textContent = cancellationInfo.by;
             document.getElementById('detailCancelTime').textContent = formatFullDateTime(cancellationInfo.time);
             document.getElementById('detailCancelNote').textContent = cancellationInfo.note || '无';
-
-            console.log('显示取消信息:', cancellationInfo);
         } else {
             cancelInfoSection.style.display = 'none';
-            console.log('订单未取消，不显示取消信息');
         }
 
         // 预订订单特殊信息
         const reservationInfoSection = document.getElementById('reservationInfoSection');
-        if (isReservation) {
+        if (reservationInfo.isReservation) {
             reservationInfoSection.style.display = 'block';
-            document.getElementById('detailPreorderId').textContent = order.preorderId || '无';
 
-            // 解析预订备注
+            // 预订ID
+            document.getElementById('detailPreorderId').textContent = reservationInfo.reservationId || order.preorderId || '无';
+
+            // 预订备注处理
             let reservationNote = order.note || '';
             if (reservationNote.includes('预订订单 - ')) {
                 reservationNote = reservationNote.replace('预订订单 - ', '');
@@ -1167,7 +1097,54 @@ document.addEventListener('DOMContentLoaded', function () {
             if (reservationNote.includes('预订ID:')) {
                 reservationNote = reservationNote.split('预订ID:')[0].trim();
             }
+
+            // 配送时间（从预订信息中获取）
+            const deliveryTimeElem = document.getElementById('detailDeliveryTime');
+            if (reservationInfo.deliveryTimeText) {
+                deliveryTimeElem.textContent = reservationInfo.deliveryTimeText;
+                document.getElementById('deliveryTimeSection').style.display = 'block';
+            } else {
+                document.getElementById('deliveryTimeSection').style.display = 'none';
+            }
+
             document.getElementById('detailReservationNote').textContent = reservationNote || '无备注';
+
+            // 添加预订提醒
+            if (reservationInfo.deliveryTime) {
+                try {
+                    const now = new Date();
+                    let deliveryDate;
+
+                    if (reservationInfo.deliveryTime.includes('T')) {
+                        deliveryDate = new Date(reservationInfo.deliveryTime);
+                    } else {
+                        // 处理 "2025-12-15 15:00-17:00" 格式
+                        const parts = reservationInfo.deliveryTime.split(' ');
+                        if (parts.length >= 2) {
+                            deliveryDate = new Date(parts[0] + 'T' + parts[1].split('-')[0] + ':00');
+                        }
+                    }
+
+                    if (deliveryDate && !isNaN(deliveryDate.getTime())) {
+                        if (deliveryDate > now) {
+                            const timeDiff = deliveryDate - now;
+                            const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
+                            const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+
+                            // 添加预订提醒
+                            const reminderDiv = document.createElement('div');
+                            reminderDiv.className = 'alert alert-info mt-2 small';
+                            reminderDiv.innerHTML = `
+                                <i class="fas fa-info-circle me-1"></i>
+                                此预订订单将在${days}天${hours}小时后（${reservationInfo.deliveryTimeText}）到达配送时间
+                            `;
+                            reservationInfoSection.appendChild(reminderDiv);
+                        }
+                    }
+                } catch (e) {
+                    console.error('解析预订配送时间失败:', e);
+                }
+            }
         } else {
             reservationInfoSection.style.display = 'none';
         }
@@ -1189,7 +1166,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // 订单备注
         const orderRemark = order.note || '';
         let displayRemark = orderRemark;
-        if (isReservation && orderRemark.includes('预订ID:')) {
+        if (reservationInfo.isReservation && orderRemark.includes('预订ID:')) {
             displayRemark = orderRemark.split('预订ID:')[0].trim();
         }
         document.getElementById('detailRemark').textContent = displayRemark || '无备注';
@@ -1211,9 +1188,7 @@ document.addEventListener('DOMContentLoaded', function () {
             note: order.note || ''
         };
 
-        // 如果有取消原因，使用它
         if (order.cancelReason) {
-            // 映射取消原因代码为中文
             const reasonMap = {
                 'user_cancel': '用户取消',
                 'timeout': '超时未支付',
@@ -1226,12 +1201,10 @@ document.addEventListener('DOMContentLoaded', function () {
             result.reason = reasonMap[order.cancelReason] || order.cancelReason;
         }
 
-        // 如果有取消人信息，使用它
         if (order.cancelledBy) {
             if (order.cancelledBy === 'user') {
                 result.by = order.user ? `用户 ${order.user.username} (ID:${order.userId})` : `用户 (ID:${order.userId})`;
             } else if (order.cancelledBy === 'admin') {
-                // 尝试获取当前管理员用户名
                 const adminName = document.querySelector('.admin-navbar .admin-username')?.textContent ||
                     document.querySelector('.admin-navbar-right span')?.textContent ||
                     '管理员';
@@ -1242,7 +1215,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 result.by = order.cancelledBy;
             }
         } else {
-            // 根据取消原因推断取消人
             if (result.reason.includes('用户')) {
                 result.by = '用户';
             } else if (result.reason.includes('超时')) {
@@ -1252,7 +1224,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // 使用取消时间
         if (order.cancelledTime) {
             result.time = order.cancelledTime;
         }
@@ -1384,38 +1355,94 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 显示模态框
+    // 判断是否为预订订单并获取预订信息
+    function getReservationInfo(order) {
+        const info = {
+            isReservation: false,
+            reservationId: null,
+            deliveryTime: null,
+            deliveryTimeText: ''
+        };
+
+        // 检查是否有preorderId
+        if (order.preorderId && order.preorderId !== 'undefined' && order.preorderId !== 'null') {
+            info.isReservation = true;
+            info.reservationId = order.preorderId;
+        }
+
+        // 检查备注中是否包含预订信息
+        else if (order.note && order.note.includes('预订订单')) {
+            info.isReservation = true;
+
+            // 从备注中提取预订ID
+            const match = order.note.match(/预订ID:\s*(RES\d+)/);
+            if (match && match[1]) {
+                info.reservationId = match[1];
+            }
+
+            // 从备注中提取配送时间
+            const timeMatch = order.note.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2}-\d{2}:\d{2})/);
+            if (timeMatch && timeMatch[1]) {
+                info.deliveryTime = timeMatch[1];
+            }
+        }
+
+        // 检查是否有配送时间字段
+        if (order.deliveryTime) {
+            info.isReservation = true;
+            info.deliveryTime = order.deliveryTime;
+        }
+
+        // 格式化配送时间文本
+        if (info.deliveryTime) {
+            info.deliveryTimeText = formatDeliveryTimeForDisplay(info.deliveryTime);
+        }
+
+        return info;
+    }
+
+    // 格式化配送时间用于显示
+    function formatDeliveryTimeForDisplay(deliveryTime) {
+        if (!deliveryTime) return '';
+
+        try {
+            // 处理 "2025-12-15 15:00-17:00" 格式
+            if (deliveryTime.includes('-')) {
+                const parts = deliveryTime.split(' ');
+                if (parts.length >= 2) {
+                    const datePart = parts[0]; // "2025-12-15"
+                    const timePart = parts[1]; // "15:00-17:00"
+
+                    const date = new Date(datePart + 'T00:00:00');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+
+                    return `${month}-${day} ${timePart}`;
+                }
+            }
+
+            // 如果是标准的日期时间字符串
+            const date = new Date(deliveryTime);
+            if (!isNaN(date.getTime())) {
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                const hours = String(date.getHours()).padStart(2, '0');
+                const minutes = String(date.getMinutes()).padStart(2, '0');
+
+                return `${month}-${day} ${hours}:${minutes}`;
+            }
+        } catch (e) {
+            console.error('格式化配送时间失败:', e, deliveryTime);
+        }
+
+        return deliveryTime;
+    }
+
+    // 显示发货确认模态框
     function showShipConfirmModal() {
         document.getElementById('shipOrderNumber').textContent = currentOrderNumber;
 
-        // 获取模态框元素
-        const modalElement = document.getElementById('shipConfirmModal');
-
-        // 移除可能导致问题的aria-hidden属性
-        modalElement.removeAttribute('aria-hidden');
-
-        // 显示模态框
-        const modal = new bootstrap.Modal(modalElement, {
-            backdrop: 'static',
-            keyboard: true
-        });
-
-        // 监听模态框事件
-        modalElement.addEventListener('hidden.bs.modal', function () {
-            // 模态框关闭后清理
-            this.style.display = 'none';
-            this.setAttribute('aria-hidden', 'true');
-        });
-
-        modalElement.addEventListener('shown.bs.modal', function () {
-            // 模态框显示时设置正确属性
-            this.setAttribute('aria-hidden', 'false');
-            // 设置焦点到确认按钮
-            setTimeout(() => {
-                document.getElementById('confirmShipBtn').focus();
-            }, 100);
-        });
-
+        const modal = new bootstrap.Modal(document.getElementById('shipConfirmModal'));
         modal.show();
     }
 
@@ -1430,7 +1457,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function showCancelConfirmModal() {
         document.getElementById('cancelOrderNumber').textContent = currentOrderNumber;
 
-        // 生成取消原因选项
         const cancelReasonSelect = document.getElementById('cancelReasonSelect');
         cancelReasonSelect.innerHTML = '<option value="">请选择取消原因</option>';
         cancelReasons.forEach(reason => {
@@ -1441,7 +1467,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.show();
     }
 
-    // 显示删除确认模态框
+    // 显示删除确认模态框（纯前端删除）
     function showDeleteConfirmModal() {
         document.getElementById('deleteOrderNumber').textContent = currentOrderNumber;
         const modal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
@@ -1453,25 +1479,29 @@ document.addEventListener('DOMContentLoaded', function () {
         showModalLoading('shipConfirmModal');
 
         try {
-            const result = await handleApiCall(`/admin/orders/${currentOrderId}/ship`, {
+            const response = await fetch(`/admin/orders/${currentOrderId}/ship`, {
                 method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify({})
             });
 
-            if (result && result.success) {
+            const data = await response.json();
+
+            if (data.success) {
                 showAlert('订单发货成功', 'success');
+                closeModal('shipConfirmModal');
 
-                // 关闭所有模态框
-                closeAllModals();
-
-                // 延迟刷新确保模态框完全关闭
+                // 立即刷新页面数据
                 setTimeout(() => {
                     loadOrders(currentPage);
                     loadAllStats();
-                }, 300);
+                    showAlert('页面已刷新，发货按钮已隐藏', 'info');
+                }, 500);
 
             } else {
-                throw new Error(result?.message || '发货失败');
+                throw new Error(data.message || '发货失败');
             }
         } catch (error) {
             console.error('发货失败:', error);
@@ -1503,7 +1533,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 showAlert('订单已确认收货', 'success');
                 closeModal('receiveConfirmModal');
 
-                // 立即刷新页面数据
                 await Promise.all([
                     loadOrders(currentPage),
                     loadAllStats()
@@ -1557,7 +1586,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 showAlert('订单取消成功', 'success');
                 closeModal('cancelConfirmModal');
 
-                // 立即刷新页面数据
                 await Promise.all([
                     loadOrders(currentPage),
                     loadAllStats()
@@ -1574,38 +1602,51 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 删除订单
+    // 删除订单（纯前端隐藏）
     async function deleteOrder() {
         showModalLoading('deleteConfirmModal');
 
         try {
-            const response = await fetch(`/admin/orders/${currentOrderId}`, {
-                method: 'DELETE'
-            });
+            // 将订单ID添加到已删除集合
+            deletedOrderIds.add(currentOrderId.toString());
 
-            if (!response.ok) throw new Error('删除订单失败');
+            // 隐藏当前订单行
+            const orderRow = document.querySelector(`tr[data-order-id="${currentOrderId}"]`);
+            if (orderRow) {
+                // 添加淡出动画
+                orderRow.style.opacity = '0.5';
+                orderRow.style.transition = 'opacity 0.3s ease';
 
-            const data = await response.json();
-            hideModalLoading('deleteConfirmModal');
+                setTimeout(() => {
+                    orderRow.remove();
 
-            if (data.success) {
-                showAlert('订单删除成功', 'success');
-                closeModal('deleteConfirmModal');
-
-                // 立即刷新页面数据
-                await Promise.all([
-                    loadOrders(currentPage),
-                    loadAllStats()
-                ]);
-
-                showAlert('页面已刷新', 'info');
-            } else {
-                showAlert('删除订单失败: ' + data.message, 'danger');
+                    // 检查是否还有订单行
+                    const remainingRows = document.querySelectorAll('#ordersTableBody tr[data-order-id]');
+                    if (remainingRows.length === 0) {
+                        // 显示空状态
+                        const tbody = document.querySelector('#ordersTable tbody');
+                        tbody.innerHTML = `
+                            <tr id="noOrdersRow">
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    <i class="fas fa-shopping-cart fa-3x mb-2 d-block opacity-50"></i>
+                                    <h5>暂无订单数据</h5>
+                                    <p class="small">尝试调整筛选条件或刷新页面</p>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                }, 300);
             }
+
+            hideModalLoading('deleteConfirmModal');
+            closeModal('deleteConfirmModal');
+
+            showAlert(`订单 ${currentOrderNumber} 已从前端页面删除`, 'success');
+
         } catch (error) {
             hideModalLoading('deleteConfirmModal');
-            console.error('Error deleting order:', error);
-            showAlert('删除订单失败，请检查网络连接', 'danger');
+            console.error('删除订单失败:', error);
+            showAlert('删除订单失败', 'danger');
         }
     }
 
@@ -1713,9 +1754,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // 发货确认按钮
         const confirmShipBtn = document.getElementById('confirmShipBtn');
         if (confirmShipBtn) {
-            // 移除旧的事件监听器
             confirmShipBtn.removeEventListener('click', shipOrder);
-            // 添加新的事件监听器
             confirmShipBtn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1830,7 +1869,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 导出订单
     function exportOrders() {
-        // 构建导出URL参数
         const params = new URLSearchParams();
 
         if (currentFilters.status) {
@@ -1846,14 +1884,12 @@ document.addEventListener('DOMContentLoaded', function () {
             params.append('endDate', currentFilters.endDate);
         }
 
-        // 打开导出链接
         window.open(`/admin/orders/export?${params.toString()}`, '_blank');
     }
 
     function showTableLoading() {
         const tbody = document.querySelector('#ordersTable tbody');
         if (tbody) {
-            // 先移除所有现有的加载状态
             const existingLoading = tbody.querySelector('.loading-row');
             if (existingLoading) {
                 existingLoading.remove();
@@ -1903,7 +1939,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 显示提示消息
     function showAlert(message, type) {
-        // 移除现有警告
         const existingAlerts = document.querySelectorAll('.alert-message');
         existingAlerts.forEach(alert => {
             alert.remove();
@@ -1919,11 +1954,9 @@ document.addEventListener('DOMContentLoaded', function () {
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         `;
 
-        // 添加到页面
         const alertContainer = document.getElementById('alertContainer') || document.body;
         alertContainer.appendChild(alertDiv);
 
-        // 自动移除
         setTimeout(() => {
             if (alertDiv.parentNode) {
                 alertDiv.remove();
@@ -1939,229 +1972,5 @@ document.addEventListener('DOMContentLoaded', function () {
                 modal.hide();
             }
         }
-    }
-
-    // 设置WebSocket连接
-    function setupWebSocketConnection() {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/api/ws/order-status`;
-        // 或者如果您的WebSocket配置不同，可能是：
-        // const wsUrl = `${protocol}//${window.location.host}/ws`;
-
-        try {
-            orderStatusWebSocket = new WebSocket(wsUrl);
-
-            orderStatusWebSocket.onopen = function() {
-                console.log('WebSocket连接已建立');
-            };
-
-            orderStatusWebSocket.onmessage = function(event) {
-                try {
-                    const data = JSON.parse(event.data);
-                    handleOrderStatusUpdate(data);
-                } catch (error) {
-                    console.error('解析WebSocket消息失败:', error);
-                }
-            };
-
-            orderStatusWebSocket.onerror = function(error) {
-                console.error('WebSocket错误:', error);
-            };
-
-            orderStatusWebSocket.onclose = function() {
-                console.log('WebSocket连接已关闭');
-                // 5秒后尝试重连
-                setTimeout(setupWebSocketConnection, 5000);
-            };
-        } catch (error) {
-            console.error('WebSocket连接失败:', error);
-        }
-    }
-
-    // 处理订单状态更新
-    function handleOrderStatusUpdate(data) {
-        if (data.type === 'order_status_update' && data.order) {
-            const updatedOrder = data.order;
-            const orderId = updatedOrder.id;
-
-            // 更新表格中的订单行
-            updateOrderRowInTable(orderId, updatedOrder);
-
-            // 如果当前打开的详情是此订单，更新详情
-            if (currentOrderId === orderId && document.getElementById('orderDetailsModal').classList.contains('show')) {
-                displayOrderDetails(updatedOrder);
-            }
-
-            // 刷新统计数据
-            refreshAllStats();
-
-            // 显示通知
-            showStatusUpdateNotification(updatedOrder);
-        }
-    }
-
-    // 更新表格中的订单行
-    function updateOrderRowInTable(orderId, order) {
-        const row = document.querySelector(`tr[data-order-id="${orderId}"]`) ||
-            document.querySelector(`.btn-view[data-order-id="${orderId}"]`)?.closest('tr');
-
-        if (row) {
-            const orderItemCount = order.orderItems ? order.orderItems.length : 0;
-            const isReservation = isReservationOrder(order);
-            const statusInfo = getCombinedStatusInfo(order, true);
-            const userInfo = getUserInfo(order);
-            const orderTime = formatFullDateTime(order.createdTime);
-
-            // 更新用户信息单元格
-            const userCell = row.querySelector('td:nth-child(2)');
-            if (userCell) {
-                const userAvatar = userInfo.avatar;
-                const userDisplayName = userInfo.displayName;
-
-                userCell.innerHTML = `
-                <div class="user-info">
-                    <div class="user-avatar ${userAvatar ? '' : 'no-image'}">
-                        ${userAvatar ?
-                    `<img src="${userAvatar}" alt="${userInfo.name}" onerror="this.parentElement.classList.add('no-image'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';">` :
-                    '<i class="fas fa-user"></i>'
-                }
-                    </div>
-                    <div class="user-details">
-                        <div class="user-name">
-                            ${userDisplayName || '未知用户'}
-                        </div>
-                        ${order.recipientName ? `
-                            <div class="user-address text-muted small">
-                                <i class="fas fa-map-marker-alt me-1"></i>${order.recipientName}
-                            </div>
-                        ` : ''}
-                    </div>
-                </div>
-            `;
-            }
-
-            // 更新状态单元格
-            const statusCell = row.querySelector('td:nth-child(4)');
-            if (statusCell) {
-                statusCell.innerHTML = `<span class="status-badge ${statusInfo.class}">${statusInfo.text}</span>`;
-            }
-
-            // 更新操作按钮
-            const actionCell = row.querySelector('td:nth-child(6)');
-            if (actionCell) {
-                actionCell.innerHTML = `
-                <div class="action-buttons">
-                    ${getActionButtons(order, statusInfo)}
-                </div>
-            `;
-                bindOrderActionEventsForRow(actionCell);
-            }
-
-            // 添加更新动画效果
-            row.classList.add('updated');
-            setTimeout(() => row.classList.remove('updated'), 1000);
-        }
-    }
-
-    // 为单行绑定操作事件
-    function bindOrderActionEventsForRow(cell) {
-        const buttons = cell.querySelectorAll('.action-btn');
-        buttons.forEach(btn => {
-            const orderId = btn.getAttribute('data-order-id');
-            const orderNumber = btn.getAttribute('data-order-number');
-
-            if (btn.classList.contains('btn-view')) {
-                btn.addEventListener('click', () => viewOrderDetails(orderId));
-            } else if (btn.classList.contains('btn-ship')) {
-                btn.addEventListener('click', () => {
-                    currentOrderId = orderId;
-                    currentOrderNumber = orderNumber;
-                    showShipConfirmModal();
-                });
-            }
-            // ... 其他按钮事件绑定
-        });
-    }
-
-    // 显示状态更新通知
-    function showStatusUpdateNotification(order) {
-        const notification = document.createElement('div');
-        notification.className = 'status-update-notification';
-        notification.innerHTML = `
-        <div class="notification-content">
-            <i class="fas fa-sync-alt me-2"></i>
-            <span>订单 ${order.orderNumber} 状态已更新为：${getStatusText(order.status)}</span>
-            <button class="btn-close" onclick="this.parentElement.parentElement.remove()"></button>
-        </div>
-    `;
-
-        const container = document.getElementById('alertContainer');
-        if (container) {
-            container.appendChild(notification);
-            setTimeout(() => notification.remove(), 5000);
-        }
-    }
-
-    // 获取状态文本
-    function getStatusText(status) {
-        const statusMap = {
-            'pending': '待支付',
-            'paid': '已支付',
-            'shipped': '已发货',
-            'received': '已收货',
-            'completed': '已完成',
-            'cancelled': '已取消'
-        };
-        return statusMap[status] || status;
-    }
-
-    // 通用API错误处理
-    async function handleApiCall(url, options = {}) {
-        try {
-            const defaultOptions = {
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                }
-            };
-
-            const mergedOptions = { ...defaultOptions, ...options };
-
-            const response = await fetch(url, mergedOptions);
-
-            // 检查响应状态
-            if (!response.ok) {
-                if (response.status === 401) {
-                    // 未授权，重定向到登录
-                    window.location.href = '/login';
-                    return null;
-                }
-
-                const errorText = await response.text();
-                throw new Error(`HTTP ${response.status}: ${errorText}`);
-            }
-
-            return await response.json();
-        } catch (error) {
-            console.error(`API调用失败 (${url}):`, error);
-            throw error;
-        }
-    }
-
-    // 关闭所有打开的模态框
-    function closeAllModals() {
-        // 关闭所有Bootstrap模态框
-        document.querySelectorAll('.modal.show').forEach(modal => {
-            const bsModal = bootstrap.Modal.getInstance(modal);
-            if (bsModal) {
-                bsModal.hide();
-            }
-        });
-
-        // 清理模态框背景
-        document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
-        document.body.classList.remove('modal-open');
-        document.body.style.overflow = '';
-        document.body.style.paddingRight = '';
     }
 });

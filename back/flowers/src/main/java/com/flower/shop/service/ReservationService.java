@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 
 @Service
@@ -36,12 +37,78 @@ public class ReservationService {
     private OrderItemRepository orderItemRepository;
 
     /**
+     * 检查是否在配送时间内
+     */
+    public boolean isWithinDeliveryTime(Reservation reservation) {
+        try {
+            LocalDate reservationDate = reservation.getReservationDate();
+            String timeRange = reservation.getReservationTime();
+
+            if (reservationDate == null || timeRange == null || !timeRange.contains("-")) {
+                logger.warn("📅 预订时间信息不完整 - 日期: {}, 时间: {}", reservationDate, timeRange);
+                return false;
+            }
+
+            String[] timeParts = timeRange.split("-");
+            String startTimeStr = timeParts[0].trim();
+            String endTimeStr = timeParts[1].trim();
+
+            LocalDateTime deliveryStart = LocalDateTime.of(reservationDate, LocalTime.parse(startTimeStr));
+            LocalDateTime deliveryEnd = LocalDateTime.of(reservationDate, LocalTime.parse(endTimeStr));
+            LocalDateTime now = LocalDateTime.now();
+
+            // 当前时间在配送开始和结束之间（包括开始时间）
+            boolean isWithin = !now.isBefore(deliveryStart) && !now.isAfter(deliveryEnd);
+
+            logger.info("🕐 配送时间检查 - 预订ID: {}, 开始: {}, 结束: {}, 现在: {}, 在配送时间内: {}",
+                    reservation.getId(), deliveryStart, deliveryEnd, now, isWithin);
+
+            return isWithin;
+        } catch (Exception e) {
+            logger.error("判断是否在配送时间内失败 - 预订ID: {}", reservation.getId(), e);
+            return false;
+        }
+    }
+
+    /**
+     * 检查是否超过配送时间
+     */
+    public boolean isPastDeliveryTime(Reservation reservation) {
+        try {
+            LocalDate reservationDate = reservation.getReservationDate();
+            String timeRange = reservation.getReservationTime();
+
+            if (reservationDate == null || timeRange == null || !timeRange.contains("-")) {
+                logger.warn("📅 预订时间信息不完整 - 日期: {}, 时间: {}", reservationDate, timeRange);
+                return false;
+            }
+
+            String[] timeParts = timeRange.split("-");
+            String endTimeStr = timeParts[1].trim();
+
+            LocalDateTime deliveryEnd = LocalDateTime.of(reservationDate, LocalTime.parse(endTimeStr));
+            LocalDateTime now = LocalDateTime.now();
+
+            // 当前时间超过配送结束时间
+            boolean isPast = now.isAfter(deliveryEnd);
+
+            logger.info("🕐 配送时间检查 - 预订ID: {}, 结束: {}, 现在: {}, 已超过配送时间: {}",
+                    reservation.getId(), deliveryEnd, now, isPast);
+
+            return isPast;
+        } catch (Exception e) {
+            logger.error("判断是否超过配送时间失败 - 预订ID: {}", reservation.getId(), e);
+            return false;
+        }
+    }
+
+    /**
      * 创建预订记录 - 修复预订ID生成
      */
     public Reservation createReservation(ReservationRequest request) {
         Reservation reservation = new Reservation();
 
-        // 生成预订ID（在创建时生成）
+        // 生成预订ID
         String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
 
         // 设置其他字段
@@ -60,7 +127,9 @@ public class ReservationService {
         reservation.setFullAddress(request.getFullAddress());
         reservation.setReservationDate(request.getReservationDate());
         reservation.setReservationTime(request.getReservationTime());
-        reservation.setStatus("pending");
+
+        // ✅ 修改：使用中文状态
+        reservation.setStatus("待处理");
 
         // 设置备注包含预订ID
         String note = "预订ID: " + reservationId;
@@ -90,7 +159,7 @@ public class ReservationService {
         order.setRecipientName(reservation.getRecipientName());
         order.setRecipientPhone(reservation.getRecipientPhone());
 
-        // ✅ 修复：从预订备注中提取预订ID
+        // 从预订备注中提取预订ID
         String reservationId = extractReservationIdFromNote(reservation);
         if (reservationId == null) {
             reservationId = "RES" + reservation.getId();
@@ -102,7 +171,7 @@ public class ReservationService {
                 reservationId);
         order.setNote(reservationInfo);
 
-        // ✅ 修复：设置预订单ID
+        // 设置预订单ID
         order.setPreorderId(reservationId);
 
         Order savedOrder = orderRepository.save(order);
@@ -118,13 +187,135 @@ public class ReservationService {
         );
         orderItemRepository.save(orderItem);
 
-        // 更新预订记录的订单ID
+        // 更新预订记录的订单ID和状态
         reservation.setOrderId(savedOrder.getId());
+        // ✅ 修改：预订状态改为"已确认"
+        reservation.setStatus("已确认");
         reservationRepository.save(reservation);
 
         logger.info("从预订创建订单成功 - 订单ID: {}, 预订ID: {}", savedOrder.getId(), reservationId);
 
         return savedOrder;
+    }
+
+    /**
+     * 取消预订
+     */
+    @Transactional
+    public void cancelReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        // ✅ 修改：检查中文状态
+        if (!"待处理".equals(reservation.getStatus()) && !"已确认".equals(reservation.getStatus())) {
+            throw new RuntimeException("只能取消待处理或已确认的预订");
+        }
+
+        // 恢复库存
+        Flower flower = flowerRepository.findById(reservation.getFlowerId())
+                .orElseThrow(() -> new RuntimeException("鲜花不存在"));
+        flower.setStock(flower.getStock() + reservation.getQuantity());
+        flowerRepository.save(flower);
+
+        // ✅ 修改：更新预订状态为中文
+        reservation.setStatus("已取消");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已取消");
+            orderRepository.save(order);
+        }
+
+        logger.info("取消预订成功 - 预订ID: {}, 恢复库存: {}", reservationId, reservation.getQuantity());
+    }
+
+    /**
+     * 完成预订（配送完成）
+     */
+    @Transactional
+    public void completeReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        // ✅ 修改：更新预订状态为中文
+        reservation.setStatus("已完成");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已完成");
+            orderRepository.save(order);
+        }
+
+        logger.info("完成预订配送 - 预订ID: {}", reservationId);
+    }
+
+    /**
+     * 确认预订（管理员操作）
+     */
+    @Transactional
+    public void confirmReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        // ✅ 修改：检查中文状态
+        if (!"待处理".equals(reservation.getStatus())) {
+            throw new RuntimeException("只能确认待处理的预订");
+        }
+
+        // ✅ 修改：更新预订状态为中文
+        reservation.setStatus("已确认");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已支付");
+            orderRepository.save(order);
+        }
+
+        logger.info("确认预订成功 - 预订ID: {}", reservationId);
+    }
+
+    /**
+     * 获取用户预订统计
+     */
+    public Map<String, Long> getUserReservationStats(Long userId) {
+        Map<String, Long> stats = new HashMap<>();
+
+        List<Reservation> allReservations = reservationRepository.findByUserIdOrderByCreatedTimeDesc(userId);
+
+        long totalCount = allReservations.size();
+        long pendingCount = allReservations.stream()
+                .filter(r -> "待处理".equals(r.getStatus()))
+                .count();
+        long confirmedCount = allReservations.stream()
+                .filter(r -> "已确认".equals(r.getStatus()))
+                .count();
+        long shippedCount = allReservations.stream()
+                .filter(r -> "已发货".equals(r.getStatus()))
+                .count();
+        long completedCount = allReservations.stream()
+                .filter(r -> "已完成".equals(r.getStatus()))
+                .count();
+        long cancelledCount = allReservations.stream()
+                .filter(r -> "已取消".equals(r.getStatus()))
+                .count();
+
+        stats.put("total", totalCount);
+        stats.put("pending", pendingCount);
+        stats.put("confirmed", confirmedCount);
+        stats.put("shipped", shippedCount);
+        stats.put("completed", completedCount);
+        stats.put("cancelled", cancelledCount);
+
+        return stats;
     }
 
     /**
@@ -154,61 +345,6 @@ public class ReservationService {
      */
     public Optional<Reservation> getReservationById(Long id) {
         return reservationRepository.findById(id);
-    }
-
-    /**
-     * 取消预订
-     */
-    @Transactional
-    public void cancelReservation(Long reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new RuntimeException("预订不存在"));
-
-        if (!"pending".equals(reservation.getStatus())) {
-            throw new RuntimeException("只能取消待确认的预订");
-        }
-
-        // 恢复库存
-        Flower flower = flowerRepository.findById(reservation.getFlowerId())
-                .orElseThrow(() -> new RuntimeException("鲜花不存在"));
-        flower.setStock(flower.getStock() + reservation.getQuantity());
-        flowerRepository.save(flower);
-
-        // 更新预订状态
-        reservation.setStatus("cancelled");
-        reservationRepository.save(reservation);
-
-        // 更新关联订单状态
-        if (reservation.getOrderId() != null) {
-            Order order = orderRepository.findById(reservation.getOrderId())
-                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
-            order.setStatus("已取消");
-            orderRepository.save(order);
-        }
-
-        logger.info("取消预订成功 - 预订ID: {}, 恢复库存: {}", reservationId, reservation.getQuantity());
-    }
-
-    /**
-     * 完成预订（配送完成）
-     */
-    @Transactional
-    public void completeReservation(Long reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new RuntimeException("预订不存在"));
-
-        reservation.setStatus("completed");
-        reservationRepository.save(reservation);
-
-        // 更新关联订单状态
-        if (reservation.getOrderId() != null) {
-            Order order = orderRepository.findById(reservation.getOrderId())
-                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
-            order.setStatus("已完成");
-            orderRepository.save(order);
-        }
-
-        logger.info("完成预订配送 - 预订ID: {}", reservationId);
     }
 
     /**
@@ -245,81 +381,6 @@ public class ReservationService {
     }
 
     /**
-     * 获取用户预订统计
-     */
-    public Map<String, Long> getUserReservationStats(Long userId) {
-        Map<String, Long> stats = new HashMap<>();
-
-        List<Reservation> allReservations = reservationRepository.findByUserIdOrderByCreatedTimeDesc(userId);
-
-        long totalCount = allReservations.size();
-        long pendingCount = allReservations.stream()
-                .filter(r -> "pending".equals(r.getStatus()))
-                .count();
-        long confirmedCount = allReservations.stream()
-                .filter(r -> "confirmed".equals(r.getStatus()))
-                .count();
-        long completedCount = allReservations.stream()
-                .filter(r -> "completed".equals(r.getStatus()))
-                .count();
-        long cancelledCount = allReservations.stream()
-                .filter(r -> "cancelled".equals(r.getStatus()))
-                .count();
-
-        stats.put("total", totalCount);
-        stats.put("pending", pendingCount);
-        stats.put("confirmed", confirmedCount);
-        stats.put("completed", completedCount);
-        stats.put("cancelled", cancelledCount);
-
-        return stats;
-    }
-
-    /**
-     * 确认预订（管理员操作）
-     */
-    @Transactional
-    public void confirmReservation(Long reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new RuntimeException("预订不存在"));
-
-        if (!"pending".equals(reservation.getStatus())) {
-            throw new RuntimeException("只能确认待处理的预订");
-        }
-
-        reservation.setStatus("confirmed");
-        reservationRepository.save(reservation);
-
-        // 更新关联订单状态
-        if (reservation.getOrderId() != null) {
-            Order order = orderRepository.findById(reservation.getOrderId())
-                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
-            order.setStatus("已支付");
-            orderRepository.save(order);
-        }
-
-        logger.info("确认预订成功 - 预订ID: {}", reservationId);
-    }
-
-    /**
-     * 获取今天需要处理的预订
-     */
-    public List<Reservation> getTodayReservations() {
-        return reservationRepository.findTodayReservations(LocalDate.now());
-    }
-
-    /**
-     * 获取即将到期的预订（未来3天内）
-     */
-    public List<Reservation> getUpcomingReservations() {
-        LocalDate today = LocalDate.now();
-        LocalDate threeDaysLater = today.plusDays(3);
-
-        return reservationRepository.findByReservationDateBetweenAndStatus(
-                today, threeDaysLater, "confirmed");
-    }
-
-    /**
      * 修复预订记录的预订ID - 为null的记录生成新的预订ID
      */
     @Transactional
@@ -331,7 +392,7 @@ public class ReservationService {
             boolean needsFix = false;
             String currentNote = reservation.getNote();
             String newNote = currentNote;
-            String reservationId = null; // ✅ 修复：在循环内声明 reservationId
+            String reservationId = null;
 
             // 检查备注中是否包含预订ID
             if (currentNote == null || !currentNote.contains("预订ID:")) {
@@ -354,7 +415,7 @@ public class ReservationService {
                 fixedCount++;
 
                 // 同时更新关联订单的备注
-                if (reservation.getOrderId() != null && reservationId != null) { // ✅ 修复：检查 reservationId 不为null
+                if (reservation.getOrderId() != null && reservationId != null) {
                     Order order = orderRepository.findById(reservation.getOrderId()).orElse(null);
                     if (order != null && order.getNote() != null && order.getNote().contains("预订ID: null")) {
                         String orderNewNote = order.getNote().replace("预订ID: null", "预订ID: " + reservationId);
@@ -404,13 +465,6 @@ public class ReservationService {
     }
 
     /**
-     * 根据订单ID获取预订记录
-     */
-    public List<Reservation> getReservationsByOrderId(Long orderId) {
-        return reservationRepository.findByOrderId(orderId);
-    }
-
-    /**
      * 创建预订记录（从购物车）
      */
     @Transactional
@@ -435,7 +489,7 @@ public class ReservationService {
                 reservation.setFullAddress(order.getShippingAddress());
                 reservation.setReservationDate(LocalDate.now().plusDays(1)); // 默认明天
                 reservation.setReservationTime("11:00-13:00"); // 默认时间段
-                reservation.setStatus("pending");
+                reservation.setStatus("待处理");
 
                 // 生成预订ID并设置到备注中
                 String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
@@ -477,5 +531,166 @@ public class ReservationService {
                 reservationId, reservation.getUserId(), reservation.getFlowerName(), reservation.getQuantity());
 
         return savedReservation;
+    }
+
+    /**
+     * 根据订单ID获取预订记录
+     */
+    public List<Reservation> getReservationsByOrderId(Long orderId) {
+        return reservationRepository.findByOrderId(orderId);
+    }
+
+    /**
+     * 获取今天需要处理的预订
+     */
+    public List<Reservation> getTodayReservations() {
+        return reservationRepository.findTodayReservations(LocalDate.now());
+    }
+
+    /**
+     * 获取即将到期的预订
+     */
+    public List<Reservation> getUpcomingReservations() {
+        LocalDate today = LocalDate.now();
+        LocalDate threeDaysLater = today.plusDays(3);
+
+        return reservationRepository.findByReservationDateBetweenAndStatus(
+                today, threeDaysLater, "已确认");
+    }
+
+    /**
+     * 发货预订订单
+     */
+    @Transactional
+    public void shipReservation(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        // 检查中文状态
+        if (!"已确认".equals(reservation.getStatus())) {
+            throw new RuntimeException("只能发货已确认的预订");
+        }
+
+        // 更新预订状态为中文
+        reservation.setStatus("已发货");
+        reservationRepository.save(reservation);
+
+        // 更新关联订单状态
+        if (reservation.getOrderId() != null) {
+            Order order = orderRepository.findById(reservation.getOrderId())
+                    .orElseThrow(() -> new RuntimeException("关联订单不存在"));
+            order.setStatus("已发货");
+            orderRepository.save(order);
+        }
+
+        logger.info("发货预订成功 - 预订ID: {}", reservationId);
+    }
+
+    /**
+     * 修改预订配送时间
+     */
+    @Transactional
+    public boolean updateReservationDeliveryTime(Long reservationId, String newDeliveryTime) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new RuntimeException("预订不存在"));
+
+        // 检查是否可以修改（只有待处理和已确认状态可以修改）
+        String status = reservation.getStatus();
+        if (!"待处理".equals(status) && !"已确认".equals(status)) {
+            throw new RuntimeException("预订已发货，无法修改配送时间");
+        }
+
+        // 解析新的配送时间
+        String[] parts = newDeliveryTime.split(" ");
+        if (parts.length < 2) {
+            throw new RuntimeException("配送时间格式错误，请使用'日期 时间'格式，如：2025-12-15 14:00-16:00");
+        }
+
+        String dateStr = parts[0];
+        String timeStr = parts[1];
+
+        try {
+            LocalDate newDate = LocalDate.parse(dateStr);
+            String newTime = timeStr;
+
+            // 检查是否在预订日期之前
+            LocalDate today = LocalDate.now();
+            if (newDate.isBefore(today)) {
+                throw new RuntimeException("不能预订过去的时间");
+            }
+
+            // 检查是否在当前时间之后（如果是今天）
+            if (newDate.equals(today)) {
+                LocalTime currentTime = LocalTime.now();
+                // 解析开始时间
+                String startTimeStr = timeStr.split("-")[0];
+                LocalTime startTime = LocalTime.parse(startTimeStr);
+
+                if (startTime.isBefore(currentTime)) {
+                    throw new RuntimeException("今天的配送时间必须在当前时间之后");
+                }
+            }
+
+            // 更新预订时间
+            reservation.setReservationDate(newDate);
+            reservation.setReservationTime(newTime);
+            reservation.setUpdatedTime(LocalDateTime.now());
+
+            // 更新备注中的配送时间信息
+            String currentNote = reservation.getNote();
+            String deliveryInfo = newDate + " " + newTime;
+
+            String newNote;
+            if (currentNote != null && currentNote.contains("|")) {
+                // 保留预订ID部分，更新配送时间部分
+                String[] noteParts = currentNote.split("\\|");
+                if (noteParts.length >= 2) {
+                    String reservationIdPart = noteParts[1].trim(); // 预订ID部分
+                    newNote = "预订订单 - " + deliveryInfo + " | " + reservationIdPart;
+                } else {
+                    newNote = "预订订单 - " + deliveryInfo + currentNote;
+                }
+            } else {
+                newNote = "预订订单 - " + deliveryInfo + (currentNote != null ? " | " + currentNote : "");
+            }
+
+            reservation.setNote(newNote);
+            reservationRepository.save(reservation);
+
+            // 同时更新关联订单的备注
+            if (reservation.getOrderId() != null) {
+                Order order = orderRepository.findById(reservation.getOrderId()).orElse(null);
+                if (order != null && order.getNote() != null) {
+                    String orderNote = order.getNote();
+                    if (orderNote.contains("预订订单 - ")) {
+                        String[] orderNoteParts = orderNote.split("预订订单 - ");
+                        if (orderNoteParts.length >= 2) {
+                            String remainingNote = orderNoteParts[1];
+                            String updatedOrderNote = "预订订单 - " + deliveryInfo;
+
+                            // 保留预订ID部分
+                            if (remainingNote.contains("预订ID:")) {
+                                String[] remainingParts = remainingNote.split("预订ID:");
+                                if (remainingParts.length >= 2) {
+                                    updatedOrderNote += " | 预订ID:" + remainingParts[1];
+                                }
+                            }
+
+                            order.setNote(updatedOrderNote);
+                            order.setDeliveryTime(deliveryInfo);
+                            order.setUpdatedTime(LocalDateTime.now());
+                            orderRepository.save(order);
+                        }
+                    }
+                }
+            }
+
+            logger.info("预订配送时间修改成功 - 预订ID: {}, 新时间: {}", reservationId, newDeliveryTime);
+            return true;
+
+        } catch (Exception e) {
+            logger.error("修改配送时间失败: {}", e.getMessage());
+            throw new RuntimeException("修改配送时间失败: " + e.getMessage());
+        }
     }
 }

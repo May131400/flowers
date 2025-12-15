@@ -11,17 +11,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseBody;
 
-import javax.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,23 +27,17 @@ public class OrderService {
 
     private static final Logger logger = LoggerFactory.getLogger(OrderService.class);
 
-    // 订单状态常量
-    private static final String STATUS_PENDING = "pending";
-    private static final String STATUS_PAID = "paid";
-    private static final String STATUS_SHIPPED = "shipped";
-    private static final String STATUS_RECEIVED = "received";
-    private static final String STATUS_COMPLETED = "completed";
-    private static final String STATUS_CANCELLED = "cancelled";
+    @Autowired
+    private ReservationService reservationService;
+
+    @Autowired
+    private CartService cartService;
 
     @Autowired
     private OrderRepository orderRepository;
 
     @Autowired
     private OrderItemRepository orderItemRepository;
-
-    @Autowired
-    private CartService cartService;
-
 
     @Autowired
     private FlowerRepository flowerRepository;
@@ -123,16 +113,22 @@ public class OrderService {
 
         switch (status.toLowerCase()) {
             case "pending":
+            case "待支付":
                 return "待支付";
             case "paid":
+            case "已支付":
                 return "已支付";
             case "shipped":
+            case "已发货":
                 return "已发货";
             case "received":
+            case "已收货":
                 return "已收货";
             case "completed":
+            case "已完成":
                 return "已完成";
             case "cancelled":
+            case "已取消":
                 return "已取消";
             default:
                 // 如果已经是中文状态，直接返回
@@ -145,22 +141,7 @@ public class OrderService {
         }
     }
 
-    // 验证状态转换是否有效
-    private boolean isValidStatusTransition(String currentStatus, String newStatus) {
-        Map<String, List<String>> validTransitions = new HashMap<>();
-
-        validTransitions.put(STATUS_PENDING, Arrays.asList(STATUS_PAID, STATUS_CANCELLED));
-        validTransitions.put(STATUS_PAID, Arrays.asList(STATUS_SHIPPED, STATUS_CANCELLED));
-        validTransitions.put(STATUS_SHIPPED, Arrays.asList(STATUS_RECEIVED, STATUS_CANCELLED));  // shipped -> received ✅
-        validTransitions.put(STATUS_RECEIVED, Arrays.asList(STATUS_COMPLETED));
-        validTransitions.put(STATUS_COMPLETED, Arrays.asList());
-        validTransitions.put(STATUS_CANCELLED, Arrays.asList());
-
-        List<String> allowedTransitions = validTransitions.getOrDefault(currentStatus, new ArrayList<>());
-        return allowedTransitions.contains(newStatus);
-    }
-
-    // 支付订单 -
+    // 支付订单
     @Transactional
     public void payOrder(Long orderId, String paymentMethod) {
         Order order = orderRepository.findById(orderId)
@@ -169,13 +150,16 @@ public class OrderService {
         logger.info("支付订单 - 订单ID: {}, 当前状态: {}, 预订单ID: {}",
                 orderId, order.getStatus(), order.getPreorderId());
 
-        // 检查订单状态是否可以支付
-        if (!STATUS_PENDING.equals(order.getStatus())) {
-            throw new RuntimeException("订单状态异常，无法支付。当前状态: " + order.getStatus());
-        }
-
         // 获取订单项
         List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+
+        // 添加详细日志
+        logger.info("===== 订单项详细信息 =====");
+        for (OrderItem item : orderItems) {
+            logger.info("商品ID: {}, 商品名: {}, 数量: {}",
+                    item.getFlowerId(), item.getFlowerName(), item.getQuantity());
+        }
+        logger.info("===== 共 {} 个商品 =====", orderItems.size());
 
         // 检查是否为预订订单
         boolean isReservationOrder = isReservationOrder(order);
@@ -189,17 +173,20 @@ public class OrderService {
                 Flower flower = flowerRepository.findById(item.getFlowerId())
                         .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
 
-                if (flower.getStock() < item.getQuantity()) {
-                    throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + flower.getStock() + "，需求数量: " + item.getQuantity());
+                // 修复：使用 long 类型比较
+                long stock = flower.getStock();
+                long quantity = item.getQuantity();
+                if (stock < quantity) {
+                    throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
                 }
 
-                long newStock = flower.getStock() - item.getQuantity();
+                long newStock = stock - quantity;
                 flower.setStock(newStock);
                 flowerRepository.save(flower);
 
                 logger.info("普通订单支付扣减库存 - 商品: {}, 原库存: {}, 购买数量: {}, 新库存: {}",
-                        flower.getName(), (flower.getStock() + item.getQuantity()),
-                        item.getQuantity(), newStock);
+                        flower.getName(), (flower.getStock() + quantity),
+                        quantity, newStock);
             }
         } else {
             // 预订订单：只检查库存是否足够，不重复扣减
@@ -207,18 +194,20 @@ public class OrderService {
                 Flower flower = flowerRepository.findById(item.getFlowerId())
                         .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
 
-                if (flower.getStock() < item.getQuantity()) {
-                    throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + flower.getStock() + "，需求数量: " + item.getQuantity());
+                long stock = flower.getStock();
+                long quantity = item.getQuantity();
+                if (stock < quantity) {
+                    throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
                 }
 
                 logger.info("预订订单支付库存检查 - 商品: {}, 当前库存: {}, 预订数量: {}, 库存充足",
-                        flower.getName(), flower.getStock(), item.getQuantity());
+                        flower.getName(), stock, quantity);
             }
 
             // 更新预订记录状态为已确认
             List<Reservation> reservations = reservationRepository.findByOrderId(orderId);
             for (Reservation reservation : reservations) {
-                reservation.setStatus("confirmed");
+                reservation.setStatus("已确认");
                 reservationRepository.save(reservation);
                 logger.info("更新预订记录状态为已确认 - 预订ID: {}, 订单ID: {}", reservation.getId(), orderId);
             }
@@ -233,98 +222,192 @@ public class OrderService {
         }
 
         // 更新订单状态和支付信息
-        order.setStatus(STATUS_PAID);
+        order.setStatus("已支付");
         order.setPaymentMethod(paymentMethod);
-        order.setPaymentStatus("paid");
+        order.setPaymentStatus("已支付");
         orderRepository.save(order);
 
         logger.info("订单支付成功 - 订单号: {}, 支付方式: {}, 订单类型: {}",
                 order.getOrderNumber(), paymentMethod, isReservationOrder ? "预订订单" : "普通订单");
     }
 
-    // 取消订单 - 用户端
+    /**
+     * 取消订单 - 统一方法，根据订单类型自动调用对应方法
+     */
     @Transactional
     public void cancelOrder(Long orderId, String cancelReason, String cancelledBy) {
+        logger.info("开始取消订单 - 订单ID: {}, 取消原因: {}, 取消人: {}", orderId, cancelReason, cancelledBy);
+
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("订单不存在"));
 
-        logger.info("开始取消订单 - 订单ID: {}, 当前状态: {}, 取消原因: {}, 取消人: {}",
-                orderId, order.getStatus(), cancelReason, cancelledBy);
+        logger.info("订单当前状态: {}, 支付状态: {}, 预订单ID: {}",
+                order.getStatus(), order.getPaymentStatus(), order.getPreorderId());
 
-        // 检查订单状态是否可以取消
-        boolean canCancel = STATUS_PENDING.equals(order.getStatus()) ||
-                STATUS_PAID.equals(order.getStatus()) ||
-                STATUS_SHIPPED.equals(order.getStatus());
+        // 检查是否已是取消状态
+        if ("已取消".equals(order.getStatus())) {
+            logger.info("订单已是取消状态");
+            return;
+        }
+
+        // 根据订单类型调用不同的取消方法
+        if (isReservationOrder(order)) {
+            cancelReservationOrder(orderId, cancelReason);
+        } else {
+            cancelRegularOrder(orderId, cancelReason);
+        }
+
+        logger.info("订单取消成功 - 订单ID: {}, 取消人: {}", orderId, cancelledBy);
+    }
+
+    /**
+     * 新增：专门处理预订订单的取消
+     */
+    @Transactional
+    public void cancelReservationOrder(Long orderId, String cancelReason) {
+        logger.info("开始取消预订订单 - 订单ID: {}, 原因: {}", orderId, cancelReason);
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+        // 验证是否为预订订单
+        if (!isReservationOrder(order)) {
+            throw new RuntimeException("这不是一个预订订单");
+        }
+
+        logger.info("预订订单详情 - 状态: {}, 预订单ID: {}, 备注: {}",
+                order.getStatus(), order.getPreorderId(), order.getNote());
+
+        // 检查预订记录状态
+        List<Reservation> reservations = getReservationsByOrderId(orderId);
+        if (reservations.isEmpty()) {
+            logger.info("没有找到预订记录，按普通订单处理");
+            cancelRegularOrder(orderId, cancelReason);
+            return;
+        }
+
+        // 检查所有预订记录是否都是pending状态
+        boolean canCancel = true;
+        for (Reservation reservation : reservations) {
+            logger.info("预订记录 {} 状态: {}", reservation.getId(), reservation.getStatus());
+
+            // 只有pending状态的预订可以取消
+            if (!"pending".equals(reservation.getStatus())) {
+                canCancel = false;
+                break;
+            }
+        }
 
         if (!canCancel) {
-            String errorMsg = String.format("订单无法取消，当前状态: %s。只有待支付、已支付或已发货的订单可以取消。", order.getStatus());
-            logger.error(errorMsg);
-            throw new RuntimeException(errorMsg);
+            throw new RuntimeException("预订已确认，无法取消");
         }
 
-        // 检查是否为预订订单
-        boolean isReservationOrder = isReservationOrder(order);
-        logger.info("订单类型检查 - 是否为预订订单: {}, 预订单ID: {}", isReservationOrder, order.getPreorderId());
-
-        // 恢复库存逻辑
-        if (STATUS_PAID.equals(order.getStatus())) {
-            // 已支付的订单取消，需要恢复库存
-            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
-            for (OrderItem item : orderItems) {
-                Flower flower = flowerRepository.findById(item.getFlowerId())
-                        .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
-
-                long originalStock = flower.getStock();
-                long newStock = originalStock + item.getQuantity();
-                flower.setStock(newStock);
-                flowerRepository.save(flower);
-
-                logger.info("取消订单恢复库存 - 商品: {}, 原库存: {}, 恢复数量: {}, 新库存: {}",
-                        flower.getName(), originalStock, item.getQuantity(), newStock);
-            }
-        } else if (isReservationOrder && STATUS_PENDING.equals(order.getStatus())) {
-            // 未支付的预订订单取消，恢复预订占用的库存
-            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
-            for (OrderItem item : orderItems) {
-                Flower flower = flowerRepository.findById(item.getFlowerId())
-                        .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
-
-                long originalStock = flower.getStock();
-                long newStock = originalStock + item.getQuantity();
-                flower.setStock(newStock);
-                flowerRepository.save(flower);
-
-                logger.info("取消预订订单恢复库存 - 商品: {}, 原库存: {}, 恢复数量: {}, 新库存: {}",
-                        flower.getName(), originalStock, item.getQuantity(), newStock);
-            }
+        // 检查订单状态是否可以取消
+        if (!"待支付".equals(order.getStatus()) && !"已支付".equals(order.getStatus()) && !"已发货".equals(order.getStatus())) {
+            throw new RuntimeException("预订订单当前状态无法取消。当前状态: " + order.getStatus() + "。只有待支付、已支付或已发货的预订订单可以取消。");
         }
 
-        // 更新预订记录状态为已取消
-        if (isReservationOrder) {
-            List<Reservation> reservations = reservationRepository.findByOrderId(orderId);
+        try {
+            // 更新订单状态
+            order.setStatus("已取消");
+            order.setCancelReason(cancelReason);
+            order.setCancelledBy("user");
+            order.setCancelledTime(LocalDateTime.now());
+            order.setUpdatedTime(LocalDateTime.now());
+
+            // 如果已支付，设置退款状态
+            if ("已支付".equals(order.getPaymentStatus())) {
+                order.setPaymentStatus("退款中");
+                logger.info("预订订单已支付，开始退款流程");
+            }
+
+            orderRepository.save(order);
+
+            // 更新所有预订记录状态为cancelled
             for (Reservation reservation : reservations) {
                 reservation.setStatus("cancelled");
                 reservationRepository.save(reservation);
-                logger.info("更新预订记录状态为已取消 - 预订ID: {}, 订单ID: {}", reservation.getId(), orderId);
+
+                // 恢复库存 - 修复类型转换问题
+                Flower flower = flowerRepository.findById(reservation.getFlowerId()).orElse(null);
+                if (flower != null) {
+                    long currentStock = flower.getStock();
+                    int reservationQuantity = reservation.getQuantity(); // int类型
+                    long newStock = currentStock + reservationQuantity; // 自动提升为long
+                    flower.setStock(newStock);
+                    flowerRepository.save(flower);
+                    logger.info("恢复预订订单库存 - 商品: {}, 数量: {}, 新库存: {}",
+                            reservation.getFlowerName(), reservationQuantity, newStock);
+                }
             }
+
+            logger.info("预订订单取消成功 - 订单ID: {}, 原状态: {}, 预订记录数: {}",
+                    orderId, order.getStatus(), reservations.size());
+
+        } catch (Exception e) {
+            logger.error("取消预订订单失败: {}", e.getMessage(), e);
+            throw new RuntimeException("取消预订订单失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 新增：专门处理普通订单的取消
+     */
+    @Transactional
+    public void cancelRegularOrder(Long orderId, String cancelReason) {
+        logger.info("开始取消普通订单 - 订单ID: {}, 原因: {}", orderId, cancelReason);
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+        logger.info("普通订单详情 - 状态: {}, 支付状态: {}",
+                order.getStatus(), order.getPaymentStatus());
+
+        // 检查订单状态是否可以取消
+        if (!"待支付".equals(order.getStatus()) && !"已支付".equals(order.getStatus()) && !"已发货".equals(order.getStatus())) {
+            throw new RuntimeException("订单无法取消，当前状态: " + order.getStatus() + "。只有待支付、已支付或已发货的订单可以取消。");
         }
 
-        // 关键修复：确保取消信息被正确保存
-        LocalDateTime now = LocalDateTime.now();
+        try {
+            // 更新订单状态
+            order.setStatus("已取消");
+            order.setCancelReason(cancelReason);
+            order.setCancelledBy("user");
+            order.setCancelledTime(LocalDateTime.now());
+            order.setUpdatedTime(LocalDateTime.now());
 
-        order.setStatus(STATUS_CANCELLED);
-        order.setPaymentStatus("refunded"); // 如果已支付，标记为已退款
-        order.setCancelReason(cancelReason); // 保存取消原因
-        order.setCancelledBy(cancelledBy);   // 保存取消人
-        order.setCancelledTime(now);         // 保存取消时间
-        order.setUpdatedTime(now);           // 更新时间
+            // 如果已支付，设置退款状态
+            if ("已支付".equals(order.getPaymentStatus())) {
+                order.setPaymentStatus("退款中");
+                logger.info("普通订单已支付，开始退款流程");
+            }
 
-        // 保存到数据库
-        Order savedOrder = orderRepository.save(order);
+            orderRepository.save(order);
 
-        logger.info("订单取消成功 - 订单ID: {}, 订单号: {}, 取消原因: {}, 取消人: {}, 取消时间: {}, 订单类型: {}",
-                orderId, savedOrder.getOrderNumber(), cancelReason, cancelledBy, now,
-                isReservationOrder ? "预订订单" : "普通订单");
+            // 恢复库存（如果是已支付的普通订单）
+            if ("已支付".equals(order.getPaymentStatus())) {
+                List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+                for (OrderItem item : orderItems) {
+                    Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
+                    if (flower != null) {
+                        long currentStock = flower.getStock();
+                        int itemQuantity = item.getQuantity(); // int类型
+                        long newStock = currentStock + itemQuantity; // 自动提升为long
+                        flower.setStock(newStock);
+                        flowerRepository.save(flower);
+                        logger.info("恢复普通订单库存 - 商品: {}, 数量: {}, 新库存: {}",
+                                item.getFlowerName(), itemQuantity, newStock);
+                    }
+                }
+            }
+
+            logger.info("普通订单取消成功 - 订单ID: {}, 原状态: {}",
+                    orderId, order.getStatus());
+
+        } catch (Exception e) {
+            logger.error("取消普通订单失败: {}", e.getMessage(), e);
+            throw new RuntimeException("取消普通订单失败: " + e.getMessage());
+        }
     }
 
     // 管理员取消订单
@@ -341,7 +424,17 @@ public class OrderService {
     // 用户取消订单
     @Transactional
     public void cancelOrderByUser(Long orderId, String cancelReason) {
-        cancelOrder(orderId, cancelReason, "user");
+        logger.info("用户取消订单 - 订单ID: {}, 原因: {}", orderId, cancelReason);
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+        // 根据订单类型调用不同的取消方法
+        if (isReservationOrder(order)) {
+            cancelReservationOrder(orderId, cancelReason);
+        } else {
+            cancelRegularOrder(orderId, cancelReason);
+        }
     }
 
     // 系统自动取消订单（超时未支付）
@@ -416,13 +509,13 @@ public class OrderService {
     }
 
     // 获取最近订单
-    public List<Object> getRecentOrders(Long userId, int limit) {
+    public List<Order> getRecentOrders(Long userId, int limit) {
         try {
             List<Order> orders = orderRepository.findByUserIdOrderByCreatedTimeDesc(userId);
             if (orders.size() > limit) {
                 orders = orders.subList(0, limit);
             }
-            return orders.stream().map(order -> (Object) order).collect(Collectors.toList());
+            return orders;
         } catch (Exception e) {
             logger.error("获取最近订单失败: {}", e.getMessage());
             return new ArrayList<>();
@@ -456,8 +549,10 @@ public class OrderService {
             Flower flower = flowerRepository.findById(item.getFlowerId())
                     .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
 
-            if (flower.getStock() < item.getQuantity()) {
-                throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + flower.getStock() + "，需求数量: " + item.getQuantity());
+            long stock = flower.getStock();
+            int quantity = item.getQuantity();
+            if (stock < quantity) {
+                throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
             }
         }
 
@@ -469,8 +564,8 @@ public class OrderService {
         order.setRecipientName(recipientName);
         order.setRecipientPhone(recipientPhone);
         order.setNote(note);
-        order.setStatus(STATUS_PENDING);
-        order.setPaymentStatus("unpaid");
+        order.setStatus("待支付");
+        order.setPaymentStatus("未支付");
         order.setPaymentMethod(null);
 
         // 处理预订订单
@@ -516,13 +611,15 @@ public class OrderService {
 
             // 预订订单在创建时扣减库存
             if (isReservationOrder) {
-                long newStock = flower.getStock() - cartItem.getQuantity();
+                long stock = flower.getStock();
+                int quantity = cartItem.getQuantity();
+                long newStock = stock - quantity;
                 flower.setStock(newStock);
                 flowerRepository.save(flower);
 
                 logger.info("预订订单创建扣减库存 - 商品: {}, 原库存: {}, 预订数量: {}, 新库存: {}",
-                        flower.getName(), (flower.getStock() + cartItem.getQuantity()),
-                        cartItem.getQuantity(), newStock);
+                        flower.getName(), (stock + quantity),
+                        quantity, newStock);
             }
 
             OrderItem orderItem = new OrderItem(
@@ -618,7 +715,7 @@ public class OrderService {
                 reservation.setFullAddress(order.getShippingAddress());
                 reservation.setReservationDate(reservationDate);
                 reservation.setReservationTime(reservationTime);
-                reservation.setStatus("pending");
+                reservation.setStatus("待处理");
 
                 // 生成预订ID并存储在备注中
                 String reservationId = "RES" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000));
@@ -674,15 +771,22 @@ public class OrderService {
     @Transactional
     public Order createDirectOrder(Long userId, Long flowerId, Integer quantity, String shippingAddress,
                                    String recipientName, String recipientPhone, String note, Boolean needPay) {
+
+        // 添加参数验证日志
+        logger.info("立即购买创建订单 - 用户ID: {}, 鲜花ID: {}, 数量: {}, 备注: {}",
+                userId, flowerId, quantity, note);
+
         Flower flower = flowerRepository.findById(flowerId)
                 .orElseThrow(() -> new RuntimeException("商品不存在"));
 
-        if (flower.getStock() < quantity) {
-            throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + flower.getStock() + "，需求数量: " + quantity);
+        long stock = flower.getStock();
+        int qty = quantity;
+        if (stock < qty) {
+            throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + qty);
         }
 
         boolean isReservationOrder = note != null && note.contains("预订订单");
-        logger.info("立即购买创建订单 - 用户ID: {}, 是否为预订订单: {}, 备注: {}", userId, isReservationOrder, note);
+        logger.info("是否为预订订单: {}", isReservationOrder);
 
         // 创建订单
         Order order = new Order();
@@ -692,8 +796,8 @@ public class OrderService {
         order.setRecipientName(recipientName);
         order.setRecipientPhone(recipientPhone);
         order.setNote(note);
-        order.setStatus(STATUS_PENDING);
-        order.setPaymentStatus("unpaid");
+        order.setStatus("待支付");
+        order.setPaymentStatus("未支付");
         order.setPaymentMethod(null);
 
         if (isReservationOrder) {
@@ -715,6 +819,22 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
+        // 创建订单项前，先清理可能存在的异常订单项
+        logger.info("检查订单项表是否存在异常数据...");
+        List<OrderItem> existingItems = orderItemRepository.findByOrderId(savedOrder.getId());
+        if (!existingItems.isEmpty()) {
+            logger.warn("⚠️ 发现异常：订单 {} 已经有 {} 个订单项，进行清理",
+                    savedOrder.getId(), existingItems.size());
+            for (OrderItem item : existingItems) {
+                logger.warn("  异常订单项 - ID: {}, 商品ID: {}, 商品名: {}",
+                        item.getId(), item.getFlowerId(), item.getFlowerName());
+            }
+            // 清理异常订单项
+            orderItemRepository.deleteByOrderId(savedOrder.getId());
+            logger.info("清理完成，重新创建订单项");
+        }
+
+        // 创建订单项（黑玫瑰）
         OrderItem orderItem = new OrderItem(
                 savedOrder.getId(),
                 flowerId,
@@ -725,27 +845,48 @@ public class OrderService {
         );
 
         if (isReservationOrder) {
-            long newStock = flower.getStock() - quantity;
+            long newStock = stock - quantity;
             flower.setStock(newStock);
             flowerRepository.save(flower);
 
             logger.info("立即购买预订订单扣减库存 - 商品: {}, 原库存: {}, 预订数量: {}, 新库存: {}",
-                    flower.getName(), (flower.getStock() + quantity), quantity, newStock);
+                    flower.getName(), (stock + quantity), quantity, newStock);
         }
 
         OrderItem savedOrderItem = orderItemRepository.save(orderItem);
         savedOrder.setOrderItems(Arrays.asList(savedOrderItem));
 
+        // 保存订单项后立即查询验证
+        List<OrderItem> savedItems = orderItemRepository.findByOrderId(savedOrder.getId());
+        logger.info("订单创建后验证 - 订单ID: {}, 订单项数量: {}",
+                savedOrder.getId(), savedItems.size());
+
+        if (savedItems.size() > 1) {
+            logger.error("❌ 严重错误：订单 {} 创建后发现有 {} 个订单项，应该只有1个！",
+                    savedOrder.getId(), savedItems.size());
+            for (OrderItem item : savedItems) {
+                logger.error("  订单项 - ID: {}, 商品ID: {}, 商品名: {}, 数量: {}",
+                        item.getId(), item.getFlowerId(), item.getFlowerName(), item.getQuantity());
+            }
+            throw new RuntimeException("订单创建异常：检测到多余订单项");
+        }
+
+        for (OrderItem item : savedItems) {
+            logger.info("  商品ID: {}, 商品名: {}, 数量: {}",
+                    item.getFlowerId(), item.getFlowerName(), item.getQuantity());
+        }
+
         if (isReservationOrder) {
-            createReservationRecords(savedOrder, Arrays.asList(
-                    new CartItem() {{
-                        setFlowerId(flowerId);
-                        setFlowerName(flower.getName());
-                        setQuantity(quantity);
-                        setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
-                        setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(quantity)));
-                    }}
-            ), note);
+            // 创建一个临时CartItem对象
+            CartItem tempCartItem = new CartItem() {{
+                setFlowerId(flowerId);
+                setFlowerName(flower.getName());
+                setQuantity(quantity);
+                setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+                setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(quantity)));
+            }};
+
+            createReservationRecords(savedOrder, Arrays.asList(tempCartItem), note);
         }
 
         return savedOrder;
@@ -768,12 +909,13 @@ public class OrderService {
                     totalCount = orderRepository.countReservationOrdersByUserId(userId);
                     break;
                 case "cancelled":
-                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, STATUS_CANCELLED, pageable);
-                    totalCount = orderRepository.countByUserIdAndStatus(userId, STATUS_CANCELLED);
+                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, "已取消", pageable);
+                    totalCount = orderRepository.countByUserIdAndStatus(userId, "已取消");
                     break;
                 default:
-                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, status, pageable);
-                    totalCount = orderRepository.countByUserIdAndStatus(userId, status);
+                    String chineseStatus = convertToChineseStatus(status);
+                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, chineseStatus, pageable);
+                    totalCount = orderRepository.countByUserIdAndStatus(userId, chineseStatus);
                     break;
             }
         } else {
@@ -803,12 +945,12 @@ public class OrderService {
         Map<String, Long> stats = new HashMap<>();
 
         stats.put("total", orderRepository.countByUserId(userId));
-        stats.put("pending", orderRepository.countByUserIdAndStatus(userId, STATUS_PENDING));
-        stats.put("paid", orderRepository.countByUserIdAndStatus(userId, STATUS_PAID));
-        stats.put("shipped", orderRepository.countByUserIdAndStatus(userId, STATUS_SHIPPED));
-        stats.put("received", orderRepository.countByUserIdAndStatus(userId, STATUS_RECEIVED));
-        stats.put("completed", orderRepository.countByUserIdAndStatus(userId, STATUS_COMPLETED));
-        stats.put("cancelled", orderRepository.countByUserIdAndStatus(userId, STATUS_CANCELLED));
+        stats.put("pending", orderRepository.countByUserIdAndStatus(userId, "待支付"));
+        stats.put("paid", orderRepository.countByUserIdAndStatus(userId, "已支付"));
+        stats.put("shipped", orderRepository.countByUserIdAndStatus(userId, "已发货"));
+        stats.put("received", orderRepository.countByUserIdAndStatus(userId, "已收货"));
+        stats.put("completed", orderRepository.countByUserIdAndStatus(userId, "已完成"));
+        stats.put("cancelled", orderRepository.countByUserIdAndStatus(userId, "已取消"));
         stats.put("reserved", orderRepository.countReservationOrdersByUserId(userId));
 
         return stats;
@@ -871,12 +1013,212 @@ public class OrderService {
         return orderValidationService.canReviewOrder(order);
     }
 
-    public boolean isReservationOrder(Order order) {
-        return orderValidationService.isReservationOrder(order);
+    /**
+     * 检查预订订单是否可以确认收货 - 修复兼容性
+     */
+    public boolean canConfirmReservationOrder(Order order) {
+        if (!isReservationOrder(order)) {
+            return false;
+        }
+
+        // 1. 检查订单状态是否为"已发货"
+        if (!"已发货".equals(order.getStatus())) {
+            logger.info("订单 {} 状态不是已发货，无法确认收货", order.getId());
+            return false;
+        }
+
+        // 2. 检查预订记录
+        List<Reservation> reservations = reservationService.getReservationsByOrderId(order.getId());
+        if (reservations.isEmpty()) {
+            logger.info("订单 {} 没有预订记录", order.getId());
+            return false;
+        }
+
+        // 3. 检查预订记录状态（中英文状态兼容）
+        Reservation reservation = reservations.get(0);
+        String reservationStatus = reservation.getStatus();
+
+        // ✅ 修复：兼容中英文状态
+        boolean isShipped = "已发货".equals(reservationStatus) || "shipped".equals(reservationStatus);
+        if (!isShipped) {
+            logger.info("订单 {} 关联的预订记录状态不是已发货: {}", order.getId(), reservationStatus);
+            return false;
+        }
+
+        // 4. 检查配送时间是否已到达
+        LocalDate reservationDate = reservation.getReservationDate();
+        String reservationTime = reservation.getReservationTime();
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime deliveryEndTime = parseDeliveryEndTime(reservationDate, reservationTime);
+
+        boolean canConfirm = now.isAfter(deliveryEndTime);
+        logger.info("订单 {} 预订时间检查: 现在={}, 配送结束时间={}, 可以确认收货={}",
+                order.getId(), now, deliveryEndTime, canConfirm);
+
+        return canConfirm;
     }
 
-    public boolean canConfirmReservationOrder(Order order) {
-        return orderValidationService.canConfirmReservationOrder(order);
+    /**
+     * 修复订单状态同步方法 - 支持中英文状态
+     */
+    @Transactional
+    public void syncOrderStatusFromReservation(Long orderId) {
+        try {
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+            if (!isReservationOrder(order)) {
+                logger.info("订单 {} 不是预订订单，无需同步", orderId);
+                return;
+            }
+
+            // 检查订单当前状态
+            String currentStatus = order.getStatus();
+            if ("已收货".equals(currentStatus) || "已完成".equals(currentStatus)) {
+                logger.info("订单 {} 当前状态为 {}，已确认收货，无需同步", orderId, currentStatus);
+                return;
+            }
+
+            // 获取预订记录
+            List<Reservation> reservations = reservationService.getReservationsByOrderId(orderId);
+            if (reservations.isEmpty()) {
+                logger.info("订单 {} 没有预订记录", orderId);
+                return;
+            }
+
+            // ✅ 修复：检查预订记录状态（中英文兼容）
+            boolean hasShippedReservation = reservations.stream()
+                    .anyMatch(res -> "已发货".equals(res.getStatus()) || "shipped".equals(res.getStatus()));
+
+            // ✅ 修复：检查预订记录是否已确认（中英文兼容）
+            boolean hasConfirmedReservation = reservations.stream()
+                    .anyMatch(res -> "已确认".equals(res.getStatus()) || "confirmed".equals(res.getStatus()));
+
+            // 如果预订记录已发货，但订单状态是"已支付"，则同步更新
+            if (hasShippedReservation && "已支付".equals(order.getStatus())) {
+                String oldStatus = order.getStatus();
+                order.setStatus("已发货");
+                order.setUpdatedTime(LocalDateTime.now());
+                orderRepository.save(order);
+
+                logger.info("✅ 已同步订单状态：订单ID {} 从 {} 更新为 已发货",
+                        orderId, oldStatus);
+            } else if (hasConfirmedReservation && !hasShippedReservation) {
+                logger.info("预订记录已确认但未发货，订单 {} 保持已支付状态", orderId);
+            } else {
+                logger.info("订单状态无需同步 - 订单ID: {}, 当前状态: {}, 预订记录状态: {}",
+                        orderId, order.getStatus(), reservations.get(0).getStatus());
+            }
+
+        } catch (Exception e) {
+            logger.error("同步订单状态失败: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 解析配送结束时间
+     */
+    private LocalDateTime parseDeliveryEndTime(LocalDate reservationDate, String reservationTime) {
+        try {
+            // 处理各种时间格式
+            if (reservationTime == null || reservationTime.trim().isEmpty()) {
+                // 默认返回预订日期的23:59
+                return LocalDateTime.of(reservationDate, LocalTime.of(23, 59));
+            }
+
+            String timeStr = reservationTime.trim();
+
+            // 处理格式如 "11:00-13:00" 或 "2025-12-13 11:00-13:00"
+            if (timeStr.contains("-")) {
+                String[] parts = timeStr.split("-");
+
+                // 如果包含空格，可能是"日期 时间-时间"格式
+                if (timeStr.contains(" ")) {
+                    String[] dateTimeParts = timeStr.split(" ");
+                    if (dateTimeParts.length >= 2) {
+                        String timePart = dateTimeParts[1];
+                        String[] timeParts = timePart.split("-");
+                        if (timeParts.length == 2) {
+                            String endTimeStr = timeParts[1].trim();
+                            return parseTimeString(reservationDate, endTimeStr);
+                        }
+                    }
+                } else if (parts.length == 2) {
+                    // 纯时间格式 "11:00-13:00"
+                    String endTimeStr = parts[1].trim();
+                    return parseTimeString(reservationDate, endTimeStr);
+                }
+            }
+
+            // 尝试直接解析时间
+            return parseTimeString(reservationDate, timeStr);
+
+        } catch (Exception e) {
+            logger.error("解析配送时间失败: {}, 错误: {}", reservationTime, e.getMessage());
+            // 默认返回预订日期的23:59
+            return LocalDateTime.of(reservationDate, LocalTime.of(23, 59));
+        }
+    }
+
+    /**
+     * 解析时间字符串为LocalDateTime
+     */
+    private LocalDateTime parseTimeString(LocalDate date, String timeStr) {
+        try {
+            // 去除可能的日期部分
+            String cleanTime = timeStr;
+            if (cleanTime.contains(" ")) {
+                String[] parts = cleanTime.split(" ");
+                cleanTime = parts[parts.length - 1]; // 取最后一个部分
+            }
+
+            // 支持多种时间格式
+            DateTimeFormatter[] formatters = {
+                    DateTimeFormatter.ofPattern("HH:mm"),
+                    DateTimeFormatter.ofPattern("HH:mm:ss"),
+                    DateTimeFormatter.ofPattern("H:mm"),
+                    DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+            };
+
+            for (DateTimeFormatter formatter : formatters) {
+                try {
+                    LocalTime time = LocalTime.parse(cleanTime, formatter);
+                    return LocalDateTime.of(date, time);
+                } catch (Exception e) {
+                    // 继续尝试下一个格式
+                }
+            }
+
+            // 如果都无法解析，尝试处理常见的特殊格式
+            if (cleanTime.matches("\\d{1,2}")) {
+                // 只有小时，没有分钟
+                int hour = Integer.parseInt(cleanTime);
+                return LocalDateTime.of(date, LocalTime.of(hour, 0));
+            }
+
+        } catch (Exception e) {
+            logger.error("解析时间字符串失败: {}", timeStr, e);
+        }
+
+        // 默认返回指定日期的23:59
+        return LocalDateTime.of(date, LocalTime.of(23, 59));
+    }
+
+    /**
+     * 检查订单是否为预订订单
+     */
+    public boolean isReservationOrder(Order order) {
+        return order.getNote() != null && order.getNote().contains("预订订单");
+    }
+
+    /**
+     * 取消订单（旧方法，兼容性）- 使用默认取消原因
+     */
+    @Deprecated
+    public void cancelOrder(Long orderId) {
+        logger.warn("使用旧的cancelOrder方法，请使用cancelOrderByUser或cancelReservationOrder");
+        cancelOrderByUser(orderId, "用户取消");
     }
 
     /**
@@ -904,7 +1246,7 @@ public class OrderService {
                 orderId, order.getStatus(), order.getPreorderId());
 
         // 检查订单状态是否可以确认收货
-        if (!STATUS_SHIPPED.equals(order.getStatus())) {
+        if (!"已发货".equals(order.getStatus())) {
             throw new RuntimeException("只有已发货的订单可以确认收货。当前状态: " + order.getStatus());
         }
 
@@ -916,7 +1258,7 @@ public class OrderService {
         }
 
         // 更新订单状态为已收货
-        order.setStatus(STATUS_RECEIVED);
+        order.setStatus("已收货");
         order.setReceivedTime(LocalDateTime.now());  // 设置收货时间
         order.setUpdatedTime(LocalDateTime.now());
 
@@ -934,8 +1276,8 @@ public class OrderService {
 
         try {
             Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.ASC, "createdTime"));
-            List<Order> orders = orderRepository.findByStatusWithPagination(STATUS_PAID, pageable);
-            long totalCount = orderRepository.countByStatus(STATUS_PAID);
+            List<Order> orders = orderRepository.findByStatusWithPagination("已支付", pageable);
+            long totalCount = orderRepository.countByStatus("已支付");
 
             int totalPages = (int) Math.ceil((double) totalCount / size);
 
@@ -1061,15 +1403,15 @@ public class OrderService {
             stats.setTodayOrders(orderRepository.countTodayOrders());
 
             // 待处理订单数 = 已支付的订单数（等待发货）
-            stats.setPendingOrders(orderRepository.countByStatus(STATUS_PAID));
+            stats.setPendingOrders(orderRepository.countByStatus("已支付"));
 
             // 统计各状态订单数
-            stats.setPendingPaymentOrders(orderRepository.countByStatus(STATUS_PENDING));
-            stats.setPaidOrders(orderRepository.countByStatus(STATUS_PAID));
-            stats.setShippedOrders(orderRepository.countByStatus(STATUS_SHIPPED));
-            stats.setReceivedOrders(orderRepository.countByStatus(STATUS_RECEIVED));
-            stats.setCompletedOrders(orderRepository.countByStatus(STATUS_COMPLETED));
-            stats.setCancelledOrders(orderRepository.countByStatus(STATUS_CANCELLED));
+            stats.setPendingPaymentOrders(orderRepository.countByStatus("待支付"));
+            stats.setPaidOrders(orderRepository.countByStatus("已支付"));
+            stats.setShippedOrders(orderRepository.countByStatus("已发货"));
+            stats.setReceivedOrders(orderRepository.countByStatus("已收货"));
+            stats.setCompletedOrders(orderRepository.countByStatus("已完成"));
+            stats.setCancelledOrders(orderRepository.countByStatus("已取消"));
 
             // 预订订单数
             stats.setReservationOrders(orderRepository.countByNoteContaining("预订订单"));
@@ -1120,16 +1462,14 @@ public class OrderService {
         dto.setRecipientName(order.getRecipientName());
         dto.setRecipientPhone(order.getRecipientPhone());
         dto.setNote(order.getNote());
+        dto.setCancelReason(order.getCancelReason());
+        dto.setCancelledBy(order.getCancelledBy());
+        dto.setCancelledTime(order.getCancelledTime());
         dto.setDeliveryTime(order.getDeliveryTime());
         dto.setCreatedTime(order.getCreatedTime());
         dto.setUpdatedTime(order.getUpdatedTime());
         dto.setShippingNumber(order.getShippingNumber());
         dto.setShippingCompany(order.getShippingCompany());
-
-        // 设置取消相关字段
-        dto.setCancelReason(order.getCancelReason());
-        dto.setCancelledBy(order.getCancelledBy());
-        dto.setCancelledTime(order.getCancelledTime());
 
         // 转换订单项
         List<OrderItemDTO> itemDTOs = order.getOrderItems().stream()
@@ -1160,6 +1500,7 @@ public class OrderService {
                                           String startDate, String endDate) {
         try {
             Map<String, Object> result = getAllOrdersWithPagination(status, keyword, 1, Integer.MAX_VALUE);
+            @SuppressWarnings("unchecked")
             List<Order> allOrders = (List<Order>) result.get("orders");
 
             // 日期筛选
@@ -1308,15 +1649,6 @@ public class OrderService {
     }
 
     /**
-     * 取消订单（简化版本，使用默认的取消原因）
-     */
-    @Transactional
-    public void cancelOrder(Long orderId) {
-        // 调用已有的cancelOrder方法，提供默认的取消原因和取消人
-        cancelOrder(orderId, "用户取消", "user");
-    }
-
-    /**
      * 获取按时间范围的订单统计
      */
     public OrderStatsDTO getOrderStatsByRange(String type, String range) {
@@ -1365,7 +1697,7 @@ public class OrderService {
                     if (startTime != null) {
                         stats.setPendingOrders(orderRepository.countPaidOrdersByDateRange(startTime, now));
                     } else {
-                        stats.setPendingOrders(orderRepository.countByStatus(STATUS_PAID));
+                        stats.setPendingOrders(orderRepository.countByStatus("已支付"));
                     }
                     break;
 
@@ -1383,7 +1715,7 @@ public class OrderService {
                     // 默认返回总统计
                     stats.setTotalOrders(orderRepository.count());
                     stats.setTodayOrders(orderRepository.countTodayOrders());
-                    stats.setPendingOrders(orderRepository.countByStatus(STATUS_PAID));
+                    stats.setPendingOrders(orderRepository.countByStatus("已支付"));
                     Double revenue = orderRepository.sumTotalRevenue();
                     stats.setTotalRevenue(revenue != null ? revenue : 0.0);
             }
@@ -1405,17 +1737,17 @@ public class OrderService {
      */
     public String getStatusFlowDescription(String status) {
         switch (status) {
-            case STATUS_PENDING:
+            case "待支付":
                 return "待支付 → 等待用户完成支付";
-            case STATUS_PAID:
+            case "已支付":
                 return "已支付 → 等待商家发货";
-            case STATUS_SHIPPED:
+            case "已发货":
                 return "已发货 → 用户确认收货后可完成订单";
-            case STATUS_RECEIVED:
+            case "已收货":
                 return "已收货 → 用户可以评价商品";
-            case STATUS_COMPLETED:
+            case "已完成":
                 return "已完成 → 订单流程结束";
-            case STATUS_CANCELLED:
+            case "已取消":
                 return "已取消 → 订单已取消";
             default:
                 return "未知状态";
@@ -1427,10 +1759,10 @@ public class OrderService {
      */
     public String getNextStatus(String currentStatus) {
         Map<String, String> nextStatusMap = new HashMap<>();
-        nextStatusMap.put(STATUS_PENDING, STATUS_PAID);
-        nextStatusMap.put(STATUS_PAID, STATUS_SHIPPED);
-        nextStatusMap.put(STATUS_SHIPPED, STATUS_RECEIVED);
-        nextStatusMap.put(STATUS_RECEIVED, STATUS_COMPLETED);
+        nextStatusMap.put("待支付", "已支付");
+        nextStatusMap.put("已支付", "已发货");
+        nextStatusMap.put("已发货", "已收货");
+        nextStatusMap.put("已收货", "已完成");
 
         return nextStatusMap.get(currentStatus);
     }
@@ -1445,13 +1777,13 @@ public class OrderService {
         String status = order.getStatus();
 
         // 默认按钮状态
-        actionStatus.put("canPay", isOwner && STATUS_PENDING.equals(status));
+        actionStatus.put("canPay", isOwner && "待支付".equals(status));
         actionStatus.put("canCancel", isOwner &&
-                (STATUS_PENDING.equals(status) || STATUS_PAID.equals(status) || STATUS_SHIPPED.equals(status)));
-        actionStatus.put("canConfirmReceipt", isOwner && STATUS_SHIPPED.equals(status));
-        actionStatus.put("canReview", isOwner && STATUS_RECEIVED.equals(status));
-        actionStatus.put("canReorder", STATUS_COMPLETED.equals(status) || STATUS_CANCELLED.equals(status));
-        actionStatus.put("canDelete", STATUS_CANCELLED.equals(status));
+                ("待支付".equals(status) || "已支付".equals(status) || "已发货".equals(status)));
+        actionStatus.put("canConfirmReceipt", isOwner && "已发货".equals(status));
+        actionStatus.put("canReview", isOwner && "已收货".equals(status));
+        actionStatus.put("canReorder", "已完成".equals(status) || "已取消".equals(status));
+        actionStatus.put("canDelete", "已取消".equals(status));
 
         return actionStatus;
     }
@@ -1468,12 +1800,12 @@ public class OrderService {
                 orderId, order.getStatus(), order.getPreorderId());
 
         // 检查订单状态是否可以发货
-        if (!STATUS_PAID.equals(order.getStatus())) {
+        if (!"已支付".equals(order.getStatus())) {
             throw new RuntimeException("只有已支付的订单可以发货。当前状态: " + order.getStatus());
         }
 
         // 设置发货信息
-        order.setStatus(STATUS_SHIPPED);
+        order.setStatus("已发货");
         order.setShippingCompany(shippingCompany);
         order.setShippingNumber(shippingNumber);
         order.setShippedTime(LocalDateTime.now());  // 设置发货时间
@@ -1497,7 +1829,7 @@ public class OrderService {
                 orderId, order.getStatus(), order.getPreorderId());
 
         // 检查订单状态是否可以确认收货
-        if (!STATUS_SHIPPED.equals(order.getStatus())) {
+        if (!"已发货".equals(order.getStatus())) {
             throw new RuntimeException("只有已发货的订单可以确认收货。当前状态: " + order.getStatus());
         }
 
@@ -1509,7 +1841,7 @@ public class OrderService {
         }
 
         // 更新订单状态为已收货
-        order.setStatus(STATUS_RECEIVED);
+        order.setStatus("已收货");
         order.setReceivedTime(LocalDateTime.now());  // 设置收货时间
         order.setUpdatedTime(LocalDateTime.now());
 
@@ -1530,17 +1862,18 @@ public class OrderService {
         logger.info("完成订单 - 订单ID: {}, 当前状态: {}", orderId, order.getStatus());
 
         // 检查订单状态是否可以完成
-        if (!STATUS_RECEIVED.equals(order.getStatus())) {
+        if (!"已收货".equals(order.getStatus())) {
             throw new RuntimeException("只有已收货的订单可以完成。当前状态: " + order.getStatus());
         }
 
         // 更新订单状态为已完成
-        order.setStatus(STATUS_COMPLETED);
+        order.setStatus("已完成");
         order.setUpdatedTime(LocalDateTime.now());
 
         orderRepository.save(order);
 
         logger.info("订单完成 - 订单ID: {}, 订单号: {}", orderId, order.getOrderNumber());
     }
+
 
 }

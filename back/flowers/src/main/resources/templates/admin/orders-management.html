@@ -52,7 +52,6 @@
             </h4>
         </div>
         <div class="admin-navbar-right">
-            <!-- 操作按钮 -->
             <div class="d-flex align-items-center gap-2">
                 <a href="/flower/list" class="admin-btn-outline">
                     <i class="fas fa-store me-1"></i>前往店铺
@@ -66,7 +65,6 @@
 
     <!-- 统计信息 -->
     <div class="row mt-4">
-        <!-- 统计卡片头部已通过JavaScript动态生成 -->
         <div class="col-md-3">
             <div class="card stat-card">
                 <div class="card-body">
@@ -180,53 +178,27 @@
                                 <div class="col-12">
                                     <label for="searchFilter" class="form-label">搜索</label>
                                     <div class="input-group">
-                                        <input type="text" class="form-control" id="searchFilter" placeholder="订单号或用户名...">
+                                        <input type="text" class="form-control" id="searchFilter" placeholder="订单号、收货人或电话...">
                                         <button class="btn btn-outline-primary" type="button" id="searchBtn">
                                             <i class="fas fa-search"></i>
                                         </button>
                                     </div>
                                 </div>
-                                <div class="col-6">
+                                <div class="col-12">
                                     <label for="statusFilter" class="form-label">订单状态</label>
                                     <select class="form-select" id="statusFilter">
-                                        <option value="">所有状态</option>
-                                        <option value="pending">待支付</option>
-                                        <option value="paid">已支付</option>
-                                        <option value="shipped">已发货</option>
-                                        <option value="received">已收货</option>
-                                        <option value="completed">已完成</option>
-                                        <option value="cancelled">已取消</option>
-                                    </select>
-                                </div>
-                                <div class="col-6">
-                                    <label for="orderTypeFilter" class="form-label">订单类型</label>
-                                    <select class="form-select" id="orderTypeFilter">
-                                        <option value="">所有类型</option>
-                                        <option value="normal">普通订单</option>
-                                        <option value="reservation">预订订单</option>
+                                        <option value="">全部状态</option>
+                                        <option value="待支付">待支付</option>
+                                        <option value="已支付">已支付</option>
+                                        <option value="已发货">已发货</option>
+                                        <option value="已收货">已收货</option>
+                                        <option value="已完成">已完成</option>
+                                        <option value="已取消">已取消</option>
+                                        <option value="已评价">已评价</option>
                                     </select>
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label mb-2">时间范围</label>
-                                    <div class="btn-group btn-group-sm w-100 time-range-group" role="group">
-                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeToday" value="today">
-                                        <label class="btn btn-outline-primary" for="timeRangeToday">今天</label>
-
-                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeYesterday" value="yesterday">
-                                        <label class="btn btn-outline-primary" for="timeRangeYesterday">昨天</label>
-
-                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeWeek" value="week" checked>
-                                        <label class="btn btn-outline-primary" for="timeRangeWeek">本周</label>
-
-                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeMonth" value="month">
-                                        <label class="btn btn-outline-primary" for="timeRangeMonth">本月</label>
-
-                                        <input type="radio" class="btn-check" name="timeRange" id="timeRangeYear" value="year">
-                                        <label class="btn btn-outline-primary" for="timeRangeYear">本年</label>
-                                    </div>
-                                </div>
-                                <div class="col-12">
-                                    <label for="dateRange" class="form-label">自定义时间</label>
+                                    <label class="form-label">自定义时间</label>
                                     <div class="input-group">
                                         <input type="date" class="form-control" id="startDate" placeholder="开始日期">
                                         <span class="input-group-text">至</span>
@@ -589,24 +561,43 @@
     </div>
 </div>
 
-<!-- 删除订单确认模态框 -->
+<!-- 删除订单确认模态框（纯前端删除） -->
 <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="deleteConfirmModalLabel">删除订单</h5>
+                <h5 class="modal-title" id="deleteConfirmModalLabel">
+                    <i class="fas fa-trash-alt me-2"></i>删除订单
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>确定要永久删除订单 <strong id="deleteOrderNumber"></strong> 吗？</p>
-                <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    <strong>警告：</strong>此操作不可撤销！订单及其所有数据将被永久删除，包括订单项和支付记录。
+                <div class="text-center mb-3">
+                    <i class="fas fa-trash-alt fa-3x text-danger mb-3"></i>
+                    <h5>确认删除订单</h5>
+                    <p class="text-muted">
+                        订单 <strong id="deleteOrderNumber"></strong> 将从当前页面删除
+                    </p>
+                </div>
+
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>注意：</strong>
+                    <ul class="mb-0 mt-2 small">
+                        <li>此操作仅在前端页面隐藏该订单</li>
+                        <li>不会影响后台数据库和统计数据</li>
+                        <li>刷新页面后订单会重新显示</li>
+                        <li>如需永久删除请联系数据库管理员</li>
+                    </ul>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">确认删除</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>取消
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+                    <i class="fas fa-trash-alt me-1"></i>确认删除
+                </button>
             </div>
         </div>
     </div>

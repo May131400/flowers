@@ -15,6 +15,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import javax.servlet.http.HttpSession;
 import java.util.*;
@@ -86,13 +87,12 @@ public class ReviewController {
      * 提交评价
      */
     @PostMapping("/submit")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> submitReview(
+    public String submitReview(
             @ModelAttribute ReviewRequest request,
-            @RequestParam(value = "images", required = false) List<MultipartFile> images,
-            HttpSession session) {
+            @RequestParam(value = "reviewImages", required = false) MultipartFile[] images,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
 
-        Map<String, Object> response = new HashMap<>();
         User user = (User) session.getAttribute("user");
 
         try {
@@ -102,101 +102,65 @@ public class ReviewController {
                     request.getItems() != null ? request.getItems().size() : 0);
 
             if (user == null) {
-                response.put("success", false);
-                response.put("message", "请先登录");
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+                redirectAttributes.addFlashAttribute("error", "请先登录");
+                return "redirect:/login";
             }
 
-            // ★★★★ 查看订单状态 ★★★★
-            try {
-                Order order = orderService.getOrderById(request.getOrderId());
-                logger.info("订单 {} 当前状态: {}, 用户ID: {}, 当前用户ID: {}",
-                        order.getId(), order.getStatus(),
-                        order.getUserId(), user.getId());
-            } catch (Exception e) {
-                logger.warn("获取订单信息失败: {}", e.getMessage());
-            }
-
-            // 验证请求数据
+            // 验证必要参数
             if (request.getOrderId() == null) {
-                response.put("success", false);
-                response.put("message", "订单ID不能为空");
-                return ResponseEntity.badRequest().body(response);
+                redirectAttributes.addFlashAttribute("error", "订单ID不能为空");
+                return "redirect:/order/detail/" + (request.getOrderId() != null ? request.getOrderId() : "");
             }
 
             if (request.getItems() == null || request.getItems().isEmpty()) {
-                response.put("success", false);
-                response.put("message", "至少需要评价一个商品");
-                return ResponseEntity.badRequest().body(response);
+                redirectAttributes.addFlashAttribute("error", "至少需要评价一个商品");
+                return "redirect:/order/detail/" + request.getOrderId();
             }
 
-            // 检查是否已经评价过
-            boolean hasReviewed = reviewService.hasUserReviewedOrder(user.getId(), request.getOrderId());
-            if (hasReviewed) {
-                response.put("success", false);
-                response.put("message", "您已经评价过该订单，无法重复评价");
-                return ResponseEntity.badRequest().body(response);
-            }
-
-            // 处理图片上传
-            List<String> imageUrls = new ArrayList<>();
-            if (images != null && !images.isEmpty()) {
+            // ★★★★ 修复：正确处理图片上传
+            if (images != null && images.length > 0) {
                 try {
-                    imageUrls = reviewService.uploadReviewImages(images);
-                    logger.info("图片上传成功，获取到 {} 个图片URL", imageUrls.size());
-                } catch (Exception e) {
-                    logger.warn("图片上传失败: {}", e.getMessage());
-                    // 图片上传失败不影响评价提交，继续处理
-                }
-            }
+                    List<String> imageUrls = reviewService.uploadReviewImages(Arrays.asList(images));
+                    logger.info("图片上传成功，获取到 {} 个图片URL: {}", imageUrls.size(), imageUrls);
 
-            // 为所有评价项分配相同的图片
-            if (!imageUrls.isEmpty() && request.getItems() != null && !request.getItems().isEmpty()) {
-                for (ReviewRequest.ReviewItem item : request.getItems()) {
-                    // 检查图片是否重复
-                    if (item.getImages() == null) {
-                        item.setImages(new ArrayList<>());
-                    }
-                    for (String imageUrl : imageUrls) {
-                        if (!item.getImages().contains(imageUrl)) {
-                            item.getImages().add(imageUrl);
+                    // ★★★★ 修复：将图片URL添加到每个评价项
+                    for (ReviewRequest.ReviewItem item : request.getItems()) {
+                        if (item.getImages() == null) {
+                            item.setImages(new ArrayList<>());
                         }
+                        // 每个商品使用相同的图片（或者你可以根据需求调整）
+                        item.getImages().addAll(imageUrls);
+                        logger.info("为商品 {} 添加 {} 张图片", item.getFlowerName(), imageUrls.size());
                     }
+                } catch (Exception e) {
+                    logger.error("图片上传失败", e);
+                    // 图片上传失败时，可以不阻止评价提交，只是不包含图片
+                    redirectAttributes.addFlashAttribute("warning", "图片上传失败，但评价已提交");
                 }
-                logger.info("将 {} 张图片分配给所有 {} 个商品",
-                        imageUrls.size(), request.getItems().size());
+            } else {
+                logger.info("没有上传图片");
             }
 
             // 提交评价
             reviewService.submitReview(user.getId(), request);
 
-            response.put("success", true);
-            response.put("message", "评价提交成功");
-            response.put("orderId", request.getOrderId());
+            // 添加成功消息
+            redirectAttributes.addFlashAttribute("success", "评价提交成功！");
 
             logger.info("评价提交成功 - 用户: {}, 订单ID: {}", user.getUsername(), request.getOrderId());
 
-            return ResponseEntity.ok(response);
+            // 重定向回订单详情页面
+            return "redirect:/order/detail/" + request.getOrderId();
 
         } catch (RuntimeException e) {
-            // 捕获业务异常，返回友好的错误信息
-            logger.warn("评价提交业务异常 - 用户: {}, 订单ID: {}, 错误: {}",
-                    user != null ? user.getUsername() : "unknown",
-                    request != null ? request.getOrderId() : "unknown",
-                    e.getMessage());
+            logger.error("评价提交业务异常", e);
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/order/detail/" + request.getOrderId();
 
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
-            logger.error("提交评价失败 - 用户: {}, 订单ID: {}, 错误: {}",
-                    user != null ? user.getUsername() : "unknown",
-                    request != null ? request.getOrderId() : "unknown",
-                    e.getMessage(), e);
-
-            response.put("success", false);
-            response.put("message", "评价提交失败，请稍后重试");
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            logger.error("提交评价失败", e);
+            redirectAttributes.addFlashAttribute("error", "评价提交失败，请稍后重试");
+            return "redirect:/order/detail/" + request.getOrderId();
         }
     }
 
