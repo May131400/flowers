@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -21,10 +22,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
     // 删除方法
     void deleteByUserIdAndFlowerId(Long userId, Long flowerId);
-
-    @Modifying
-    @Query("DELETE FROM CartItem c WHERE c.userId = :userId AND c.flowerId IN :flowerIds")
-    void deleteByUserIdAndFlowerIdIn(@Param("userId") Long userId, @Param("flowerIds") List<Long> flowerIds);
 
     // 统计方法
     @Query("SELECT COALESCE(SUM(c.quantity), 0) FROM CartItem c WHERE c.userId = :userId")
@@ -46,4 +43,17 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     @Modifying
     @Query("DELETE FROM CartItem c WHERE c.userId = :userId")
     void deleteByUserId(@Param("userId") Long userId);
+
+
+    // 根据用户ID和商品ID列表查询
+    @Query("SELECT c FROM CartItem c WHERE c.userId = :userId AND c.flowerId IN :flowerIds")
+    List<CartItem> findByUserIdAndFlowerIdIn(@Param("userId") Long userId, @Param("flowerIds") List<Long> flowerIds);
+
+    // 批量删除
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM CartItem c WHERE c.userId = :userId AND c.flowerId IN :flowerIds")
+    int deleteByUserIdAndFlowerIdIn(@Param("userId") Long userId, @Param("flowerIds") List<Long> flowerIds);
+
 }

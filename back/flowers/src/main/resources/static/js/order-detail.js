@@ -463,56 +463,8 @@ function checkConfirmReceiptButton() {
  * 确认收货
  */
 function confirmReceipt(orderId) {
-    console.log('确认收货函数被调用，订单ID:', orderId);
-
-    // 验证orderId
-    if (!orderId || isNaN(orderId) || orderId <= 0) {
-        showErrorMessage('订单ID无效');
-        return;
-    }
-
-    // 简化确认对话框
-    if (!confirm('确定已经收到商品了吗？')) {
-        return;
-    }
-
-    // 显示加载状态
-    const confirmBtn = document.querySelector(`#confirmReceiptBtn, .confirm-receipt-btn[data-order-id="${orderId}"]`);
-    if (confirmBtn) {
-        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
-        confirmBtn.disabled = true;
-    }
-
-    // 发送请求
-    fetch('/order/complete', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({orderId: orderId})
-    })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // 显示简单成功消息并立即刷新
-                showSimpleSuccessMessage('确认收货成功！');
-                setTimeout(() => location.reload(), 500);
-            } else {
-                showErrorMessage(data.message || '确认收货失败');
-                // 恢复按钮状态
-                if (confirmBtn) {
-                    confirmBtn.innerHTML = '<i class="fas fa-check me-2"></i>确认收货';
-                    confirmBtn.disabled = false;
-                }
-            }
-        })
-        .catch(error => {
-            console.error('确认收货请求失败:', error);
-            showErrorMessage('操作失败: ' + error.message);
-            // 恢复按钮状态
-            if (confirmBtn) {
-                confirmBtn.innerHTML = '<i class="fas fa-check me-2"></i>确认收货';
-                confirmBtn.disabled = false;
-            }
-        });
+    console.log('confirmReceipt 函数被调用，订单ID:', orderId);
+    completeOrder(orderId);
 }
 
 /**
@@ -1498,18 +1450,17 @@ function setupConfirmReceiptButton() {
         const orderId = confirmReceiptBtn.dataset.orderId;
         console.log('设置确认收货按钮事件，订单ID:', orderId);
 
-        // 移除任何现有的事件监听器
-        const newBtn = confirmReceiptBtn.cloneNode(true);
-        confirmReceiptBtn.parentNode.replaceChild(newBtn, confirmReceiptBtn);
+        // 移除任何现有的 onclick 属性
+        confirmReceiptBtn.removeAttribute('onclick');
 
         // 添加新的事件监听器
-        newBtn.addEventListener('click', function (e) {
+        confirmReceiptBtn.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            confirmReceipt(orderId);
+            completeOrder(orderId);
         });
 
-        console.log('测试：可在控制台输入 confirmReceipt(' + orderId + ') 测试功能');
+        console.log('测试：可在控制台输入 completeOrder(' + orderId + ') 测试功能');
     }
 }
 
@@ -1594,7 +1545,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     console.log('🔄 页面加载完成，开始初始化支付功能...');
 
     // 初始化支付按钮（异步）
@@ -1647,7 +1598,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-document.addEventListener('DOMContentLoaded', async function() {
+document.addEventListener('DOMContentLoaded', async function () {
     console.log('💰 初始化支付功能...');
 
     // 1. 加载支付设置
@@ -1782,7 +1733,7 @@ async function initPayButton() {
                 return;
             }
 
-            button.addEventListener('click', async function(e) {
+            button.addEventListener('click', async function (e) {
                 e.preventDefault();
                 e.stopPropagation();
 
@@ -2684,7 +2635,7 @@ async function checkPaymentMethodsAvailability() {
 }
 
 // 页面加载时检查支付方式
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     console.log('🔄 页面加载完成，检查支付方式...');
 
     // 延迟检查，确保其他元素已加载
@@ -2724,7 +2675,7 @@ function initPayButtons() {
 
     payButtons.forEach(btn => {
         const orderId = btn.getAttribute('data-order-id');
-        btn.onclick = function(e) {
+        btn.onclick = function (e) {
             e.preventDefault();
             handlePaymentClick(orderId);
         };
@@ -2809,10 +2760,10 @@ function closePaymentModal() {
 // 生成支付选项HTML
 function generatePaymentOptionsHtml() {
     const options = [
-        { id: 'wechatPay', name: '微信支付', icon: 'fab fa-weixin', color: 'success' },
-        { id: 'alipay', name: '支付宝', icon: 'fab fa-alipay', color: 'primary' },
-        { id: 'bankCard', name: '银行卡', icon: 'fas fa-credit-card', color: 'info' },
-        { id: 'cod', name: '货到付款', icon: 'fas fa-money-bill-wave', color: 'warning' }
+        {id: 'wechatPay', name: '微信支付', icon: 'fab fa-weixin', color: 'success'},
+        {id: 'alipay', name: '支付宝', icon: 'fab fa-alipay', color: 'primary'},
+        {id: 'bankCard', name: '银行卡', icon: 'fas fa-credit-card', color: 'info'},
+        {id: 'cod', name: '货到付款', icon: 'fas fa-money-bill-wave', color: 'warning'}
     ];
 
     let html = '<div class="payment-options">';
@@ -2887,7 +2838,7 @@ async function executePayment(orderId, paymentMethod) {
         // 发送支付请求
         const response = await fetch('/order/pay', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                 orderId: orderId,
                 paymentMethod: paymentMethod
@@ -2948,5 +2899,71 @@ function showMessage(message, type) {
     setTimeout(() => {
         if (msgDiv.parentNode) msgDiv.remove();
     }, 5000);
+}
+
+function completeOrder(orderId) {
+    console.log('completeOrder 函数被调用，订单ID:', orderId);
+
+    if (!orderId || isNaN(orderId) || orderId <= 0) {
+        showErrorMessage('订单ID无效');
+        return;
+    }
+
+    if (!confirm('确认收到商品了吗？确认后将无法撤销。')) {
+        return;
+    }
+
+    // 显示加载状态
+    const confirmBtn = document.querySelector(`#confirmReceiptBtn, .confirm-receipt-btn[data-order-id="${orderId}"]`);
+    if (confirmBtn) {
+        const originalText = confirmBtn.innerHTML;
+        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
+        confirmBtn.disabled = true;
+    }
+
+    // 发送确认收货请求（与 order-list 页面相同的接口）
+    fetch('/order/complete', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({orderId: orderId})
+    })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('网络响应错误');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                // 显示简单成功消息
+                const message = data.message || '确认收货成功！订单状态已更新为已完成。';
+                alert(message);
+
+                // ✅ 重要：刷新页面以显示新的按钮状态
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                const errorMsg = data.message || '确认收货失败';
+                alert(errorMsg);
+                // 恢复按钮状态
+                if (confirmBtn) {
+                    confirmBtn.innerHTML = originalText;
+                    confirmBtn.disabled = false;
+                }
+            }
+        })
+        .catch(error => {
+            console.error('确认收货请求失败:', error);
+            alert('操作失败: ' + error.message);
+            // 恢复按钮状态
+            if (confirmBtn) {
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+            }
+        });
 }
 

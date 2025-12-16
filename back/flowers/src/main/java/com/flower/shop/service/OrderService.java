@@ -7,6 +7,7 @@ import com.flower.shop.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -37,10 +38,10 @@ public class OrderService {
     private static final String STATUS_CANCELLED = "已取消";
 
     // 预订状态
-    private static final String RESERVATION_PENDING = "pending";
+    private static final String RESERVATION_PENDING = "待支付";
     private static final String RESERVATION_CONFIRMED = "已确认";
     private static final String RESERVATION_SHIPPED = "已发货";
-    private static final String RESERVATION_CANCELLED = "cancelled";
+    private static final String RESERVATION_CANCELLED = "已取消";
 
     @Autowired
     private ReservationService reservationService;
@@ -59,8 +60,6 @@ public class OrderService {
     private FlowerRepository flowerRepository;
     @Autowired
     private UserRepository userRepository;
-    @Autowired
-    private  SystemSettingRepository systemSettingRepository;
 
     @Autowired
     private ReservationRepository reservationRepository;
@@ -101,11 +100,10 @@ public class OrderService {
     // 获取最近订单
     public List<Order> getRecentOrders(Long userId, int limit) {
         try {
-            List<Order> orders = orderRepository.findByUserIdOrderByCreatedTimeDesc(userId);
-            if (orders.size() > limit) {
-                orders = orders.subList(0, limit);
-            }
-            return orders;
+            // ✅ 使用正确的方法名
+            Pageable pageable = PageRequest.of(0, limit, Sort.by(Sort.Order.desc("createdTime")));
+            Page<Order> orderPage = orderRepository.findByUserId(userId, pageable);
+            return orderPage.getContent();
         } catch (Exception e) {
             logger.error("获取最近订单失败: {}", e.getMessage());
             return new ArrayList<>();
@@ -380,7 +378,6 @@ public class OrderService {
     private void validateReservationsForCancellation(List<Reservation> reservations) {
         for (Reservation reservation : reservations) {
             logger.info("预订记录 {} 状态: {}", reservation.getId(), reservation.getStatus());
-            // 只有pending状态的预订可以取消
             if (!RESERVATION_PENDING.equals(reservation.getStatus())) {
                 throw new RuntimeException("预订已确认，无法取消");
             }
@@ -890,41 +887,65 @@ public class OrderService {
     public Map<String, Object> getUserOrdersWithPagination(Long userId, String status, int page, int size) {
         Map<String, Object> result = new HashMap<>();
 
-        List<Order> orders;
-        long totalCount;
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdTime"));
+        try {
+            Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Order.desc("createdTime")));
+            Page<Order> orderPage;
 
-        if (status != null && !status.isEmpty()) {
-            switch (status) {
-                case "reserved":
-                    orders = orderRepository.findReservationOrdersByUserIdWithPagination(userId, pageable);
-                    totalCount = orderRepository.countReservationOrdersByUserId(userId);
-                    break;
-                case "cancelled":
-                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, STATUS_CANCELLED, pageable);
-                    totalCount = orderRepository.countByUserIdAndStatus(userId, STATUS_CANCELLED);
-                    break;
-                default:
-                    String chineseStatus = convertToChineseStatus(status);
-                    orders = orderRepository.findByUserIdAndStatusWithPagination(userId, chineseStatus, pageable);
-                    totalCount = orderRepository.countByUserIdAndStatus(userId, chineseStatus);
-                    break;
+            if (status == null || status.isEmpty() || "all".equals(status)) {
+                // ✅ 使用新的分页方法
+                orderPage = orderRepository.findByUserId(userId, pageable);
+            } else if ("completed".equals(status)) {
+                // ✅ 使用状态列表分页方法
+                orderPage = orderRepository.findByUserIdAndStatusIn(userId,
+                        Arrays.asList("已完成", "已评价"), pageable);
+            } else {
+                // ✅ 使用状态分页方法
+                String chineseStatus = mapStatusToChinese(status);
+                orderPage = orderRepository.findByUserIdAndStatus(userId, chineseStatus, pageable);
             }
-        } else {
-            orders = orderRepository.findByUserIdWithPagination(userId, pageable);
-            totalCount = orderRepository.countByUserId(userId);
+
+            List<Order> orders = orderPage.getContent();
+
+            // 为每个订单加载订单项
+            for (Order order : orders) {
+                List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
+                order.setOrderItems(items);
+            }
+
+            result.put("orders", orders);
+            result.put("totalCount", orderPage.getTotalElements());
+            result.put("totalPages", orderPage.getTotalPages());
+            result.put("currentPage", page);
+            result.put("pageSize", size);
+
+            logger.info("获取用户 {} 订单列表 - 状态: {}, 页码: {}, 大小: {}, 总数: {}",
+                    userId, status, page, size, orderPage.getTotalElements());
+
+        } catch (Exception e) {
+            logger.error("获取用户订单列表失败: {}", e.getMessage(), e);
+            result.put("orders", new ArrayList<>());
+            result.put("totalCount", 0L);
+            result.put("totalPages", 0);
+            result.put("currentPage", page);
+            result.put("pageSize", size);
         }
 
-        // 为每个订单加载订单项
-        loadOrderItems(orders);
-
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-
-        result.put("orders", orders);
-        result.put("totalCount", totalCount);
-        result.put("totalPages", totalPages);
-
         return result;
+    }
+
+    /**
+     * 映射前端状态到中文状态
+     */
+    private String mapStatusToChinese(String status) {
+        switch (status.toLowerCase()) {
+            case "pending": return "待支付";
+            case "paid": return "已支付";
+            case "shipped": return "已发货";
+            case "received": return "已收货";
+            case "completed": return "已完成";
+            case "cancelled": return "已取消";
+            default: return status;
+        }
     }
 
     private void loadOrderItems(List<Order> orders) {
@@ -1327,14 +1348,14 @@ public class OrderService {
             }
         }
 
-        // 更新订单状态为已收货
-        order.setStatus(STATUS_RECEIVED);
-        order.setReceivedTime(LocalDateTime.now());  // 设置收货时间
+        // ✅ 关键修改：确认收货后直接标记为已完成（不再是已收货）
+        order.setStatus(STATUS_COMPLETED);  // 改为已完成
+        order.setReceivedTime(LocalDateTime.now());
         order.setUpdatedTime(LocalDateTime.now());
 
         orderRepository.save(order);
 
-        logger.info("确认收货成功 - 订单ID: {}, 订单号: {}, 收货时间: {}",
+        logger.info("✅ 确认收货成功 - 订单ID: {}, 订单号: {}, 新状态: 已完成, 收货时间: {}",
                 orderId, order.getOrderNumber(), order.getReceivedTime());
     }
 
@@ -1360,15 +1381,61 @@ public class OrderService {
             }
         }
 
-        // 更新订单状态为已收货
-        order.setStatus(STATUS_RECEIVED);
-        order.setReceivedTime(LocalDateTime.now());  // 设置收货时间
+        // ✅ 关键修改：确认收货后直接标记为已完成
+        order.setStatus(STATUS_COMPLETED);  // 改为已完成
+        order.setReceivedTime(LocalDateTime.now());
         order.setUpdatedTime(LocalDateTime.now());
 
         orderRepository.save(order);
 
-        logger.info("确认收货成功 - 订单ID: {}, 订单号: {}, 收货时间: {}",
+        logger.info("✅ 确认收货成功 - 订单ID: {}, 订单号: {}, 新状态: 已完成, 收货时间: {}",
                 orderId, order.getOrderNumber(), order.getReceivedTime());
+    }
+
+    // ==================== 评价相关 ====================
+
+    /**
+     * 提交评价
+     */
+    @Transactional
+    public void submitReview(Long userId, ReviewRequest request) {
+        try {
+            Long orderId = request.getOrderId();
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+            // 验证订单属于该用户
+            if (!order.getUserId().equals(userId)) {
+                throw new RuntimeException("无权评价此订单");
+            }
+
+            // ✅ 关键：验证订单是否可以评价（必须是已收货或已完成的订单）
+            boolean canReview = STATUS_RECEIVED.equals(order.getStatus()) ||
+                    STATUS_COMPLETED.equals(order.getStatus());
+            if (!canReview) {
+                throw new RuntimeException("只有已收货或已完成的订单可以评价");
+            }
+
+            // 检查是否已经评价过
+            if (Boolean.TRUE.equals(order.getHasReviewed())) {
+                throw new RuntimeException("订单已评价");
+            }
+
+            // 调用原有的评价创建逻辑
+            // reviewService.createReview(userId, request);
+
+            // ✅ 关键：只更新评价标记，不改变状态
+            order.setHasReviewed(true);
+            order.setUpdatedTime(LocalDateTime.now());
+            orderRepository.save(order);
+
+            logger.info("✅ 订单评价完成 - 订单ID: {}, 状态保持为: {}, 已评价: {}",
+                    orderId, order.getStatus(), order.getHasReviewed());
+
+        } catch (Exception e) {
+            logger.error("提交评价失败: {}", e.getMessage(), e);
+            throw new RuntimeException("评价失败: " + e.getMessage());
+        }
     }
 
     // ==================== 订单删除 ====================
@@ -1853,29 +1920,6 @@ public class OrderService {
     }
 
     /**
-     * 完成订单
-     */
-    @Transactional
-    public void completeOrder(Long orderId) {
-        Order order = getOrderById(orderId);
-
-        logger.info("完成订单 - 订单ID: {}, 当前状态: {}", orderId, order.getStatus());
-
-        // 检查订单状态是否可以完成
-        if (!STATUS_RECEIVED.equals(order.getStatus())) {
-            throw new RuntimeException("只有已收货的订单可以完成。当前状态: " + order.getStatus());
-        }
-
-        // 更新订单状态为已完成
-        order.setStatus(STATUS_COMPLETED);
-        order.setUpdatedTime(LocalDateTime.now());
-
-        orderRepository.save(order);
-
-        logger.info("订单完成 - 订单ID: {}, 订单号: {}", orderId, order.getOrderNumber());
-    }
-
-    /**
      * 清理预订单的异常订单项 - 防止数据污染
      */
     @Transactional
@@ -2024,14 +2068,47 @@ public class OrderService {
     public Map<String, Long> getUserOrderStats(Long userId) {
         Map<String, Long> stats = new HashMap<>();
 
-        stats.put("total", orderRepository.countByUserId(userId));
-        stats.put("pending", orderRepository.countByUserIdAndStatus(userId, STATUS_PENDING));
-        stats.put("paid", orderRepository.countByUserIdAndStatus(userId, STATUS_PAID));
-        stats.put("shipped", orderRepository.countByUserIdAndStatus(userId, STATUS_SHIPPED));
-        stats.put("received", orderRepository.countByUserIdAndStatus(userId, STATUS_RECEIVED));
-        stats.put("completed", orderRepository.countByUserIdAndStatus(userId, STATUS_COMPLETED));
-        stats.put("cancelled", orderRepository.countByUserIdAndStatus(userId, STATUS_CANCELLED));
-        stats.put("reserved", orderRepository.countReservationOrdersByUserId(userId));
+        try {
+            // 总订单数
+            Long total = orderRepository.countByUserId(userId);
+            stats.put("total", total != null ? total : 0L);
+
+            // ✅ 使用专门的统计方法
+            stats.put("pending", orderRepository.countPendingByUserId(userId) != null ? orderRepository.countPendingByUserId(userId) : 0L);
+            stats.put("paid", orderRepository.countPaidByUserId(userId) != null ? orderRepository.countPaidByUserId(userId) : 0L);
+            stats.put("shipped", orderRepository.countShippedByUserId(userId) != null ? orderRepository.countShippedByUserId(userId) : 0L);
+            stats.put("received", orderRepository.countReceivedByUserId(userId) != null ? orderRepository.countReceivedByUserId(userId) : 0L);
+
+            // ✅ 已完成（包含已评价）
+            Long completed = orderRepository.countCompletedByUserId(userId) != null ? orderRepository.countCompletedByUserId(userId) : 0L;
+            Long reviewed = orderRepository.countReviewedByUserId(userId) != null ? orderRepository.countReviewedByUserId(userId) : 0L;
+            stats.put("completed", completed + reviewed);
+            stats.put("reviewed", reviewed); // 单独统计已评价
+
+            stats.put("cancelled", orderRepository.countCancelledByUserId(userId) != null ? orderRepository.countCancelledByUserId(userId) : 0L);
+
+            // 预订订单
+            Long reserved = orderRepository.countByUserIdAndNoteContaining(userId, "预订订单");
+            stats.put("reserved", reserved != null ? reserved : 0L);
+
+            logger.info("📊 用户 {} 订单统计 - 总订单: {}, 待支付: {}, 已支付: {}, 已发货: {}, 已收货: {}, 已完成: {} (含已评价 {}), 已取消: {}, 预订: {}",
+                    userId, stats.get("total"), stats.get("pending"), stats.get("paid"),
+                    stats.get("shipped"), stats.get("received"), stats.get("completed"),
+                    stats.get("reviewed"), stats.get("cancelled"), stats.get("reserved"));
+
+        } catch (Exception e) {
+            logger.error("获取订单统计失败: {}", e.getMessage(), e);
+            // 返回默认值
+            stats.put("total", 0L);
+            stats.put("pending", 0L);
+            stats.put("paid", 0L);
+            stats.put("shipped", 0L);
+            stats.put("received", 0L);
+            stats.put("completed", 0L);
+            stats.put("reviewed", 0L);
+            stats.put("cancelled", 0L);
+            stats.put("reserved", 0L);
+        }
 
         return stats;
     }

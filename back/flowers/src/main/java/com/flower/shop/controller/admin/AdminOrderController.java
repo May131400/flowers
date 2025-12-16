@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,11 +30,10 @@ public class AdminOrderController {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminOrderController.class);
 
-    // 订单状态常量
+    // 订单状态常量 - 移除了RECEIVED状态
     private static final String STATUS_PENDING = "pending";
     private static final String STATUS_PAID = "paid";
     private static final String STATUS_SHIPPED = "shipped";
-    private static final String STATUS_RECEIVED = "received";
     private static final String STATUS_COMPLETED = "completed";
     private static final String STATUS_CANCELLED = "cancelled";
 
@@ -196,7 +194,6 @@ public class AdminOrderController {
         }
     }
 
-
     /**
      * 批量发货（多个订单）
      */
@@ -267,7 +264,7 @@ public class AdminOrderController {
     }
 
     /**
-     * 确认收货
+     * 确认收货 - 现在确认收货后直接变为"已完成"状态
      */
     @PostMapping("/{orderId}/receive")
     @ResponseBody
@@ -283,13 +280,14 @@ public class AdminOrderController {
         }
 
         try {
+            // 确认收货，直接变为已完成状态
             orderService.confirmReceipt(orderId);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("message", "订单确认收货成功");
+            response.put("message", "订单确认收货成功，订单状态已更新为已完成");
 
-            logger.info("管理员 {} 确认收货，订单ID: {}",
+            logger.info("管理员 {} 确认收货，订单ID: {}，订单状态直接变为已完成",
                     getCurrentAdmin(session).getUsername(), orderId);
 
             return ResponseEntity.ok(response);
@@ -298,42 +296,6 @@ public class AdminOrderController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", "确认收货失败: " + e.getMessage());
-            return ResponseEntity.badRequest().body(response);
-        }
-    }
-
-    /**
-     * 完成订单
-     */
-    @PostMapping("/{orderId}/complete")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> completeOrder(
-            @PathVariable Long orderId,
-            HttpSession session) {
-
-        if (!checkAdminPermission(session)) {
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", "无权限操作");
-            return ResponseEntity.status(403).body(response);
-        }
-
-        try {
-            orderService.completeOrder(orderId);
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "订单完成成功");
-
-            logger.info("管理员 {} 完成订单，订单ID: {}",
-                    getCurrentAdmin(session).getUsername(), orderId);
-
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("完成订单失败", e);
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", "完成订单失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -826,5 +788,4 @@ public class AdminOrderController {
     private String generateTrackingNumber() {
         return "EX" + System.currentTimeMillis() + String.format("%04d", new Random().nextInt(10000));
     }
-
 }

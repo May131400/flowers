@@ -2,7 +2,9 @@ package com.flower.shop.controller;
 
 import com.flower.shop.dto.CartRequest;
 import com.flower.shop.entity.CartItem;
+import com.flower.shop.entity.Flower;
 import com.flower.shop.entity.User;
+import com.flower.shop.repository.FlowerRepository;
 import com.flower.shop.service.CartService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -11,9 +13,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpSession;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/cart")

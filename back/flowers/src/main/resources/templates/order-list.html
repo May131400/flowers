@@ -287,7 +287,7 @@
                                             </button>
                                         </th:block>
 
-                                        <th:block th:if="${order.status == '已完成' or order.status == '已取消'}">
+                                        <th:block th:if="${order.status == '已完成' or order.status == '已评价' or order.status == '已取消'}">
                                             <button class="btn btn-outline-primary btn-sm me-2"
                                                     th:onclick="|reorder(${order.id})|">
                                                 <i class="fas fa-redo me-1"></i>再来一单
@@ -325,7 +325,7 @@
                                             </button>
                                         </th:block>
 
-                                        <th:block th:if="${order.status == '已完成' or order.status == '已取消'}">
+                                        <th:block th:if="${order.status == '已完成'  or order.status == '已评价'  or order.status == '已取消'}">
                                             <button class="btn btn-outline-primary btn-sm me-2"
                                                     th:onclick="|reorder(${order.id})|">
                                                 <i class="fas fa-redo me-1"></i>再来一单

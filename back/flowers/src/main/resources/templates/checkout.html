@@ -611,7 +611,7 @@
                             }
                         } else {
                             // 不需要支付（取消支付或货到付款），直接跳转
-                            showMessage('订单创建成功！您可以在订单列表中查看订单', 'success');
+                            showMessage('已取消支付！您可以在订单列表中查看订单', 'success');
                             setTimeout(() => {
                                 window.location.href = '/order/detail/' + orderId;
                             }, 2000);

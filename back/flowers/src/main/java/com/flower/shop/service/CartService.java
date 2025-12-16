@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -174,5 +175,52 @@ public class CartService {
             this.selectedTotalAmount = selectedTotalAmount;
         }
 
+    }
+
+
+    // 根据商品ID列表获取购物车商品
+    public List<CartItem> getCartItemsByFlowerIds(Long userId, List<Long> flowerIds) {
+        List<CartItem> cartItems = cartItemRepository.findByUserIdAndFlowerIdIn(userId, flowerIds);
+
+        // 填充鲜花信息
+        return cartItems.stream().map(cartItem -> {
+            Flower flower = flowerRepository.findById(cartItem.getFlowerId()).orElse(null);
+            if (flower != null) {
+                cartItem.setFlowerName(flower.getName());
+                cartItem.setImageUrl(flower.getImageUrl());
+                cartItem.setCategory(flower.getCategoryName());
+                cartItem.setStock(flower.getStock());
+            }
+            return cartItem;
+        }).collect(Collectors.toList());
+    }
+
+    // 检查库存
+    public boolean checkStock(List<Long> flowerIds) {
+        for (Long flowerId : flowerIds) {
+            Flower flower = flowerRepository.findById(flowerId).orElse(null);
+            if (flower == null || flower.getStock() <= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 获取指定商品的购物车项
+    public CartItem getCartItemByFlowerId(Long userId, Long flowerId) {
+        Optional<CartItem> cartItemOpt = cartItemRepository.findByUserIdAndFlowerId(userId, flowerId);
+        if (cartItemOpt.isPresent()) {
+            CartItem cartItem = cartItemOpt.get();
+            // 填充鲜花信息
+            Flower flower = flowerRepository.findById(flowerId).orElse(null);
+            if (flower != null) {
+                cartItem.setFlowerName(flower.getName());
+                cartItem.setImageUrl(flower.getImageUrl());
+                cartItem.setCategory(flower.getCategoryName());
+                cartItem.setStock(flower.getStock());
+            }
+            return cartItem;
+        }
+        return null;
     }
 }

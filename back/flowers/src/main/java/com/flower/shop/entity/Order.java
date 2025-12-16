@@ -58,6 +58,9 @@ public class Order {
 
     private String note;
 
+    @Column(name = "has_reviewed")
+    private Boolean hasReviewed = false;
+
     // 取消相关字段
     @Column(name = "cancel_reason")
     @JsonProperty("cancelReason")

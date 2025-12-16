@@ -1,6 +1,7 @@
 package com.flower.shop.repository;
 
 import com.flower.shop.entity.Order;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -235,5 +236,90 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      */
     @Query("SELECT COUNT(o) FROM Order o WHERE o.status = :status")
     Long countByStatus(@Param("status") String status);
+
+    // 按状态统计
+    Long countByUserIdAndStatusIn(Long userId, List<String> statuses);
+
+    List<Order> findByStatus(String status);
+
+    /**
+     * 根据用户ID分页查询订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId ORDER BY o.createdTime DESC")
+    Page<Order> findByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    /**
+     * 根据用户ID和状态分页查询订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status = :status ORDER BY o.createdTime DESC")
+    Page<Order> findByUserIdAndStatus(@Param("userId") Long userId,
+                                      @Param("status") String status,
+                                      Pageable pageable);
+
+    /**
+     * 根据用户ID和状态列表分页查询订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status IN :statuses ORDER BY o.createdTime DESC")
+    Page<Order> findByUserIdAndStatusIn(@Param("userId") Long userId,
+                                        @Param("statuses") List<String> statuses,
+                                        Pageable pageable);
+
+    /**
+     * 根据用户ID和备注内容查询订单数量
+     */
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.note LIKE %:keyword%")
+    Long countByUserIdAndNoteContaining(@Param("userId") Long userId,
+                                        @Param("keyword") String keyword);
+
+    /**
+     * 根据用户ID查询所有订单（不分页）- 改名为 findAllByUserId
+     */
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId ORDER BY o.createdTime DESC")
+    List<Order> findAllByUserId(@Param("userId") Long userId);
+
+    /**
+     * 根据用户ID和状态查询所有订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status = :status ORDER BY o.createdTime DESC")
+    List<Order> findAllByUserIdAndStatus(@Param("userId") Long userId,
+                                         @Param("status") String status);
+
+    // ==================== 其他可能缺失的方法 ====================
+
+    /**
+     * 分页查询所有订单
+     */
+    @Query("SELECT o FROM Order o ORDER BY o.createdTime DESC")
+    Page<Order> findAll(Pageable pageable);
+
+    /**
+     * 根据状态分页查询所有订单
+     */
+    @Query("SELECT o FROM Order o WHERE o.status = :status ORDER BY o.createdTime DESC")
+    Page<Order> findByStatus(@Param("status") String status, Pageable pageable);
+
+    /**
+     * 根据用户ID统计各种状态的订单数量
+     */
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '待支付'")
+    Long countPendingByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已支付'")
+    Long countPaidByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已发货'")
+    Long countShippedByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已收货'")
+    Long countReceivedByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已完成'")
+    Long countCompletedByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已评价'")
+    Long countReviewedByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已取消'")
+    Long countCancelledByUserId(@Param("userId") Long userId);
 
 }

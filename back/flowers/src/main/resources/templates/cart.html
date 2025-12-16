@@ -131,18 +131,6 @@
 
 <script>
 
-    function proceedToCheckout() {
-        // 检查是否有选中的商品
-        const selectedItems = getSelectedCartItems(); // 您的购物车选中逻辑
-        if (selectedItems.length === 0) {
-            showMessage('请选择要购买的商品', 'error');
-            return;
-        }
-
-        // 跳转到结算页面
-        window.location.href = '/order/checkout?type=cart';
-    }
-
     // 全选/取消全选
     document.querySelectorAll('#selectAllTop').forEach(checkbox => {
         checkbox.addEventListener('change', function() {
@@ -194,7 +182,7 @@
         updateItemQuantity(parseInt(input.getAttribute('data-flower-id')), quantity);
     }
 
-    // 更新商品数量 - 修改后的版本，不刷新页面
+    // 更新商品数量
     function updateItemQuantity(flowerId, quantity) {
         fetch('/cart/update', {
             method: 'POST',
@@ -262,7 +250,7 @@
         updateCartSummary();
     }
 
-    // 更新购物车摘要 - 增强版
+    // 更新购物车摘要
     function updateCartSummary() {
         const selectedItems = Array.from(document.querySelectorAll('.item-checkbox:checked'));
         const selectedCount = selectedItems.length;
@@ -304,7 +292,7 @@
         }
     }
 
-    // 删除商品 - 修改后的版本，不刷新页面
+    // 删除商品
     function removeItem(flowerId) {
         if (!confirm('确定要删除这个商品吗？')) return;
 
@@ -335,7 +323,7 @@
             });
     }
 
-    // 删除选中商品 - 修改后的版本，不刷新页面
+    // 删除选中商品
     function removeSelected() {
         const selectedItems = Array.from(document.querySelectorAll('.item-checkbox:checked'))
             .map(checkbox => parseInt(checkbox.value));
@@ -383,18 +371,40 @@
             });
     }
 
-    // 在购物车页面的JavaScript中，确保结算函数正确
-    function checkout() {
-        const selectedItems = Array.from(document.querySelectorAll('.item-checkbox:checked'))
-            .map(checkbox => parseInt(checkbox.value));
+    //购物车商品结算
+    async function checkout() {
+        const selectedItems = Array.from(document.querySelectorAll('.item-checkbox:checked'));
 
         if (selectedItems.length === 0) {
             showMessage('请先选择要结算的商品', 'error');
             return;
         }
 
-        // 跳转到结算页面
-        window.location.href = '/order/checkout?type=cart';
+        // 确认结算
+        if (!confirm(`确定要结算选中的 ${selectedItems.length} 件商品吗？`)) {
+            return;
+        }
+
+        try {
+            // 显示加载状态
+            const checkoutBtn = document.querySelector('.btn-checkout');
+            const originalText = checkoutBtn.innerHTML;
+            checkoutBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+            checkoutBtn.disabled = true;
+
+            // 1. 直接跳转到结算页面，带上选中的商品ID
+            const flowerIds = selectedItems.map(checkbox => checkbox.value);
+            const queryString = `?type=cart&flowerIds=${flowerIds.join(',')}`;
+
+            // 2. 直接跳转
+            window.location.href = `/order/checkout${queryString}`;
+
+        } catch (error) {
+            console.error('Error:', error);
+            showMessage('结算失败，请重试', 'error');
+            checkoutBtn.innerHTML = originalText;
+            checkoutBtn.disabled = false;
+        }
     }
 
     // 显示提示信息

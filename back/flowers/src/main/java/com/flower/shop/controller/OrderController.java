@@ -3,6 +3,7 @@ package com.flower.shop.controller;
 import com.flower.shop.dto.*;
 import com.flower.shop.entity.*;
 import com.flower.shop.repository.FlowerRepository;
+import com.flower.shop.repository.OrderItemRepository;
 import com.flower.shop.repository.OrderRepository;
 import com.flower.shop.repository.ReviewImageRepository;
 import com.flower.shop.service.*;
@@ -18,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/order")
@@ -33,6 +36,8 @@ public class OrderController {
 
     private static final Logger logger = LoggerFactory.getLogger(OrderController.class);
 
+    @Autowired
+    private AddressService addressService;
     @Autowired
     private OrderService orderService;
     @Autowired
@@ -45,9 +50,6 @@ public class OrderController {
     private ReservationService reservationService;
     @Autowired
     private SystemSettingService systemSettingService;
-    @Autowired
-    private PaymentProcessor paymentProcessor;
-
 
     @Autowired
     private FlowerRepository flowerRepository;
@@ -55,6 +57,8 @@ public class OrderController {
     private OrderRepository orderRepository;
     @Autowired
     private ReviewImageRepository reviewImageRepository;
+    @Autowired
+    private OrderItemRepository orderItemRepository;
     // 文件上传目录
     private static final String UPLOAD_DIR = "uploads/reviews/";
 
@@ -294,7 +298,8 @@ public class OrderController {
     @GetMapping("/checkout")
     public String checkoutPage(@RequestParam(required = false) Long orderId,
                                @RequestParam(required = false) String type,
-                               @RequestParam(required = false) Long flowerId,
+                               @RequestParam(required = false) String flowerIds,  // 改为字符串
+                               @RequestParam(required = false) Long flowerId,     // 单个商品
                                @RequestParam(required = false) Integer quantity,
                                Model model, HttpSession session) {
         User user = (User) session.getAttribute("user");
@@ -303,7 +308,36 @@ public class OrderController {
         }
 
         try {
-            if (orderId != null && "existing".equals(type)) {
+            if ("cart".equals(type) && flowerIds != null && !flowerIds.isEmpty()) {
+                // 从购物车结算 - 解析商品ID
+                String[] idArray = flowerIds.split(",");
+                List<CartItem> cartItems = new ArrayList<>();
+                BigDecimal totalAmount = BigDecimal.ZERO;
+
+                for (String idStr : idArray) {
+                    try {
+                        Long flowerIdLong = Long.parseLong(idStr.trim());
+                        // 直接从购物车获取商品信息
+                        CartItem cartItem = cartService.getCartItemByFlowerId(user.getId(), flowerIdLong);
+                        if (cartItem != null) {
+                            cartItems.add(cartItem);
+                            totalAmount = totalAmount.add(cartItem.getTotalPrice());
+                        }
+                    } catch (Exception e) {
+                        logger.warn("解析商品ID失败: {}", idStr, e);
+                    }
+                }
+
+                if (!cartItems.isEmpty()) {
+                    model.addAttribute("cartItems", cartItems);
+                    model.addAttribute("totalAmount", totalAmount);
+                    model.addAttribute("checkoutType", "cart");
+                } else {
+                    return "redirect:/cart";
+                }
+            }
+            else if (orderId != null && "existing".equals(type)) {
+                // 现有订单支付
                 Order order = orderService.getOrderDetail(orderId);
                 if (!order.getUserId().equals(user.getId())) {
                     model.addAttribute("error", "无权访问此订单");
@@ -311,15 +345,24 @@ public class OrderController {
                 }
                 model.addAttribute("order", order);
                 model.addAttribute("checkoutType", "existing");
-            } else if (flowerId != null && quantity != null && "direct".equals(type)) {
+            }
+            else if (flowerId != null && quantity != null && "direct".equals(type)) {
+                // 立即购买
                 model.addAttribute("flowerId", flowerId);
                 model.addAttribute("quantity", quantity);
                 model.addAttribute("checkoutType", "direct");
-            } else {
-                model.addAttribute("checkoutType", "cart");
             }
 
             model.addAttribute("user", user);
+
+            // 获取收货地址
+            List<Address> addresses = addressService.getUserAddresses(user.getId());
+            model.addAttribute("addresses", addresses);
+
+            // 获取支付方式
+            Map<String, Boolean> paymentMethods = getEnabledPaymentMethods();
+            model.addAttribute("paymentMethods", paymentMethods);
+
             return "checkout";
 
         } catch (Exception e) {
@@ -345,17 +388,24 @@ public class OrderController {
         }
 
         try {
-            // 验证支付方式是否启用
-            if (request.getPaymentMethod() != null) {
-                if (!isPaymentMethodEnabled(request.getPaymentMethod())) {  // 加上 !
-                    Map<String, Object> response = new HashMap<>();
-                    response.put("success", false);
-                    response.put("message", "该支付方式暂不可用");
-                    return ResponseEntity.badRequest().body(response);
-                }
+            // 1. 验证支付方式
+            if (!isPaymentMethodEnabled(request.getPaymentMethod())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "该支付方式暂不可用");
+                return ResponseEntity.badRequest().body(response);
             }
 
-            // 使用新的方法签名，包含 paymentMethod
+            // 2. 直接从购物车获取选中商品
+            List<CartItem> selectedItems = cartService.getSelectedCartItems(user.getId());
+            if (selectedItems.isEmpty()) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "请先选择要购买的商品");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 3. 调用原有的订单服务创建订单
             Order order = orderService.createOrderFromCart(
                     user.getId(),
                     request.getShippingAddress(),
@@ -366,16 +416,15 @@ public class OrderController {
                     request.getPaymentMethod()
             );
 
+            // 4. 从购物车删除商品
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "订单创建成功");
             response.put("orderId", order.getId());
             response.put("orderNumber", order.getOrderNumber());
-            response.put("preorderId", order.getPreorderId());
-            response.put("paymentMethod", request.getPaymentMethod());
 
-            logger.info("用户 {} 从购物车创建订单成功，订单号: {}, 支付方式: {}",
-                    user.getUsername(), order.getOrderNumber(), request.getPaymentMethod());
+            logger.info("用户 {} 从购物车创建订单成功，订单号: {}",
+                    user.getUsername(), order.getOrderNumber());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -385,6 +434,11 @@ public class OrderController {
             response.put("message", e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
+    }
+
+    // 生成订单号的方法
+    private String generateOrderNumber() {
+        return "ORD" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
     /**
@@ -405,7 +459,7 @@ public class OrderController {
         try {
             // 验证支付方式是否启用
             if (request.getPaymentMethod() != null) {
-                if (isPaymentMethodEnabled(request.getPaymentMethod())) {
+                if (!isPaymentMethodEnabled(request.getPaymentMethod())) {
                     Map<String, Object> response = new HashMap<>();
                     response.put("success", false);
                     response.put("message", "该支付方式暂不可用");
@@ -471,7 +525,7 @@ public class OrderController {
             logger.info("💰 模拟支付 - 用户: {}, 订单ID: {}, 支付方式: {}",
                     user.getUsername(), orderId, paymentMethod);
 
-            // 1. 检查支付方式是否启用
+            // 1. 检查支付方式是否启用（未启用就提示不可用）
             if (!isPaymentMethodEnabled(paymentMethod)) {
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", false);
@@ -2034,7 +2088,6 @@ public class OrderController {
         }
         payRequest.setPaymentMethod(paymentMethod);
 
-        // 直接调用统一的支付方法
         return payOrder(payRequest, session);
     }
 
