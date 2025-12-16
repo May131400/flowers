@@ -1,851 +1,619 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>结算 - 梦幻花坊</title>
-    <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet">
-    <link th:href="@{/css/all.min.css}" rel="stylesheet">
-   <style>
-        .checkout-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        .checkout-header { margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 20px; }
-        .checkout-steps { display: flex; justify-content: center; margin-top: 20px; }
-        .step { padding: 10px 20px; margin: 0 10px; border: 1px solid #ddd; border-radius: 20px; }
-        .step.active { background: #007bff; color: white; border-color: #007bff; }
-        .checkout-card { background: white; border-radius: 10px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        .order-summary { background: #f8f9fa; border-radius: 10px; padding: 25px; position: sticky; top: 20px; }
-        .summary-item { display: flex; justify-content: space-between; margin-bottom: 10px; }
-        .summary-total { display: flex; justify-content: space-between; font-size: 1.2em; font-weight: bold; border-top: 1px solid #ddd; padding-top: 15px; margin-top: 15px; }
-        .btn-pay { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; margin-top: 20px; }
-        .btn-cancel { background: #6c757d; color: white; width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; margin-top: 10px; }
-        .security-notice { text-align: center; color: #666; font-size: 0.9em; margin-top: 15px; }
-        .order-item { border-bottom: 1px solid #eee; padding: 15px 0; }
-        .item-image { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
-        .payment-option { margin-bottom: 10px; }
-        .payment-option label { margin-left: 10px; cursor: pointer; }
+    <!DOCTYPE html>
+    <html xmlns:th="http://www.thymeleaf.org">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>结算 - 梦幻花坊</title>
+        <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet">
+        <link th:href="@{/css/all.min.css}" rel="stylesheet">
+        <style>
+            .checkout-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+            .checkout-header { margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 20px; }
+            .checkout-steps { display: flex; justify-content: center; margin-top: 20px; }
+            .step { padding: 10px 20px; margin: 0 10px; border: 1px solid #ddd; border-radius: 20px; }
+            .step.active { background: #007bff; color: white; border-color: #007bff; }
+            .checkout-card { background: white; border-radius: 10px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+            .order-summary { background: #f8f9fa; border-radius: 10px; padding: 25px; position: sticky; top: 20px; }
+            .summary-item { display: flex; justify-content: space-between; margin-bottom: 10px; }
+            .summary-total { display: flex; justify-content: space-between; font-size: 1.2em; font-weight: bold; border-top: 1px solid #ddd; padding-top: 15px; margin-top: 15px; }
+            .btn-pay { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; margin-top: 20px; }
+            .btn-cancel { background: #6c757d; color: white; width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; margin-top: 10px; }
+            .security-notice { text-align: center; color: #666; font-size: 0.9em; margin-top: 15px; }
+            .order-item { border-bottom: 1px solid #eee; padding: 15px 0; }
+            .item-image { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+            .payment-option { margin-bottom: 10px; }
+            .payment-option label { margin-left: 10px; cursor: pointer; }
+            .payment-disabled { opacity: 0.5; cursor: not-allowed; }
+            .payment-disabled input[type="radio"] { cursor: not-allowed; }
 
-        /* 地址选择样式 */
-        .address-selection { margin-bottom: 20px; }
-        .address-option { border: 2px solid #e0e0e0; border-radius: 8px; padding: 15px; margin-bottom: 10px; cursor: pointer; transition: all 0.3s ease; }
-        .address-option:hover { border-color: #007bff; }
-        .address-option.selected { border-color: #007bff; background: #f0f8ff; }
-        .address-default-badge { background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 10px; }
-        .address-info { margin-bottom: 8px; }
-        .recipient-name { font-weight: bold; }
-        .recipient-phone { color: #666; margin-left: 15px; }
-        .address-text { color: #666; line-height: 1.5; }
-        .btn-add-address { background: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 5px; margin-top: 10px; }
+            /* 地址选择样式 */
+            .address-selection { margin-bottom: 20px; }
+            .address-option { border: 2px solid #e0e0e0; border-radius: 8px; padding: 15px; margin-bottom: 10px; cursor: pointer; transition: all 0.3s ease; }
+            .address-option:hover { border-color: #007bff; }
+            .address-option.selected { border-color: #007bff; background: #f0f8ff; }
+            .address-default-badge { background: #ff6b6b; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 10px; }
+            .address-info { margin-bottom: 8px; }
+            .recipient-name { font-weight: bold; }
+            .recipient-phone { color: #666; margin-left: 15px; }
+            .address-text { color: #666; line-height: 1.5; }
+            .btn-add-address { background: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 5px; margin-top: 10px; }
 
-        /* 地址模态框样式 */
-        .region-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; }
-        .custom-alert { position: fixed; top: 100px; right: 20px; z-index: 9999; min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        .form-group { margin-bottom: 20px; }
-        .form-label { font-weight: 500; margin-bottom: 8px; color: #333; }
+            /* 地址模态框样式 */
+            .region-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+            .custom-alert { position: fixed; top: 100px; right: 20px; z-index: 9999; min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+            .form-group { margin-bottom: 20px; }
+            .form-label { font-weight: 500; margin-bottom: 8px; color: #333; }
 
-        /* 现有订单信息样式 */
-        .existing-order-info { background: #e7f3ff; border-left: 4px solid #007bff; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
-    </style>
-</head>
-<body>
-<!-- 导航栏 -->
-<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/flower/list}">
-            <i class="fas fa-flower"></i> 梦幻花坊
-        </a>
-    </div>
-</nav>
-
-<!-- 结算内容 -->
-<div class="container">
-    <div class="checkout-container">
-        <div class="checkout-header">
-            <h2><i class="fas fa-cash-register me-2"></i>订单结算</h2>
-            <div class="checkout-steps">
-                <div class="step active">1. 确认订单</div>
-                <div class="step">2. 付款</div>
-                <div class="step">3. 完成</div>
-            </div>
+            /* 现有订单信息样式 */
+            .existing-order-info { background: #e7f3ff; border-left: 4px solid #007bff; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
+        </style>
+    </head>
+    <body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/flower/list}">
+                <i class="fas fa-flower"></i> 梦幻花坊
+            </a>
         </div>
+    </nav>
 
-        <div class="row">
-            <!-- 收货信息 -->
-            <div class="col-lg-8">
-                <!-- 现有订单信息 -->
-                <div id="existingOrderInfo" class="existing-order-info" style="display: none;">
-                    <h5><i class="fas fa-info-circle me-2"></i>支付待支付订单</h5>
-                    <p class="mb-1"><strong>订单号：</strong><span id="existingOrderNumber"></span></p>
-                    <p class="mb-0"><strong>订单状态：</strong><span class="badge bg-warning">待支付</span></p>
+    <!-- 结算内容 -->
+    <div class="container">
+        <div class="checkout-container">
+            <div class="checkout-header">
+                <h2><i class="fas fa-cash-register me-2"></i>订单结算</h2>
+                <div class="checkout-steps">
+                    <div class="step active">1. 确认订单</div>
+                    <div class="step">2. 付款</div>
+                    <div class="step">3. 完成</div>
                 </div>
+            </div>
 
-                <div class="checkout-card">
-                    <h4><i class="fas fa-truck me-2"></i>收货信息</h4>
-
-                    <!-- 地址选择区域 -->
-                    <div class="address-selection" id="addressSelectionArea">
-                        <h6>选择收货地址</h6>
-                        <div id="addressOptions">
-                            <div class="text-center py-4">
-                                <i class="fas fa-spinner fa-spin me-2"></i>正在加载地址...
-                            </div>
-                        </div>
-                        <button class="btn btn-add-address" data-bs-toggle="modal" data-bs-target="#addressModal">
-                            <i class="fas fa-plus-circle me-2"></i>添加新地址
-                        </button>
+            <div class="row">
+                <!-- 收货信息 -->
+                <div class="col-lg-8">
+                    <!-- 现有订单信息 -->
+                    <div id="existingOrderInfo" class="existing-order-info" style="display: none;">
+                        <h5><i class="fas fa-info-circle me-2"></i>支付待支付订单</h5>
+                        <p class="mb-1"><strong>订单号：</strong><span id="existingOrderNumber"></span></p>
+                        <p class="mb-0"><strong>订单状态：</strong><span class="badge bg-warning">待支付</span></p>
                     </div>
 
-                    <!-- 收货信息表单 -->
-                    <form id="checkoutForm" style="display: none;">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="form-label">收货人姓名 *</label>
-                                    <input type="text" class="form-control" id="recipientName" required>
+                    <div class="checkout-card">
+                        <h4><i class="fas fa-truck me-2"></i>收货信息</h4>
+
+                        <!-- 地址选择区域 -->
+                        <div class="address-selection" id="addressSelectionArea">
+                            <h6>选择收货地址</h6>
+                            <div id="addressOptions">
+                                <div class="text-center py-4">
+                                    <i class="fas fa-spinner fa-spin me-2"></i>正在加载地址...
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label class="form-label">联系电话 *</label>
-                                    <input type="tel" class="form-control" id="recipientPhone" required>
+                            <button class="btn btn-add-address" data-bs-toggle="modal" data-bs-target="#addressModal">
+                                <i class="fas fa-plus-circle me-2"></i>添加新地址
+                            </button>
+                        </div>
+
+                        <!-- 收货信息表单 -->
+                        <form id="checkoutForm" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="form-label">收货人姓名 *</label>
+                                        <input type="text" class="form-control" id="recipientName" required>
+                                    </div>
                                 </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="form-label">联系电话 *</label>
+                                        <input type="tel" class="form-control" id="recipientPhone" required>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">收货地址 *</label>
+                                <textarea class="form-control" id="shippingAddress" rows="3" readonly></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">备注信息</label>
+                                <textarea class="form-control" id="note" rows="2"
+                                          placeholder="请输入特殊要求或备注信息..."></textarea>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 订单商品 -->
+                    <div class="checkout-card">
+                        <h4><i class="fas fa-box me-2"></i>订单商品</h4>
+                        <div id="orderItems">
+                            <!-- 这里通过 JavaScript 动态加载商品 -->
+                        </div>
+                        <!-- 库存警告 -->
+                        <div id="stockWarning" class="alert alert-warning mt-3" style="display: none;">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <span id="warningMessage"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 订单汇总 -->
+                <div class="col-lg-4">
+                    <div class="order-summary">
+                        <h4><i class="fas fa-receipt me-2"></i>订单汇总</h4>
+                        <div class="summary-item">
+                            <span>商品金额：</span>
+                            <span id="subtotalAmount">¥0.00</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>配送费用：</span>
+                            <span id="shippingFee">¥0.00</span>
+                        </div>
+                        <div class="summary-total">
+                            <span>应付总额：</span>
+                            <span id="totalAmount">¥0.00</span>
+                        </div>
+
+                        <!-- 支付方式 -->
+                        <div class="payment-methods">
+                            <h5>支付方式</h5>
+                            <!-- 支付方式将通过JavaScript动态加载 -->
+                            <div id="paymentOptions">
+                                <!-- 支付选项将在这里动态生成 -->
+                            </div>
+                        </div>
+
+                        <!-- 支付信息汇总 -->
+                        <div id="paymentSummary" class="mt-3 p-3 bg-light rounded">
+                            <div class="d-flex justify-content-between">
+                                <span>支付方式：</span>
+                                <span id="selectedPaymentMethod">请选择</span>
+                            </div>
+                            <div class="d-flex justify-content-between mt-2">
+                                <span>应付金额：</span>
+                                <span id="finalPaymentAmount">¥0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- 提交订单 -->
+                        <button class="btn btn-pay" onclick="submitOrder(true)" id="submitOrderBtn">
+                            <i class="fas fa-lock me-2"></i>立即支付
+                        </button>
+
+                        <!-- 取消支付按钮 -->
+                        <button class="btn btn-cancel" onclick="submitOrder(false)" id="cancelOrderBtn">
+                            <i class="fas fa-times me-2"></i>取消支付
+                        </button>
+
+                        <div class="security-notice">
+                            <i class="fas fa-shield-alt me-2"></i>您的支付信息将受到安全保护
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地址编辑模态框 -->
+    <div class="modal fade" id="addressModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加收货地址</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addressForm">
+                        <div class="form-group">
+                            <label for="modalRecipientName" class="form-label">收货人姓名</label>
+                            <input type="text" class="form-control" id="modalRecipientName" placeholder="请输入收货人姓名" maxlength="20">
+                        </div>
+                        <div class="form-group">
+                            <label for="modalRecipientPhone" class="form-label">收货人电话</label>
+                            <input type="tel" class="form-control" id="modalRecipientPhone" placeholder="请输入11位手机号码" maxlength="11">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">所在地区</label>
+                            <div class="region-selector">
+                                <select class="form-select" id="modalProvince" onchange="onModalProvinceChange()">
+                                    <option value="">选择省份</option>
+                                </select>
+                                <select class="form-select" id="modalCity" onchange="onModalCityChange()" disabled>
+                                    <option value="">选择城市</option>
+                                </select>
+                                <select class="form-select" id="modalDistrict" disabled>
+                                    <option value="">选择区县</option>
+                                </select>
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">收货地址 *</label>
-                            <textarea class="form-control" id="shippingAddress" rows="3" readonly></textarea>
+                            <label for="modalDetailAddress" class="form-label">详细地址</label>
+                            <textarea class="form-control" id="modalDetailAddress" rows="2" placeholder="请输入街道、门牌号等详细信息" maxlength="100"></textarea>
                         </div>
-                        <div class="form-group">
-                            <label class="form-label">备注信息</label>
-                            <textarea class="form-control" id="note" rows="2"
-                                      placeholder="请输入特殊要求或备注信息..."></textarea>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="modalSetAsDefault">
+                            <label class="form-check-label" for="modalSetAsDefault">设为默认地址</label>
                         </div>
                     </form>
                 </div>
-
-                <!-- 订单商品 -->
-                <div class="checkout-card">
-                    <h4><i class="fas fa-box me-2"></i>订单商品</h4>
-                    <div id="orderItems">
-                        <!-- 这里通过 JavaScript 动态加载商品 -->
-                    </div>
-                    <!-- 库存警告 -->
-                    <div id="stockWarning" class="alert alert-warning mt-3" style="display: none;">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        <span id="warningMessage"></span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 订单汇总 -->
-            <div class="col-lg-4">
-                <div class="order-summary">
-                    <h4><i class="fas fa-receipt me-2"></i>订单汇总</h4>
-                    <div class="summary-item">
-                        <span>商品金额：</span>
-                        <span id="subtotalAmount">¥0.00</span>
-                    </div>
-                    <div class="summary-item">
-                        <span>配送费用：</span>
-                        <span>¥0.00</span>
-                    </div>
-                    <div class="summary-item">
-                        <span>优惠金额：</span>
-                        <span>-¥0.00</span>
-                    </div>
-                    <div class="summary-total">
-                        <span>应付总额：</span>
-                        <span id="totalAmount">¥0.00</span>
-                    </div>
-
-                    <!-- 支付方式 -->
-                    <div class="payment-methods">
-                        <h5>支付方式</h5>
-                        <div class="payment-option">
-                            <input type="radio" id="alipay" name="paymentMethod" value="alipay" checked>
-                            <label for="alipay">
-                                <i class="fab fa-alipay"></i> 支付宝
-                            </label>
-                        </div>
-                        <div class="payment-option">
-                            <input type="radio" id="wechat" name="paymentMethod" value="wechat">
-                            <label for="wechat">
-                                <i class="fab fa-weixin"></i> 微信支付
-                            </label>
-                        </div>
-                        <div class="payment-option">
-                            <input type="radio" id="bank" name="paymentMethod" value="bank">
-                            <label for="bank">
-                                <i class="fas fa-credit-card"></i> 银行卡
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- 提交订单 -->
-                    <button class="btn btn-pay" onclick="submitOrder(true)" id="submitOrderBtn">
-                        <i class="fas fa-lock me-2"></i>立即支付
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="saveAddressBtn" onclick="saveNewAddress()">
+                        保存地址
                     </button>
-
-                    <!-- 取消支付按钮 -->
-                    <button class="btn btn-cancel" onclick="submitOrder(false)" id="cancelOrderBtn">
-                        <i class="fas fa-times me-2"></i>取消支付
-                    </button>
-
-                    <div class="security-notice">
-                        <i class="fas fa-shield-alt me-2"></i>您的支付信息将受到安全保护
-                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 
-<!-- 地址编辑模态框 -->
-<div class="modal fade" id="addressModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">添加收货地址</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="addressForm">
-                    <div class="form-group">
-                        <label for="modalRecipientName" class="form-label">收货人姓名</label>
-                        <input type="text" class="form-control" id="modalRecipientName" placeholder="请输入收货人姓名" maxlength="20">
-                    </div>
-                    <div class="form-group">
-                        <label for="modalRecipientPhone" class="form-label">收货人电话</label>
-                        <input type="tel" class="form-control" id="modalRecipientPhone" placeholder="请输入11位手机号码" maxlength="11">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">所在地区</label>
-                        <div class="region-selector">
-                            <select class="form-select" id="modalProvince" onchange="onModalProvinceChange()">
-                                <option value="">选择省份</option>
-                            </select>
-                            <select class="form-select" id="modalCity" onchange="onModalCityChange()" disabled>
-                                <option value="">选择城市</option>
-                            </select>
-                            <select class="form-select" id="modalDistrict" disabled>
-                                <option value="">选择区县</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="modalDetailAddress" class="form-label">详细地址</label>
-                        <textarea class="form-control" id="modalDetailAddress" rows="2" placeholder="请输入街道、门牌号等详细信息" maxlength="100"></textarea>
-                    </div>
-                    <div class="form-check">
-                        <input type="checkbox" class="form-check-input" id="modalSetAsDefault">
-                        <label class="form-check-label" for="modalSetAsDefault">设为默认地址</label>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <button type="button" class="btn btn-primary" id="saveAddressBtn" onclick="saveNewAddress()">
-                    保存地址
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+    <script th:src="@{/js/bootstrap.bundle.min.js}"></script>
 
-<script th:src="@{/js/bootstrap.bundle.min.js}"></script>
+    <script>
+        let orderType = 'cart';
+        let flowerId = null;
+        let quantity = 1;
+        let currentItems = [];
+        let selectedAddress = null;
+        let regionData = {};
+        let existingOrderId = null;
+        let selectedPaymentMethod = '';
+        let paymentMethods = {}; // 存储可用的支付方式
 
-<script>
-    let orderType = 'cart';
-    let flowerId = null;
-    let quantity = 1;
-    let currentItems = [];
-    let selectedAddress = null;
-    let regionData = {};
-    let existingOrderId = null;
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 获取URL参数
+            const urlParams = new URLSearchParams(window.location.search);
+            const type = urlParams.get('type');
+            const orderId = urlParams.get('orderId');
+            const fId = urlParams.get('flowerId');
+            const qty = urlParams.get('quantity');
 
-    // 页面加载时初始化
-    document.addEventListener('DOMContentLoaded', function() {
-        // 获取URL参数
-        const urlParams = new URLSearchParams(window.location.search);
-        const type = urlParams.get('type');
-        const orderId = urlParams.get('orderId');
-        const fId = urlParams.get('flowerId');
-        const qty = urlParams.get('quantity');
+            if (type === 'existing' && orderId) {
+                // 现有订单支付
+                orderType = 'existing';
+                existingOrderId = orderId;
+                loadExistingOrder(orderId);
+            } else if (type === 'direct' && fId && qty) {
+                orderType = 'direct';
+                flowerId = parseInt(fId);
+                quantity = parseInt(qty);
+                loadDirectOrderItems();
+            } else {
+                loadCartOrderItems();
+            }
 
-        if (type === 'existing' && orderId) {
-            // 现有订单支付
-            orderType = 'existing';
-            existingOrderId = orderId;
-            loadExistingOrder(orderId);
-        } else if (type === 'direct' && fId && qty) {
-            orderType = 'direct';
-            flowerId = parseInt(fId);
-            quantity = parseInt(qty);
-            loadDirectOrderItems();
-        } else {
-            loadCartOrderItems();
-        }
+            // 加载用户地址
+            loadUserAddresses();
+            // 加载地区数据
+            loadRegionData();
+            // 加载支付方式
+            loadPaymentMethods();
+        });
 
-        // 加载用户地址
-        loadUserAddresses();
-        // 加载地区数据
-        loadRegionData();
-    });
+        // 加载支付方式
+        async function loadPaymentMethods() {
+            try {
+                console.log('开始加载支付方式...');
+                const response = await fetch('/payment/methods');
 
-    // 加载现有订单
-    function loadExistingOrder(orderId) {
-        fetch('/order/detail-data/' + orderId)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const order = data.order;
-                    currentItems = order.orderItems;
-
-                    // 显示现有订单信息
-                    document.getElementById('existingOrderInfo').style.display = 'block';
-                    document.getElementById('existingOrderNumber').textContent = order.orderNumber;
-
-                    // 显示订单商品 - 确保库存信息正确
-                    displayOrderItems(order.orderItems);
-                    calculateTotal(order.orderItems);
-                    checkStock(order.orderItems);
-
-                    // 填充收货信息
-                    fillExistingOrderInfo(order);
-
-                    // 隐藏地址选择，显示现有信息
-                    document.getElementById('addressSelectionArea').style.display = 'none';
-                    document.getElementById('checkoutForm').style.display = 'block';
-
-                    // 更新页面标题
-                    document.querySelector('.checkout-header h2').innerHTML =
-                        '<i class="fas fa-cash-register me-2"></i>支付订单';
-
-                    // 修改按钮文本
-                    document.getElementById('submitOrderBtn').innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
-                    document.getElementById('cancelOrderBtn').innerHTML = '<i class="fas fa-times me-2"></i>返回订单';
-
-                } else {
-                    showMessage('加载订单失败', 'error');
-                    setTimeout(() => {
-                        window.location.href = '/order/list';
-                    }, 2000);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('网络错误', 'error');
-            });
-    }
 
-    // 显示订单商品 - 修复库存显示
-    function displayOrderItems(items) {
-        const container = document.getElementById('orderItems');
-        if (items.length === 0) {
-            container.innerHTML = '<div class="empty-order">没有选中商品</div>';
-            return;
+                const data = await response.json();
+                console.log('支付方式响应:', data);
+
+                if (data.success) {
+                    paymentMethods = data.methods || {};
+                    console.log('从后端获取的支付方式:', paymentMethods);
+                } else {
+                    console.warn('支付方式加载失败:', data.message);
+                    // 如果后端加载失败，尝试从本地存储获取
+                    const cachedSettings = getCachedPaymentSettings();
+                    paymentMethods = cachedSettings;
+                    console.log('使用缓存的支付方式:', paymentMethods);
+                }
+
+                displayPaymentOptions();
+            } catch (error) {
+                console.error('加载支付方式失败:', error);
+                // 如果所有方式都失败，使用默认设置
+                const cachedSettings = getCachedPaymentSettings();
+                paymentMethods = cachedSettings;
+                console.log('使用默认支付方式:', paymentMethods);
+                displayPaymentOptions();
+            }
         }
 
-        let html = '';
-        items.forEach(item => {
-            // 修复库存显示问题 - 多重保险获取库存
-            const stock = item.stock !== undefined ? item.stock :
-                (item.flowerStock !== undefined ? item.flowerStock :
-                    (item.flower && item.flower.stock !== undefined ? item.flower.stock : 0));
+        // 获取缓存的支付设置
+        function getCachedPaymentSettings() {
+            try {
+                const cached = localStorage.getItem('paymentSettings');
+                if (cached) {
+                    const settings = JSON.parse(cached);
+                    const timestamp = localStorage.getItem('paymentSettingsTimestamp');
+                    const now = new Date().getTime();
 
-            const stockStatus = stock < item.quantity ?
-                `<span class="badge bg-danger">库存不足</span>` :
-                `<span class="badge bg-success">库存充足</span>`;
+                    // 如果缓存超过1小时，则视为过期
+                    if (timestamp && (now - parseInt(timestamp)) < 3600000) {
+                        return settings;
+                    }
+                }
+            } catch (error) {
+                console.error('读取缓存支付设置失败:', error);
+            }
 
-            html += `
-            <div class="order-item">
-                <div class="row align-items-center">
-                    <div class="col-2">
-                        <img src="${item.flowerImage || item.imageUrl || 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=80&h=80&fit=crop'}"
-                             alt="${item.flowerName}" class="item-image">
-                    </div>
-                    <div class="col-5">
-                        <h6>${item.flowerName}</h6>
-                        <div class="item-price">¥${item.unitPrice.toFixed(2)}</div>
-                        <div class="stock-info">
-                            <small class="text-muted">库存: ${stock}件</small>
-                            ${stockStatus}
-                        </div>
-                    </div>
-                    <div class="col-2 text-center">
-                        <span class="quantity">×${item.quantity}</span>
-                    </div>
-                    <div class="col-3 text-end">
-                        <div class="item-total">¥${item.totalPrice.toFixed(2)}</div>
-                    </div>
-                </div>
+            // 返回默认设置
+            return {
+                wechatPay: true,
+                alipay: true,
+                bankCard: false,
+                cod: false,
+                qcoin: true
+            };
+        }
+
+        // 显示支付选项
+        function displayPaymentOptions() {
+            const container = document.getElementById('paymentOptions');
+            container.innerHTML = '';
+
+            const paymentList = [
+                { id: 'wechatPay', name: '微信支付', value: 'wechat', icon: 'fab fa-weixin', desc: '支持微信扫码支付' },
+                { id: 'alipay', name: '支付宝', value: 'alipay', icon: 'fab fa-alipay', desc: '支持支付宝支付' },
+                { id: 'bankCard', name: '银行卡', value: 'bank', icon: 'fas fa-credit-card', desc: '支持银行卡支付' },
+                { id: 'cod', name: '货到付款', value: 'cod', icon: 'fas fa-truck', desc: '收货时现金支付' },
+                { id: 'qcoin', name: 'Q币支付', value: 'qcoin', icon: 'fas fa-coins', desc: '支持Q币支付' }
+            ];
+
+            // 只显示启用的支付方式
+            let enabledPayments = [];
+            let firstEnabled = null;
+
+            paymentList.forEach((payment, index) => {
+                if (paymentMethods[payment.id]) {
+                    enabledPayments.push(payment);
+                    if (firstEnabled === null) {
+                        firstEnabled = payment;
+                    }
+                }
+            });
+
+            console.log('启用的支付方式:', enabledPayments.map(p => p.name));
+
+            if (enabledPayments.length === 0) {
+                container.innerHTML = `
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                当前没有可用的支付方式，请先联系管理员启用支付方式。
             </div>
         `;
-        });
-        container.innerHTML = html;
-    }
-
-    // 检查库存 - 修复库存检查逻辑
-    function checkStock(items) {
-        let hasStockIssue = false;
-        let warningMessage = '';
-
-        items.forEach(item => {
-            // 修复库存检查逻辑
-            const stock = item.stock !== undefined ? item.stock :
-                (item.flowerStock !== undefined ? item.flowerStock : 0);
-
-            if (stock < item.quantity) {
-                hasStockIssue = true;
-                warningMessage += `商品 "${item.flowerName}" 库存不足，当前库存: ${stock}，需求数量: ${item.quantity}\n`;
+                document.getElementById('submitOrderBtn').disabled = true;
+                document.getElementById('submitOrderBtn').innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>无可用的支付方式';
+                return;
             }
-        });
 
-        const warningElement = document.getElementById('stockWarning');
-        const submitBtn = document.getElementById('submitOrderBtn');
-        const cancelBtn = document.getElementById('cancelOrderBtn');
+            // 显示启用的支付方式
+            enabledPayments.forEach((payment, index) => {
+                const isChecked = index === 0;
 
-        if (hasStockIssue) {
-            document.getElementById('warningMessage').textContent = warningMessage;
-            warningElement.style.display = 'block';
-            submitBtn.disabled = true;
-            cancelBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>库存不足无法下单';
-            cancelBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>库存不足无法下单';
-        } else {
-            warningElement.style.display = 'none';
-            submitBtn.disabled = false;
-            cancelBtn.disabled = false;
+                if (isChecked) {
+                    selectedPaymentMethod = payment.value;
+                    updatePaymentDisplay(payment.name);
+                }
+
+                const paymentOption = document.createElement('div');
+                paymentOption.className = 'payment-option';
+                paymentOption.innerHTML = `
+            <input type="radio" id="${payment.id}" name="paymentMethod"
+                   value="${payment.value}" ${isChecked ? 'checked' : ''}
+                   onchange="updatePaymentSelection('${payment.value}', '${payment.name}')">
+            <label for="${payment.id}">
+                <i class="${payment.icon}"></i> ${payment.name}
+            </label>
+        `;
+
+                container.appendChild(paymentOption);
+            });
+        }
+
+        // 更新支付选择
+        function updatePaymentSelection(value, name) {
+            selectedPaymentMethod = value;
+            updatePaymentDisplay(name);
+        }
+
+        // 更新支付显示
+        function updatePaymentDisplay(paymentName) {
+            document.getElementById('selectedPaymentMethod').textContent = paymentName || '请选择';
+            const total = parseFloat(document.getElementById('totalAmount').textContent.replace('¥', '')) || 0;
+            document.getElementById('finalPaymentAmount').textContent = '¥' + total.toFixed(2);
+        }
+
+        // 提交订单
+        async function submitOrder(needPay) {
             if (orderType === 'existing') {
-                submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
-                cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>返回订单';
-            } else {
-                submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
-                cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>取消支付';
-            }
-        }
-    }
-
-    // 填充现有订单信息
-    function fillExistingOrderInfo(order) {
-        document.getElementById('recipientName').value = order.recipientName;
-        document.getElementById('recipientPhone').value = order.recipientPhone;
-        document.getElementById('shippingAddress').value = order.shippingAddress;
-        document.getElementById('note').value = order.note || '';
-    }
-
-    // 加载用户地址
-    function loadUserAddresses() {
-        fetch('/user/address/list')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    displayAddressOptions(data.addresses);
-                } else {
-                    showMessage('加载地址失败', 'error');
+                // 现有订单支付
+                if (!selectedPaymentMethod) {
+                    showMessage('请选择支付方式', 'error');
+                    return;
                 }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('网络错误', 'error');
-            });
-    }
 
-    // 显示地址选项
-    function displayAddressOptions(addresses) {
-        const container = document.getElementById('addressOptions');
-
-        if (addresses.length === 0) {
-            container.innerHTML = `
-                <div class="text-center py-4">
-                    <i class="fas fa-map-marker-alt fa-2x text-muted mb-3"></i>
-                    <p class="text-muted">暂无收货地址，请添加地址</p>
-                </div>
-            `;
-            return;
-        }
-
-        let html = '';
-        addresses.forEach(address => {
-            const isDefault = address.isDefault ? '<span class="address-default-badge">默认</span>' : '';
-            const isSelected = address.isDefault ? 'selected' : '';
-
-            html += `
-                <div class="address-option ${isSelected}" onclick="selectAddress(${address.id}, this)" data-address-id="${address.id}">
-                    <div class="address-info">
-                        <span class="recipient-name">${address.recipientName}</span>
-                        <span class="recipient-phone">${address.recipientPhone}</span>
-                        ${isDefault}
-                    </div>
-                    <div class="address-text">${address.fullAddress}</div>
-                </div>
-            `;
-        });
-
-        container.innerHTML = html;
-
-        // 自动选择默认地址
-        const defaultAddress = addresses.find(addr => addr.isDefault);
-        if (defaultAddress) {
-            selectAddress(defaultAddress.id);
-        }
-    }
-
-    // 选择地址
-    function selectAddress(addressId, element) {
-        // 移除所有选中状态
-        document.querySelectorAll('.address-option').forEach(opt => {
-            opt.classList.remove('selected');
-        });
-
-        // 添加选中状态
-        if (element) {
-            element.classList.add('selected');
-        } else {
-            const targetElement = document.querySelector(`[data-address-id="${addressId}"]`);
-            if (targetElement) {
-                targetElement.classList.add('selected');
-            }
-        }
-
-        // 获取地址详情并填充表单
-        fetch('/user/address/detail?addressId=' + addressId)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    selectedAddress = data.data;
-                    fillCheckoutForm(selectedAddress);
-                    document.getElementById('checkoutForm').style.display = 'block';
+                // 如果是取消支付，直接跳转到订单详情页
+                if (!needPay) {
+                    window.location.href = '/order/detail/' + existingOrderId;
+                    return;
                 }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('获取地址详情失败', 'error');
-            });
-    }
 
-    // 填充结算表单
-    function fillCheckoutForm(address) {
-        document.getElementById('recipientName').value = address.recipientName;
-        document.getElementById('recipientPhone').value = address.recipientPhone;
-        document.getElementById('shippingAddress').value = address.fullAddress;
-    }
+                const submitBtn = document.getElementById('submitOrderBtn');
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>支付处理中...';
 
-    // 加载地区数据
-    function loadRegionData() {
-        // 简化的地区数据
-        regionData = {
-            "北京市": {
-                "北京市": ["东城区", "西城区", "朝阳区", "丰台区", "石景山区", "海淀区", "门头沟区", "房山区", "通州区", "顺义区", "昌平区", "大兴区", "怀柔区", "平谷区", "密云区", "延庆区"]
-            },
-            "天津市": {
-                "天津市": ["和平区", "河东区", "河西区", "南开区", "河北区", "红桥区", "东丽区", "西青区", "津南区", "北辰区", "武清区", "宝坻区", "滨海新区", "宁河区", "静海区", "蓟州区"]
-            },
-            "广东省": {
-                "广州市": ["荔湾区", "越秀区", "海珠区", "天河区", "白云区", "黄埔区", "番禺区", "花都区", "南沙区", "从化区", "增城区"],
-                "深圳市": ["罗湖区", "福田区", "南山区", "宝安区", "龙岗区", "盐田区", "龙华区", "坪山区", "光明区"]
-            }
-        };
+                // 调用实际的后端支付接口
+                try {
+                    console.log('开始支付现有订单，ID:', existingOrderId, '支付方式:', selectedPaymentMethod);
 
-        initModalProvinces();
-    }
+                    // 确保orderId是数字
+                    const orderId = parseInt(existingOrderId);
+                    if (isNaN(orderId)) {
+                        throw new Error('订单ID格式错误');
+                    }
 
-    // 初始化省份选择
-    function initModalProvinces() {
-        const provinceSelect = document.getElementById('modalProvince');
-        provinceSelect.innerHTML = '<option value="">选择省份</option>';
-
-        Object.keys(regionData).forEach(province => {
-            const option = document.createElement('option');
-            option.value = province;
-            option.textContent = province;
-            provinceSelect.appendChild(option);
-        });
-    }
-
-    // 省份变化事件
-    function onModalProvinceChange() {
-        const provinceSelect = document.getElementById('modalProvince');
-        const citySelect = document.getElementById('modalCity');
-        const districtSelect = document.getElementById('modalDistrict');
-        const selectedProvince = provinceSelect.value;
-
-        citySelect.innerHTML = '<option value="">选择城市</option>';
-        citySelect.disabled = !selectedProvince;
-        districtSelect.innerHTML = '<option value="">选择区县</option>';
-        districtSelect.disabled = true;
-
-        if (selectedProvince && regionData[selectedProvince]) {
-            Object.keys(regionData[selectedProvince]).forEach(city => {
-                const option = document.createElement('option');
-                option.value = city;
-                option.textContent = city;
-                citySelect.appendChild(option);
-            });
-            citySelect.disabled = false;
-        }
-    }
-
-    // 城市变化事件
-    function onModalCityChange() {
-        const provinceSelect = document.getElementById('modalProvince');
-        const citySelect = document.getElementById('modalCity');
-        const districtSelect = document.getElementById('modalDistrict');
-        const selectedProvince = provinceSelect.value;
-        const selectedCity = citySelect.value;
-
-        districtSelect.innerHTML = '<option value="">选择区县</option>';
-        districtSelect.disabled = true;
-
-        if (selectedProvince && selectedCity && regionData[selectedProvince] && regionData[selectedProvince][selectedCity]) {
-            const districts = regionData[selectedProvince][selectedCity];
-            if (districts.length > 0) {
-                districts.forEach(district => {
-                    const option = document.createElement('option');
-                    option.value = district;
-                    option.textContent = district;
-                    districtSelect.appendChild(option);
-                });
-                districtSelect.disabled = false;
-            }
-        }
-    }
-
-    // 保存新地址
-    function saveNewAddress() {
-        const recipientName = document.getElementById('modalRecipientName').value.trim();
-        const recipientPhone = document.getElementById('modalRecipientPhone').value.trim();
-        const province = document.getElementById('modalProvince').value;
-        const city = document.getElementById('modalCity').value;
-        const district = document.getElementById('modalDistrict').value;
-        const detailAddress = document.getElementById('modalDetailAddress').value.trim();
-        const setAsDefault = document.getElementById('modalSetAsDefault').checked;
-
-        // 基本验证
-        if (!recipientName) {
-            showMessage('请输入收货人姓名', 'error');
-            return;
-        }
-        if (!recipientPhone || !/^1[3-9]\d{9}$/.test(recipientPhone)) {
-            showMessage('请输入正确的11位手机号码', 'error');
-            return;
-        }
-        if (!province) {
-            showMessage('请选择省份', 'error');
-            return;
-        }
-        if (!city) {
-            showMessage('请选择城市', 'error');
-            return;
-        }
-        if (!detailAddress) {
-            showMessage('请输入详细地址', 'error');
-            return;
-        }
-
-        // 构建完整地址
-        let fullAddress = province + ' ' + city;
-        if (district && district !== '选择区县') {
-            fullAddress += ' ' + district;
-        }
-        fullAddress += ' ' + detailAddress;
-
-        const addressData = {
-            recipientName: recipientName,
-            recipientPhone: recipientPhone,
-            province: province,
-            city: city,
-            district: district,
-            detailAddress: detailAddress,
-            isDefault: setAsDefault
-        };
-
-        const saveBtn = document.getElementById('saveAddressBtn');
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>保存中...';
-
-        fetch('/user/address/add', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(addressData)
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage('地址添加成功', 'success');
-                    // 关闭模态框
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('addressModal'));
-                    modal.hide();
-                    // 重置表单
-                    document.getElementById('addressForm').reset();
-                    // 重新加载地址列表
-                    loadUserAddresses();
-                } else {
-                    showMessage(data.message || '添加地址失败', 'error');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('网络错误', 'error');
-            })
-            .finally(() => {
-                saveBtn.disabled = false;
-                saveBtn.innerHTML = '保存地址';
-            });
-    }
-
-    // 加载购物车订单商品 - 修复库存信息
-    function loadCartOrderItems() {
-        fetch('/cart/selected-items')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // 为每个商品获取实时库存信息
-                    const itemsWithStock = data.items.map(item => {
-                        return {
-                            ...item,
-                            stock: item.stock || item.flowerStock || 0
-                        };
+                    const response = await fetch('/order/pay-existing', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            orderId: orderId,
+                            paymentMethod: selectedPaymentMethod
+                        })
                     });
 
-                    currentItems = itemsWithStock;
-                    displayOrderItems(itemsWithStock);
-                    calculateTotal(itemsWithStock);
-                    checkStock(itemsWithStock);
-                } else {
-                    showMessage('加载商品失败', 'error');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('网络错误', 'error');
-            });
-    }
+                    console.log('支付响应状态:', response.status);
 
-    // 加载立即购买商品 - 修复库存信息
-    function loadDirectOrderItems() {
-        fetch('/flower/detail-data/' + flowerId)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const item = {
-                        flowerId: data.flower.id,
-                        flowerName: data.flower.name,
-                        imageUrl: data.flower.image,
-                        unitPrice: data.flower.price,
-                        quantity: quantity,
-                        totalPrice: data.flower.price * quantity,
-                        stock: data.flower.stock, // 确保包含库存信息
-                        flowerStock: data.flower.stock // 双重保险
-                    };
-                    currentItems = [item];
-                    displayOrderItems([item]);
-                    calculateTotal([item]);
-                    checkStock([item]);
-                } else {
-                    showMessage('加载商品失败', 'error');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('网络错误', 'error');
-            });
-    }
+                    const data = await response.json();
+                    console.log('支付响应数据:', data);
 
-    // 计算总金额
-    function calculateTotal(items) {
-        const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
-        document.getElementById('subtotalAmount').textContent = '¥' + subtotal.toFixed(2);
-        document.getElementById('totalAmount').textContent = '¥' + subtotal.toFixed(2);
-    }
-
-    // 提交订单
-    function submitOrder(needPay) {
-        if (orderType === 'existing') {
-            // 现有订单支付
-            const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
-            payExistingOrder(existingOrderId, paymentMethod);
-        } else {
-            // 新订单创建
-            // 检查是否选择了地址
-            if (!selectedAddress) {
-                showMessage('请选择收货地址', 'error');
-                return;
-            }
-
-            const recipientName = document.getElementById('recipientName').value;
-            const recipientPhone = document.getElementById('recipientPhone').value;
-            const shippingAddress = document.getElementById('shippingAddress').value;
-            const note = document.getElementById('note').value;
-            const paymentMethod = needPay ? document.querySelector('input[name="paymentMethod"]:checked').value : null;
-
-            // 验证表单
-            if (!recipientName || !recipientPhone || !shippingAddress) {
-                showMessage('请填写完整的收货信息', 'error');
-                return;
-            }
-
-            // 再次检查库存
-            let hasStockIssue = false;
-            currentItems.forEach(item => {
-                if (item.stock < item.quantity) {
-                    hasStockIssue = true;
-                }
-            });
-
-            if (hasStockIssue) {
-                showMessage('商品库存发生变化，请刷新页面重新确认', 'error');
-                return;
-            }
-
-            let requestData = {
-                shippingAddress: shippingAddress,
-                recipientName: recipientName,
-                recipientPhone: recipientPhone,
-                note: note,
-                needPay: needPay
-            };
-
-            let url = '';
-            if (orderType === 'direct') {
-                url = '/order/create-direct';
-                requestData.flowerId = flowerId;
-                requestData.quantity = quantity;
-            } else {
-                url = '/order/create-from-cart';
-            }
-
-            // 禁用提交按钮防止重复提交
-            const submitBtn = document.getElementById('submitOrderBtn');
-            const cancelBtn = document.getElementById('cancelOrderBtn');
-            submitBtn.disabled = true;
-            cancelBtn.disabled = true;
-
-            if (needPay) {
-                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
-            } else {
-                cancelBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
-            }
-
-            fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(requestData)
-            })
-                .then(response => response.json())
-                .then(data => {
                     if (data.success) {
+                        showMessage(`${getPaymentMethodName(selectedPaymentMethod)}支付成功！`, 'success');
+                        setTimeout(() => {
+                            window.location.href = '/order/detail/' + existingOrderId;
+                        }, 1000);
+                    } else {
+                        showMessage(data.message || '支付失败', 'error');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
+                    }
+                } catch (error) {
+                    console.error('支付失败:', error);
+                    showMessage('支付失败，请重试: ' + error.message, 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
+                }
+
+            } else {
+                // 新订单创建
+                if (!selectedAddress) {
+                    showMessage('请选择收货地址', 'error');
+                    return;
+                }
+
+                if (!selectedPaymentMethod && needPay) {
+                    showMessage('请选择支付方式', 'error');
+                    return;
+                }
+
+                const recipientName = document.getElementById('recipientName').value;
+                const recipientPhone = document.getElementById('recipientPhone').value;
+                const shippingAddress = document.getElementById('shippingAddress').value;
+                const note = document.getElementById('note').value;
+
+                // 验证表单
+                if (!recipientName || !recipientPhone || !shippingAddress) {
+                    showMessage('请填写完整的收货信息', 'error');
+                    return;
+                }
+
+                // 检查库存
+                let hasStockIssue = false;
+                currentItems.forEach(item => {
+                    if (item.stock < item.quantity) {
+                        hasStockIssue = true;
+                    }
+                });
+
+                if (hasStockIssue) {
+                    showMessage('商品库存发生变化，请刷新页面重新确认', 'error');
+                    return;
+                }
+
+                let requestData = {
+                    shippingAddress: shippingAddress,
+                    recipientName: recipientName,
+                    recipientPhone: recipientPhone,
+                    note: note,
+                    needPay: needPay,
+                    paymentMethod: selectedPaymentMethod || 'cod' // 如果没有支付方式，默认设为货到付款
+                };
+
+                let url = '';
+                if (orderType === 'direct') {
+                    url = '/order/create-direct';
+                    requestData.flowerId = flowerId;
+                    requestData.quantity = quantity;
+                } else {
+                    url = '/order/create-from-cart';
+                }
+
+                // 禁用提交按钮防止重复提交
+                const submitBtn = document.getElementById('submitOrderBtn');
+                const cancelBtn = document.getElementById('cancelOrderBtn');
+                submitBtn.disabled = true;
+                cancelBtn.disabled = true;
+
+                if (needPay) {
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+                } else {
+                    cancelBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+                }
+
+                try {
+                    console.log('创建订单请求:', requestData);
+
+                    // 调用后端创建订单接口
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(requestData)
+                    });
+
+                    const data = await response.json();
+                    console.log('创建订单响应:', data);
+
+                    if (data.success) {
+                        const orderId = data.orderId;
+
                         if (needPay) {
-                            // 需要支付，调用支付接口
-                            payOrder(data.orderId, paymentMethod);
+                            // 需要支付
+                            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>支付处理中...';
+
+                            console.log('开始支付新订单，ID:', orderId, '支付方式:', selectedPaymentMethod);
+
+                            // 调用支付接口
+                            const payResponse = await fetch('/order/pay', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({
+                                    orderId: orderId,
+                                    paymentMethod: selectedPaymentMethod
+                                })
+                            });
+
+                            const payData = await payResponse.json();
+                            console.log('支付响应:', payData);
+
+                            if (payData.success) {
+                                showMessage(`${getPaymentMethodName(selectedPaymentMethod)}支付成功！`, 'success');
+                                setTimeout(() => {
+                                    window.location.href = '/order/detail/' + orderId;
+                                }, 1000);
+                            } else {
+                                showMessage(payData.message || '支付失败', 'error');
+                                setTimeout(() => {
+                                    window.location.href = '/order/detail/' + orderId;
+                                }, 2000);
+                            }
                         } else {
-                            // 不需要支付，直接跳转到订单详情页
-                            showMessage('订单创建成功！您可以在订单列表中查看待支付订单', 'success');
+                            // 不需要支付（取消支付或货到付款），直接跳转
+                            showMessage('订单创建成功！您可以在订单列表中查看订单', 'success');
                             setTimeout(() => {
-                                window.location.href = '/order/detail/' + data.orderId;
+                                window.location.href = '/order/detail/' + orderId;
                             }, 2000);
                         }
                     } else {
@@ -855,124 +623,529 @@
                         submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
                         cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>取消支付';
                     }
-                })
-                .catch(error => {
+                } catch (error) {
                     console.error('Error:', error);
                     showMessage('网络错误', 'error');
                     submitBtn.disabled = false;
                     cancelBtn.disabled = false;
                     submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
                     cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>取消支付';
+                }
+            }
+        }
+
+        // 获取支付方式名称
+        function getPaymentMethodName(value) {
+            const paymentNames = {
+                'wechat': '微信支付',
+                'alipay': '支付宝',
+                'bank': '银行卡',
+                'cod': '货到付款',
+                'qcoin': 'Q币支付'
+            };
+            return paymentNames[value] || value;
+        }
+
+        // 显示提示信息
+        function showMessage(message, type) {
+            const existingAlert = document.querySelector('.custom-alert');
+            if (existingAlert) {
+                existingAlert.remove();
+            }
+
+            const alert = document.createElement('div');
+            alert.className = `custom-alert alert alert-${type === 'error' ? 'danger' : 'success'} alert-dismissible fade show`;
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+            `;
+            alert.innerHTML = `
+                <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'} me-2"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+
+            document.body.appendChild(alert);
+
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.parentNode.removeChild(alert);
+                }
+            }, 5000);
+        }
+
+        // 加载现有订单
+        function loadExistingOrder(orderId) {
+            console.log('加载现有订单，ID:', orderId);
+
+            fetch('/order/detail-data/' + orderId)
+                .then(response => {
+                    console.log('订单详情响应状态:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('订单详情数据:', data);
+
+                    if (data.success) {
+                        const order = data.order;
+                        currentItems = order.orderItems;
+
+                        // 显示现有订单信息
+                        document.getElementById('existingOrderInfo').style.display = 'block';
+                        document.getElementById('existingOrderNumber').textContent = order.orderNumber;
+
+                        // 显示订单商品
+                        displayOrderItems(order.orderItems);
+                        calculateTotal(order.orderItems);
+                        checkStock(order.orderItems);
+
+                        // 填充收货信息
+                        fillExistingOrderInfo(order);
+
+                        // 隐藏地址选择，显示现有信息
+                        document.getElementById('addressSelectionArea').style.display = 'none';
+                        document.getElementById('checkoutForm').style.display = 'block';
+
+                        // 更新页面标题
+                        document.querySelector('.checkout-header h2').innerHTML =
+                            '<i class="fas fa-cash-register me-2"></i>支付订单';
+
+                        // 修改按钮文本 - 将"返回订单"改为"取消支付"
+                        document.getElementById('submitOrderBtn').innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
+                        document.getElementById('cancelOrderBtn').innerHTML = '<i class="fas fa-times me-2"></i>取消支付';
+
+                        console.log('现有订单加载完成:', order);
+
+                    } else {
+                        showMessage('加载订单失败: ' + (data.message || '未知错误'), 'error');
+                        setTimeout(() => {
+                            window.location.href = '/order/list';
+                        }, 2000);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('网络错误: ' + error.message, 'error');
                 });
         }
-    }
 
-    // 支付现有订单
-    function payExistingOrder(orderId, paymentMethod) {
-        const submitBtn = document.getElementById('submitOrderBtn');
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>支付处理中...';
+        // 显示订单商品
+        function displayOrderItems(items) {
+            const container = document.getElementById('orderItems');
+            if (items.length === 0) {
+                container.innerHTML = '<div class="empty-order">没有选中商品</div>';
+                return;
+            }
 
-        fetch('/order/pay', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                orderId: orderId,
-                paymentMethod: paymentMethod
-            })
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage('支付成功！', 'success');
-                    setTimeout(() => {
-                        window.location.href = '/order/detail/' + orderId;
-                    }, 2000);
-                } else {
-                    showMessage(data.message || '支付失败', 'error');
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('支付失败，请重试', 'error');
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
+            let html = '';
+            items.forEach(item => {
+                const stock = item.stock !== undefined ? item.stock :
+                    (item.flowerStock !== undefined ? item.flowerStock :
+                        (item.flower && item.flower.stock !== undefined ? item.flower.stock : 0));
+
+                const stockStatus = stock < item.quantity ?
+                    `<span class="badge bg-danger">库存不足</span>` :
+                    `<span class="badge bg-success">库存充足</span>`;
+
+                html += `
+                <div class="order-item">
+                    <div class="row align-items-center">
+                        <div class="col-2">
+                            <img src="${item.flowerImage || item.imageUrl || 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=80&h=80&fit=crop'}"
+                                 alt="${item.flowerName}" class="item-image">
+                        </div>
+                        <div class="col-5">
+                            <h6>${item.flowerName}</h6>
+                            <div class="item-price">¥${item.unitPrice.toFixed(2)}</div>
+                            <div class="stock-info">
+                                <small class="text-muted">库存: ${stock}件</small>
+                                ${stockStatus}
+                            </div>
+                        </div>
+                        <div class="col-2 text-center">
+                            <span class="quantity">×${item.quantity}</span>
+                        </div>
+                        <div class="col-3 text-end">
+                            <div class="item-total">¥${item.totalPrice.toFixed(2)}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
             });
-    }
-
-    // 支付新订单
-    function payOrder(orderId, paymentMethod) {
-        // 显示支付处理中状态
-        const submitBtn = document.getElementById('submitOrderBtn');
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>支付处理中...';
-
-        fetch('/order/pay', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                orderId: orderId,
-                paymentMethod: paymentMethod
-            })
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage('支付成功！', 'success');
-                    setTimeout(() => {
-                        window.location.href = '/order/detail/' + orderId;
-                    }, 2000);
-                } else {
-                    showMessage(data.message || '支付失败', 'error');
-                    // 支付失败时重新启用按钮
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showMessage('支付失败，请重试', 'error');
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
-            });
-    }
-
-    // 显示提示信息
-    function showMessage(message, type) {
-        const existingAlert = document.querySelector('.custom-alert');
-        if (existingAlert) {
-            existingAlert.remove();
+            container.innerHTML = html;
         }
 
-        const alert = document.createElement('div');
-        alert.className = `custom-alert alert alert-${type === 'error' ? 'danger' : 'success'} alert-dismissible fade show`;
-        alert.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 9999;
-            min-width: 300px;
-        `;
-        alert.innerHTML = `
-            <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'} me-2"></i>
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
+        // 检查库存
+        function checkStock(items) {
+            let hasStockIssue = false;
+            let warningMessage = '';
 
-        document.body.appendChild(alert);
+            items.forEach(item => {
+                const stock = item.stock !== undefined ? item.stock :
+                    (item.flowerStock !== undefined ? item.flowerStock : 0);
 
-        setTimeout(() => {
-            if (alert.parentNode) {
-                alert.parentNode.removeChild(alert);
+                if (stock < item.quantity) {
+                    hasStockIssue = true;
+                    warningMessage += `商品 "${item.flowerName}" 库存不足，当前库存: ${stock}，需求数量: ${item.quantity}\n`;
+                }
+            });
+
+            const warningElement = document.getElementById('stockWarning');
+            const submitBtn = document.getElementById('submitOrderBtn');
+            const cancelBtn = document.getElementById('cancelOrderBtn');
+
+            if (hasStockIssue) {
+                document.getElementById('warningMessage').textContent = warningMessage;
+                warningElement.style.display = 'block';
+                submitBtn.disabled = true;
+                cancelBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>库存不足无法下单';
+                cancelBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>库存不足无法下单';
+            } else {
+                warningElement.style.display = 'none';
+                submitBtn.disabled = false;
+                cancelBtn.disabled = false;
+                if (orderType === 'existing') {
+                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>确认支付';
+                    cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>返回订单';
+                } else {
+                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i>立即支付';
+                    cancelBtn.innerHTML = '<i class="fas fa-times me-2"></i>取消支付';
+                }
             }
-        }, 5000);
-    }
-</script>
-</body>
-</html>
+        }
+
+        // 填充现有订单信息
+        function fillExistingOrderInfo(order) {
+            document.getElementById('recipientName').value = order.recipientName;
+            document.getElementById('recipientPhone').value = order.recipientPhone;
+            document.getElementById('shippingAddress').value = order.shippingAddress;
+            document.getElementById('note').value = order.note || '';
+        }
+
+        // 加载用户地址
+        function loadUserAddresses() {
+            fetch('/user/address/list')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayAddressOptions(data.addresses);
+                    } else {
+                        showMessage('加载地址失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('网络错误', 'error');
+                });
+        }
+
+        // 显示地址选项
+        function displayAddressOptions(addresses) {
+            const container = document.getElementById('addressOptions');
+
+            if (addresses.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-4">
+                        <i class="fas fa-map-marker-alt fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">暂无收货地址，请添加地址</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            addresses.forEach(address => {
+                const isDefault = address.isDefault ? '<span class="address-default-badge">默认</span>' : '';
+                const isSelected = address.isDefault ? 'selected' : '';
+
+                html += `
+                    <div class="address-option ${isSelected}" onclick="selectAddress(${address.id}, this)" data-address-id="${address.id}">
+                        <div class="address-info">
+                            <span class="recipient-name">${address.recipientName}</span>
+                            <span class="recipient-phone">${address.recipientPhone}</span>
+                            ${isDefault}
+                        </div>
+                        <div class="address-text">${address.fullAddress}</div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+
+            // 自动选择默认地址
+            const defaultAddress = addresses.find(addr => addr.isDefault);
+            if (defaultAddress) {
+                selectAddress(defaultAddress.id);
+            }
+        }
+
+        // 选择地址
+        function selectAddress(addressId, element) {
+            // 移除所有选中状态
+            document.querySelectorAll('.address-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+
+            // 添加选中状态
+            if (element) {
+                element.classList.add('selected');
+            } else {
+                const targetElement = document.querySelector(`[data-address-id="${addressId}"]`);
+                if (targetElement) {
+                    targetElement.classList.add('selected');
+                }
+            }
+
+            // 获取地址详情并填充表单
+            fetch('/user/address/detail?addressId=' + addressId)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        selectedAddress = data.data;
+                        fillCheckoutForm(selectedAddress);
+                        document.getElementById('checkoutForm').style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('获取地址详情失败', 'error');
+                });
+        }
+
+        // 填充结算表单
+        function fillCheckoutForm(address) {
+            document.getElementById('recipientName').value = address.recipientName;
+            document.getElementById('recipientPhone').value = address.recipientPhone;
+            document.getElementById('shippingAddress').value = address.fullAddress;
+        }
+
+        // 加载地区数据
+        function loadRegionData() {
+            regionData = {
+                "北京市": {
+                    "北京市": ["东城区", "西城区", "朝阳区", "丰台区", "石景山区", "海淀区", "门头沟区", "房山区", "通州区", "顺义区", "昌平区", "大兴区", "怀柔区", "平谷区", "密云区", "延庆区"]
+                },
+                "天津市": {
+                    "天津市": ["和平区", "河东区", "河西区", "南开区", "河北区", "红桥区", "东丽区", "西青区", "津南区", "北辰区", "武清区", "宝坻区", "滨海新区", "宁河区", "静海区", "蓟州区"]
+                },
+                "广东省": {
+                    "广州市": ["荔湾区", "越秀区", "海珠区", "天河区", "白云区", "黄埔区", "番禺区", "花都区", "南沙区", "从化区", "增城区"],
+                    "深圳市": ["罗湖区", "福田区", "南山区", "宝安区", "龙岗区", "盐田区", "龙华区", "坪山区", "光明区"]
+                }
+            };
+
+            initModalProvinces();
+        }
+
+        // 初始化省份选择
+        function initModalProvinces() {
+            const provinceSelect = document.getElementById('modalProvince');
+            provinceSelect.innerHTML = '<option value="">选择省份</option>';
+
+            Object.keys(regionData).forEach(province => {
+                const option = document.createElement('option');
+                option.value = province;
+                option.textContent = province;
+                provinceSelect.appendChild(option);
+            });
+        }
+
+        // 省份变化事件
+        function onModalProvinceChange() {
+            const provinceSelect = document.getElementById('modalProvince');
+            const citySelect = document.getElementById('modalCity');
+            const districtSelect = document.getElementById('modalDistrict');
+            const selectedProvince = provinceSelect.value;
+
+            citySelect.innerHTML = '<option value="">选择城市</option>';
+            citySelect.disabled = !selectedProvince;
+            districtSelect.innerHTML = '<option value="">选择区县</option>';
+            districtSelect.disabled = true;
+
+            if (selectedProvince && regionData[selectedProvince]) {
+                Object.keys(regionData[selectedProvince]).forEach(city => {
+                    const option = document.createElement('option');
+                    option.value = city;
+                    option.textContent = city;
+                    citySelect.appendChild(option);
+                });
+                citySelect.disabled = false;
+            }
+        }
+
+        // 城市变化事件
+        function onModalCityChange() {
+            const provinceSelect = document.getElementById('modalProvince');
+            const citySelect = document.getElementById('modalCity');
+            const districtSelect = document.getElementById('modalDistrict');
+            const selectedProvince = provinceSelect.value;
+            const selectedCity = citySelect.value;
+
+            districtSelect.innerHTML = '<option value="">选择区县</option>';
+            districtSelect.disabled = true;
+
+            if (selectedProvince && selectedCity && regionData[selectedProvince] && regionData[selectedProvince][selectedCity]) {
+                const districts = regionData[selectedProvince][selectedCity];
+                if (districts.length > 0) {
+                    districts.forEach(district => {
+                        const option = document.createElement('option');
+                        option.value = district;
+                        option.textContent = district;
+                        districtSelect.appendChild(option);
+                    });
+                    districtSelect.disabled = false;
+                }
+            }
+        }
+
+        // 保存新地址
+        function saveNewAddress() {
+            const recipientName = document.getElementById('modalRecipientName').value.trim();
+            const recipientPhone = document.getElementById('modalRecipientPhone').value.trim();
+            const province = document.getElementById('modalProvince').value;
+            const city = document.getElementById('modalCity').value;
+            const district = document.getElementById('modalDistrict').value;
+            const detailAddress = document.getElementById('modalDetailAddress').value.trim();
+            const setAsDefault = document.getElementById('modalSetAsDefault').checked;
+
+            if (!recipientName) {
+                showMessage('请输入收货人姓名', 'error');
+                return;
+            }
+            if (!recipientPhone || !/^1[3-9]\d{9}$/.test(recipientPhone)) {
+                showMessage('请输入正确的11位手机号码', 'error');
+                return;
+            }
+            if (!province) {
+                showMessage('请选择省份', 'error');
+                return;
+            }
+            if (!city) {
+                showMessage('请选择城市', 'error');
+                return;
+            }
+            if (!detailAddress) {
+                showMessage('请输入详细地址', 'error');
+                return;
+            }
+
+            let fullAddress = province + ' ' + city;
+            if (district && district !== '选择区县') {
+                fullAddress += ' ' + district;
+            }
+            fullAddress += ' ' + detailAddress;
+
+            const addressData = {
+                recipientName: recipientName,
+                recipientPhone: recipientPhone,
+                province: province,
+                city: city,
+                district: district,
+                detailAddress: detailAddress,
+                isDefault: setAsDefault
+            };
+
+            const saveBtn = document.getElementById('saveAddressBtn');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>保存中...';
+
+            fetch('/user/address/add', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(addressData)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('地址添加成功', 'success');
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('addressModal'));
+                        modal.hide();
+                        document.getElementById('addressForm').reset();
+                        loadUserAddresses();
+                    } else {
+                        showMessage(data.message || '添加地址失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('网络错误', 'error');
+                })
+                .finally(() => {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = '保存地址';
+                });
+        }
+
+        // 加载购物车订单商品
+        function loadCartOrderItems() {
+            fetch('/cart/selected-items')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const itemsWithStock = data.items.map(item => {
+                            return {
+                                ...item,
+                                stock: item.stock || item.flowerStock || 0
+                            };
+                        });
+
+                        currentItems = itemsWithStock;
+                        displayOrderItems(itemsWithStock);
+                        calculateTotal(itemsWithStock);
+                        checkStock(itemsWithStock);
+                    } else {
+                        showMessage('加载商品失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('网络错误', 'error');
+                });
+        }
+
+        // 加载立即购买商品
+        function loadDirectOrderItems() {
+            fetch('/flower/detail-data/' + flowerId)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const item = {
+                            flowerId: data.flower.id,
+                            flowerName: data.flower.name,
+                            imageUrl: data.flower.image,
+                            unitPrice: data.flower.price,
+                            quantity: quantity,
+                            totalPrice: data.flower.price * quantity,
+                            stock: data.flower.stock,
+                            flowerStock: data.flower.stock
+                        };
+                        currentItems = [item];
+                        displayOrderItems([item]);
+                        calculateTotal([item]);
+                        checkStock([item]);
+                    } else {
+                        showMessage('加载商品失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showMessage('网络错误', 'error');
+                });
+        }
+
+        // 计算总金额
+        function calculateTotal(items) {
+            const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
+            document.getElementById('subtotalAmount').textContent = '¥' + subtotal.toFixed(2);
+            document.getElementById('totalAmount').textContent = '¥' + subtotal.toFixed(2);
+            document.getElementById('finalPaymentAmount').textContent = '¥' + subtotal.toFixed(2);
+        }
+    </script>
+    </body>
+    </html>

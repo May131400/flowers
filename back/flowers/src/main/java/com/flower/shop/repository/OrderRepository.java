@@ -15,8 +15,10 @@ import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    // 添加这个缺失的方法 - 使用 JPA 的默认方法
+    // 添加这个缺失的方法
     Optional<Order> findById(Long id);
+
+    Optional<Order> findByOrderNumber(String orderNumber);
 
     // 根据用户ID统计订单数量
     @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId")

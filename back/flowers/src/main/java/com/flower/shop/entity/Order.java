@@ -146,12 +146,6 @@ public class Order {
         return "已取消".equals(status);
     }
 
-    // 新增：判断是否可以评价
-    public boolean canReview() {
-        return ("已收货".equals(status) || "已完成".equals(status))
-                && (reviews == null || reviews.isEmpty());
-    }
-
     public String getCancelNote() {
         return this.note;
     }

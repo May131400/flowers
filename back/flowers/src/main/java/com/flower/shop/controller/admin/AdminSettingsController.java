@@ -2,6 +2,7 @@ package com.flower.shop.controller.admin;
 
 import com.flower.shop.service.SystemSettingService;
 import com.flower.shop.utils.AuthUtil;
+import com.flower.shop.utils.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,5 +160,59 @@ public class AdminSettingsController {
         }
 
         return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 保存支付设置（添加验证）
+     */
+    @PostMapping("/payment")
+    @ResponseBody
+    public Result savePaymentSettings(@RequestBody Map<String, Object> settings) {
+        try {
+            logger.info("保存支付设置: {}", settings);
+
+            // 将Object转换为Boolean
+            Map<String, Boolean> booleanSettings = new HashMap<>();
+
+            // 只处理已知的支付方式
+            String[] paymentMethods = {"wechatPay", "alipay", "bankCard", "cod"};
+
+            for (String method : paymentMethods) {
+                Object value = settings.get(method);
+                boolean enabled = false;
+
+                if (value != null) {
+                    if (value instanceof Boolean) {
+                        enabled = (Boolean) value;
+                    } else if (value instanceof String) {
+                        enabled = "true".equalsIgnoreCase((String) value);
+                    } else if (value instanceof Number) {
+                        enabled = ((Number) value).intValue() == 1;
+                    }
+                }
+
+                booleanSettings.put(method, enabled);
+            }
+
+            // 验证：至少启用一种支付方式
+            boolean atLeastOneEnabled = booleanSettings.values().stream()
+                    .anyMatch(enabled -> Boolean.TRUE.equals(enabled));
+
+            if (!atLeastOneEnabled) {
+                logger.warn("保存失败：至少需要启用一种支付方式");
+                return Result.error("至少需要启用一种支付方式");
+            }
+
+            // 保存设置 - 这里需要将Boolean转换回Object
+            Map<String, Object> settingsToSave = new HashMap<>(booleanSettings);
+            systemSettingService.savePaymentSettings(settingsToSave);
+
+            logger.info("支付设置保存成功");
+            return Result.success("支付设置保存成功");
+
+        } catch (Exception e) {
+            logger.error("保存支付设置失败: {}", e.getMessage(), e);
+            return Result.error("保存失败: " + e.getMessage());
+        }
     }
 }

@@ -1,11 +1,9 @@
 package com.flower.shop.service;
 
-import com.flower.shop.dto.OrderItemDTO;
-import com.flower.shop.dto.OrderRequest;
-import com.flower.shop.dto.OrderResponseDTO;
-import com.flower.shop.dto.OrderStatsDTO;
+import com.flower.shop.dto.*;
 import com.flower.shop.entity.*;
 import com.flower.shop.repository.*;
+import com.flower.shop.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,27 +44,27 @@ public class OrderService {
 
     @Autowired
     private ReservationService reservationService;
-
     @Autowired
     private CartService cartService;
+    @Autowired
+    private OrderValidationService orderValidationService;
+    @Autowired
+    private SystemSettingService systemSettingService;
 
     @Autowired
     private OrderRepository orderRepository;
-
     @Autowired
     private OrderItemRepository orderItemRepository;
-
     @Autowired
     private FlowerRepository flowerRepository;
-
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private  SystemSettingRepository systemSettingRepository;
 
     @Autowired
     private ReservationRepository reservationRepository;
 
-    @Autowired
-    private OrderValidationService orderValidationService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -189,39 +187,6 @@ public class OrderService {
     }
 
     // ==================== 订单支付 ====================
-
-    @Transactional
-    public void payOrder(Long orderId, String paymentMethod) {
-        Order order = getOrderById(orderId);
-
-        logger.info("🔍 支付订单 - 订单ID: {}, 当前状态: {}, 预订单ID: {}, 备注: {}",
-                orderId, order.getStatus(), order.getPreorderId(), order.getNote());
-
-        // 清理缓存
-        clearEntityManagerCache();
-
-        // 重新加载订单和订单项
-        order = getOrderById(orderId);
-        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
-
-        // 验证订单项
-        validateOrderItemsForPayment(orderItems);
-        logOrderItemsDetails(orderItems);
-
-        boolean isReservationOrder = isReservationOrder(order);
-
-        if (isReservationOrder) {
-            handleReservationOrderPayment(order, orderItems);
-        } else {
-            handleRegularOrderPayment(orderItems);
-        }
-
-        // 更新订单状态
-        updateOrderAfterPayment(order, paymentMethod);
-
-        logger.info("✅ 订单支付成功 - 订单号: {}, 支付方式: {}, 订单类型: {}",
-                order.getOrderNumber(), paymentMethod, isReservationOrder ? "预订订单" : "普通订单");
-    }
 
     private void clearEntityManagerCache() {
         try {
@@ -489,18 +454,8 @@ public class OrderService {
 
     // 预订订单处理
     @Transactional
-    public Order createOrderFromCart(Long userId, OrderRequest orderRequest) {
-        return createOrderFromCart(userId,
-                orderRequest.getShippingAddress(),
-                orderRequest.getRecipientName(),
-                orderRequest.getRecipientPhone(),
-                orderRequest.getNote(),
-                orderRequest.getNeedPay());
-    }
-
-    @Transactional
     public Order createOrderFromCart(Long userId, String shippingAddress, String recipientName,
-                                     String recipientPhone, String note, Boolean needPay) {
+                                     String recipientPhone, String note, Boolean needPay, String paymentMethod) {
         logger.info("🛒 开始创建订单 - 用户ID: {}, 备注: {}", userId, note);
 
         List<CartItem> cartItems = cartService.getSelectedCartItems(userId);
@@ -514,6 +469,15 @@ public class OrderService {
 
         // 创建订单
         Order order = buildOrder(userId, shippingAddress, recipientName, recipientPhone, note, isReservationOrder);
+
+        // 设置支付方式
+        if (paymentMethod != null && !paymentMethod.isEmpty()) {
+            order.setPaymentMethod(paymentMethod);
+        } else {
+            // 默认支付方式
+            order.setPaymentMethod("wechatPay");
+        }
+
         order.setTotalAmount(calculateTotalAmount(cartItems));
 
         Order savedOrder = orderRepository.save(order);
@@ -534,18 +498,8 @@ public class OrderService {
 
     // 立即购买
     @Transactional
-    public Order createDirectOrder(Long userId, Long flowerId, Integer quantity, OrderRequest orderRequest) {
-        return createDirectOrder(userId, flowerId, quantity,
-                orderRequest.getShippingAddress(),
-                orderRequest.getRecipientName(),
-                orderRequest.getRecipientPhone(),
-                orderRequest.getNote(),
-                orderRequest.getNeedPay());
-    }
-
-    @Transactional
     public Order createDirectOrder(Long userId, Long flowerId, Integer quantity, String shippingAddress,
-                                   String recipientName, String recipientPhone, String note, Boolean needPay) {
+                                   String recipientName, String recipientPhone, String note, Boolean needPay, String paymentMethod) {
 
         logger.info("🛒 立即购买创建订单 - 用户ID: {}, 鲜花ID: {}, 数量: {}, 备注: {}",
                 userId, flowerId, quantity, note);
@@ -562,6 +516,15 @@ public class OrderService {
 
         // 创建订单
         Order order = buildOrder(userId, shippingAddress, recipientName, recipientPhone, note, isReservationOrder);
+
+        // 设置支付方式
+        if (paymentMethod != null && !paymentMethod.isEmpty()) {
+            order.setPaymentMethod(paymentMethod);
+        } else {
+            // 默认支付方式
+            order.setPaymentMethod("wechatPay");
+        }
+
         order.setTotalAmount(calculateSingleProductAmount(flower, quantity));
 
         Order savedOrder = orderRepository.save(order);
@@ -975,7 +938,13 @@ public class OrderService {
      * 根据订单ID获取预订记录
      */
     public List<Reservation> getReservationsByOrderId(Long orderId) {
-        return reservationRepository.findByOrderId(orderId);
+        try {
+            // 这里调用您的reservationRepository
+            return reservationRepository.findByOrderId(orderId);
+        } catch (Exception e) {
+            logger.error("获取订单预订记录失败: {}", e.getMessage(), e);
+            return Collections.emptyList();
+        }
     }
 
     // ==================== 库存管理 ====================
@@ -1054,6 +1023,57 @@ public class OrderService {
 
     // ==================== 订单操作 ====================
 
+    /**
+     * 支付订单方法 - 添加支付方式验证
+     */
+    public void payOrder(Long orderId, String paymentMethod) {
+        logger.info("💰 开始支付订单 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+
+        // 1. 验证支付方式是否可用
+        if (!isPaymentMethodEnabled(paymentMethod)) {
+            logger.error("❌ 支付方式不可用 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+            throw new RuntimeException("该支付方式暂不可用");
+        }
+
+        // 2. 获取订单
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+        logger.info("订单详情 - 订单ID: {}, 状态: {}, 金额: {}",
+                orderId, order.getStatus(), order.getTotalAmount());
+
+        // 3. 检查订单状态
+        if (!"待支付".equals(order.getStatus())) {
+            logger.error("❌ 订单状态不允许支付 - 订单ID: {}, 状态: {}", orderId, order.getStatus());
+            throw new RuntimeException("订单状态不允许支付，当前状态：" + order.getStatus());
+        }
+
+        // 4. 验证预订订单的时间（如果适用）
+        if (isReservationOrder(order)) {
+            List<Reservation> reservations = getReservationsByOrderId(orderId);
+            if (!reservations.isEmpty()) {
+                Reservation reservation = reservations.get(0);
+                // 可以在这里添加时间验证逻辑
+                logger.info("📅 预订订单支付 - 配送时间: {} {}",
+                        reservation.getReservationDate(), reservation.getReservationTime());
+            }
+        }
+
+        // 5. 更新订单状态和支付方式
+        order.setStatus("已支付");
+        order.setPaymentMethod(paymentMethod);
+        order.setPaymentStatus("已支付");
+        order.setUpdatedTime(LocalDateTime.now());
+
+        // 保存订单
+        orderRepository.save(order);
+
+        // 6. 记录支付日志
+        createPaymentLog(orderId, paymentMethod);
+
+        logger.info("✅ 支付成功 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+    }
+
     public Optional<Order> findById(Long orderId) {
         return orderRepository.findById(orderId);
     }
@@ -1099,51 +1119,6 @@ public class OrderService {
         return orderValidationService.canReviewOrder(order);
     }
 
-    /**
-     * 检查预订订单是否可以确认收货 - 修复兼容性
-     */
-    public boolean canConfirmReservationOrder(Order order) {
-        if (!isReservationOrder(order)) {
-            return false;
-        }
-
-        // 1. 检查订单状态是否为"已发货"
-        if (!STATUS_SHIPPED.equals(order.getStatus())) {
-            logger.info("订单 {} 状态不是已发货，无法确认收货", order.getId());
-            return false;
-        }
-
-        // 2. 检查预订记录
-        List<Reservation> reservations = reservationService.getReservationsByOrderId(order.getId());
-        if (reservations.isEmpty()) {
-            logger.info("订单 {} 没有预订记录", order.getId());
-            return false;
-        }
-
-        // 3. 检查预订记录状态（中英文状态兼容）
-        Reservation reservation = reservations.get(0);
-        String reservationStatus = reservation.getStatus();
-
-        // ✅ 修复：兼容中英文状态
-        boolean isShipped = RESERVATION_SHIPPED.equals(reservationStatus) || "shipped".equals(reservationStatus);
-        if (!isShipped) {
-            logger.info("订单 {} 关联的预订记录状态不是已发货: {}", order.getId(), reservationStatus);
-            return false;
-        }
-
-        // 4. 检查配送时间是否已到达
-        LocalDate reservationDate = reservation.getReservationDate();
-        String reservationTime = reservation.getReservationTime();
-
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime deliveryEndTime = parseDeliveryEndTime(reservationDate, reservationTime);
-
-        boolean canConfirm = now.isAfter(deliveryEndTime);
-        logger.info("订单 {} 预订时间检查: 现在={}, 配送结束时间={}, 可以确认收货={}",
-                order.getId(), now, deliveryEndTime, canConfirm);
-
-        return canConfirm;
-    }
 
     /**
      * 修复订单状态同步方法 - 支持中英文状态
@@ -2034,8 +2009,6 @@ public class OrderService {
         return "RES" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
-    // 在OrderService类中添加以下缺失的方法：
-
 // ==================== 公共辅助方法 ====================
 
     /**
@@ -2138,4 +2111,251 @@ public class OrderService {
             cartService.removeSelectedItems(order.getUserId(), flowerIds);
         }
     }
+
+    // 获取默认支付设置
+    private Map<String, Boolean> getDefaultPaymentSettings() {
+        Map<String, Boolean> defaults = new HashMap<>();
+        defaults.put("wechat", true);
+        defaults.put("alipay", true);
+        defaults.put("bankCard", true);
+        defaults.put("cod", true);
+        return defaults;
+    }
+
+
+    /**
+     * 检查支付方式是否启用
+     */
+    private boolean isPaymentMethodEnabled(String paymentMethod) {
+        try {
+            // 从SystemSettingService获取支付设置
+            Map<String, Object> paymentSettings = systemSettingService.getPaymentSettings();
+
+            // 将支付方式映射到设置键
+            String settingKey = mapPaymentMethodToSettingKey(paymentMethod);
+            if (settingKey == null) {
+                return false;
+            }
+
+            // 检查是否启用
+            Object enabledObj = paymentSettings.get(settingKey);
+            boolean enabled = Boolean.TRUE.equals(enabledObj) ||
+                    "true".equalsIgnoreCase(String.valueOf(enabledObj));
+
+            logger.info("🔍 支付方式检查 - 方式: {}, 键: {}, 启用: {}",
+                    paymentMethod, settingKey, enabled);
+
+            return enabled;
+
+        } catch (Exception e) {
+            logger.error("❌ 检查支付方式异常: {}", e.getMessage(), e);
+            return false;
+        }
+    }
+
+    /**
+     * 映射支付方式到设置键
+     */
+    private String mapPaymentMethodToSettingKey(String paymentMethod) {
+        switch (paymentMethod) {
+            case "wechatPay":
+            case "wechat":
+                return "wechatPay";
+            case "alipay":
+                return "alipay";
+            case "bankCard":
+            case "bank":
+                return "bankCard";
+            case "cod":
+                return "cod";
+            default:
+                logger.warn("⚠️ 未知的支付方式: {}", paymentMethod);
+                return null;
+        }
+    }
+
+    /**
+     * 创建支付日志
+     */
+    private void createPaymentLog(Long orderId, String paymentMethod) {
+        try {
+            // 这里可以记录支付日志到数据库
+            logger.info("📝 记录支付日志 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+
+            // 实际实现时，可以保存到支付日志表
+            // paymentLogRepository.save(new PaymentLog(orderId, paymentMethod, LocalDateTime.now()));
+
+        } catch (Exception e) {
+            logger.error("记录支付日志失败: {}", e.getMessage());
+        }
+    }
+
+    // OrderService.java - 在适当位置添加以下方法
+
+    /**
+     * 检查是否可以确认预订订单的收货
+     */
+    public boolean canConfirmReservationOrder(Order order) {
+        if (!isReservationOrder(order)) {
+            return true; // 非预订订单按照正常流程处理
+        }
+
+        List<Reservation> reservations = getReservationsByOrderId(order.getId());
+        if (reservations.isEmpty()) {
+            logger.warn("预订订单 {} 没有找到预订记录", order.getId());
+            return true; // 如果没有预订记录，允许确认
+        }
+
+        Reservation reservation = reservations.get(0);
+
+        try {
+            // 检查预订配送时间
+            LocalDate reservationDate = reservation.getReservationDate();
+            String reservationTime = reservation.getReservationTime();
+
+            if (reservationDate == null || reservationTime == null) {
+                logger.warn("预订订单 {} 没有设置配送时间", order.getId());
+                return true; // 没有时间限制，允许确认
+            }
+
+            // 解析配送时间
+            if (!reservationTime.contains("-")) {
+                logger.warn("预订订单 {} 的配送时间格式不正确: {}", order.getId(), reservationTime);
+                return true; // 格式错误，允许确认
+            }
+
+            String startTimeStr = reservationTime.split("-")[0];
+            LocalDateTime deliveryStartTime = LocalDateTime.of(
+                    reservationDate,
+                    LocalTime.parse(startTimeStr)
+            );
+
+            LocalDateTime now = LocalDateTime.now();
+
+            // 只有到达或超过配送时间才能确认收货
+            boolean canConfirm = now.isAfter(deliveryStartTime) || now.isEqual(deliveryStartTime);
+
+            if (canConfirm) {
+                logger.info("✅ 预订订单 {} 可以确认收货，配送时间: {}，当前时间: {}",
+                        order.getId(), deliveryStartTime, now);
+            } else {
+                long minutesUntilDelivery = java.time.Duration.between(now, deliveryStartTime).toMinutes();
+                long hours = minutesUntilDelivery / 60;
+                long minutes = minutesUntilDelivery % 60;
+                logger.info("⏳ 预订订单 {} 还未到配送时间，还需等待 {}小时{}分钟",
+                        order.getId(), hours, minutes);
+            }
+
+            return canConfirm;
+
+        } catch (Exception e) {
+            logger.error("检查预订订单配送时间失败: {}", e.getMessage(), e);
+            return true; // 出错时允许确认
+        }
+    }
+
+    /**
+     * 检查是否在预订配送时间内
+     */
+    public boolean isWithinReservationDeliveryTime(Order order) {
+        if (!isReservationOrder(order)) {
+            return false;
+        }
+
+        List<Reservation> reservations = getReservationsByOrderId(order.getId());
+        if (reservations.isEmpty()) {
+            return false;
+        }
+
+        Reservation reservation = reservations.get(0);
+        return isWithinReservationDeliveryTime(reservation);
+    }
+
+    /**
+     * 检查是否在预订配送时间内（基于Reservation）
+     */
+    private boolean isWithinReservationDeliveryTime(Reservation reservation) {
+        try {
+            LocalDate reservationDate = reservation.getReservationDate();
+            String reservationTime = reservation.getReservationTime();
+
+            if (reservationDate == null || reservationTime == null || !reservationTime.contains("-")) {
+                return false;
+            }
+
+            String startTimeStr = reservationTime.split("-")[0];
+            String endTimeStr = reservationTime.split("-")[1];
+
+            LocalDateTime deliveryStartTime = LocalDateTime.of(
+                    reservationDate,
+                    LocalTime.parse(startTimeStr)
+            );
+            LocalDateTime deliveryEndTime = LocalDateTime.of(
+                    reservationDate,
+                    LocalTime.parse(endTimeStr)
+            );
+
+            LocalDateTime now = LocalDateTime.now();
+
+            boolean withinTime = !now.isBefore(deliveryStartTime) && !now.isAfter(deliveryEndTime);
+
+            logger.info("📅 预订配送时间检查 - 开始: {}, 结束: {}, 现在: {}, 是否在时间内: {}",
+                    deliveryStartTime, deliveryEndTime, now, withinTime);
+
+            return withinTime;
+        } catch (Exception e) {
+            logger.error("检查预订配送时间失败: {}", e.getMessage(), e);
+            return false;
+        }
+    }
+
+    /**
+     * 检查是否超过预订配送时间
+     */
+    public boolean isPastReservationDeliveryTime(Order order) {
+        if (!isReservationOrder(order)) {
+            return false;
+        }
+
+        List<Reservation> reservations = getReservationsByOrderId(order.getId());
+        if (reservations.isEmpty()) {
+            return false;
+        }
+
+        Reservation reservation = reservations.get(0);
+        return isPastReservationDeliveryTime(reservation);
+    }
+
+    /**
+     * 检查是否超过预订配送时间（基于Reservation）
+     */
+    private boolean isPastReservationDeliveryTime(Reservation reservation) {
+        try {
+            LocalDate reservationDate = reservation.getReservationDate();
+            String reservationTime = reservation.getReservationTime();
+
+            if (reservationDate == null || reservationTime == null || !reservationTime.contains("-")) {
+                return false;
+            }
+
+            String endTimeStr = reservationTime.split("-")[1];
+            LocalDateTime deliveryEndTime = LocalDateTime.of(
+                    reservationDate,
+                    LocalTime.parse(endTimeStr)
+            );
+
+            LocalDateTime now = LocalDateTime.now();
+
+            boolean pastTime = now.isAfter(deliveryEndTime);
+
+            logger.info("📅 预订配送时间检查 - 结束时间: {}, 现在: {}, 是否已超过: {}",
+                    deliveryEndTime, now, pastTime);
+
+            return pastTime;
+        } catch (Exception e) {
+            logger.error("检查是否超过预订配送时间失败: {}", e.getMessage(), e);
+            return false;
+        }
+    }
+
 }

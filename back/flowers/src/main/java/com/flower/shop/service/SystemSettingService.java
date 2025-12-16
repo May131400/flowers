@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flower.shop.entity.SystemSetting;
 import com.flower.shop.repository.SystemSettingRepository;
+import groovy.util.logging.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class SystemSettingService {
 
@@ -292,10 +294,11 @@ public class SystemSettingService {
                 break;
 
             case "payment":
-                defaultSettings.put("wechatPay", true);
-                defaultSettings.put("alipay", true);
-                defaultSettings.put("bankCard", false);
-                defaultSettings.put("cod", true);
+                defaultSettings.put("wechatPay", true);    // 微信支付
+                defaultSettings.put("alipay", true);       // 支付宝
+                defaultSettings.put("bankCard", false);    // 银行卡
+                defaultSettings.put("cod", true);          // 货到付款
+                defaultSettings.put("qqCoin", true);      // Q币支付
                 defaultSettings.put("wechatMerchantId", "");
                 defaultSettings.put("alipayMerchantId", "");
                 defaultSettings.put("paymentCallback", "");
@@ -318,6 +321,7 @@ public class SystemSettingService {
                 defaultSettings.put("backupTime", "02:00");
                 defaultSettings.put("backupRetention", 30);
                 break;
+
         }
 
         return defaultSettings;
@@ -346,6 +350,7 @@ public class SystemSettingService {
         descriptions.put("alipay", "支付宝开关");
         descriptions.put("bankCard", "银行卡支付开关");
         descriptions.put("cod", "货到付款开关");
+        descriptions.put("qqCoin", "Q币支付开关");
         descriptions.put("wechatMerchantId", "微信商户号");
         descriptions.put("alipayMerchantId", "支付宝商户号");
         descriptions.put("paymentCallback", "支付回调地址");
@@ -367,29 +372,5 @@ public class SystemSettingService {
         descriptions.put("backupRetention", "保留备份数量");
 
         return descriptions.getOrDefault(key, group + "." + key);
-    }
-
-    /**
-     * 清理旧格式的设置（可选，可以运行一次来清理数据库）
-     */
-    public void cleanupOldFormatSettings() {
-        try {
-            List<SystemSetting> allSettings = systemSettingRepository.findAll();
-
-            for (SystemSetting setting : allSettings) {
-                String key = setting.getKey();
-                if (key.contains(".")) {
-                    String[] parts = key.split("\\.");
-                    if (parts.length > 2) {
-                        // 这是旧格式的键，如 basic.shop.name
-                        // 可以删除或更新为新格式
-                        System.out.println("发现旧格式键: " + key);
-                        // systemSettingRepository.delete(setting); // 谨慎使用
-                    }
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
     }
 }

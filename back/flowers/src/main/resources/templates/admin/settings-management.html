@@ -192,7 +192,6 @@
                                 <span class="slider"></span>
                             </label>
                         </div>
-
                         <div class="setting-item">
                             <div class="setting-info">
                                 <div class="setting-title">支付宝</div>
@@ -203,7 +202,6 @@
                                 <span class="slider"></span>
                             </label>
                         </div>
-
                         <div class="setting-item">
                             <div class="setting-info">
                                 <div class="setting-title">银行卡支付</div>
@@ -214,7 +212,6 @@
                                 <span class="slider"></span>
                             </label>
                         </div>
-
                         <div class="setting-item">
                             <div class="setting-info">
                                 <div class="setting-title">货到付款</div>
@@ -222,6 +219,16 @@
                             </div>
                             <label class="switch">
                                 <input type="checkbox" id="cod">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Q币支付</div>
+                                <div class="setting-desc">启用/禁用Q币支付功能</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="qcoin">
                                 <span class="slider"></span>
                             </label>
                         </div>
@@ -758,16 +765,45 @@
     // 填充支付设置
     function populatePaymentSettings(settings) {
         if (!settings) return;
-
         console.log('填充支付设置:', settings);
 
-        if (settings.wechatPay !== undefined) document.getElementById('wechatPay').checked = settings.wechatPay === true || settings.wechatPay === 'true';
-        if (settings.alipay !== undefined) document.getElementById('alipay').checked = settings.alipay === true || settings.alipay === 'true';
-        if (settings.bankCard !== undefined) document.getElementById('bankCard').checked = settings.bankCard === true || settings.bankCard === 'true';
-        if (settings.cod !== undefined) document.getElementById('cod').checked = settings.cod === true || settings.cod === 'true';
+        // 使用明确的值设置，避免undefined的问题
+        const wechatPayValue = settings.wechatPay;
+        const alipayValue = settings.alipay;
+        const bankCardValue = settings.bankCard;
+        const codValue = settings.cod;
+        const qcoinValue = settings.qcoin;
+
+        console.log('支付设置详细值:', {
+            wechatPay: wechatPayValue,
+            alipay: alipayValue,
+            bankCard: bankCardValue,
+            cod: codValue,
+            qcoin: qcoinValue
+        });
+
+        // 设置复选框状态，确保正确处理各种类型
+        document.getElementById('wechatPay').checked = convertToBoolean(wechatPayValue);
+        document.getElementById('alipay').checked = convertToBoolean(alipayValue);
+        document.getElementById('bankCard').checked = convertToBoolean(bankCardValue);
+        document.getElementById('cod').checked = convertToBoolean(codValue);
+        document.getElementById('qcoin').checked = convertToBoolean(qcoinValue);
     }
 
-    // 填充通知设置
+    // 辅助函数：将各种类型的值转换为布尔值
+    function convertToBoolean(value) {
+        if (value === undefined || value === null) return false;
+        if (typeof value === 'boolean') return value;
+        if (typeof value === 'string') {
+            return value.toLowerCase() === 'true' || value === '1';
+        }
+        if (typeof value === 'number') {
+            return value === 1;
+        }
+        return !!value;
+    }
+
+        // 填充通知设置
     function populateNotificationSettings(settings) {
         if (!settings) return;
 
@@ -854,6 +890,14 @@
         }
     }
 
+    // 更新内存中的支付设置
+    function updatePaymentSettingsInMemory(settings) {
+        localStorage.setItem('paymentSettings', JSON.stringify(settings));
+        localStorage.setItem('paymentSettingsTimestamp', new Date().getTime());
+
+        console.log('支付设置已更新到本地存储:', settings);
+    }
+
     // 保存支付设置
     async function savePaymentSettings() {
         console.log('开始保存支付设置...');
@@ -867,11 +911,21 @@
                 wechatPay: document.getElementById('wechatPay').checked,
                 alipay: document.getElementById('alipay').checked,
                 bankCard: document.getElementById('bankCard').checked,
-                cod: document.getElementById('cod').checked
+                cod: document.getElementById('cod').checked,
+                qcoin: document.getElementById('qcoin').checked
             };
 
             console.log('要保存的支付设置:', settings);
 
+            // 验证至少开启一种支付方式
+            const enabledCount = Object.values(settings).filter(Boolean).length;
+            if (enabledCount === 0) {
+                showMessage('请至少开启一种支付方式', 'error');
+                setButtonLoading(saveBtn, false, originalText);
+                return;
+            }
+
+            // 调用后端API保存支付设置
             const response = await fetch('/admin/settings/payment', {
                 method: 'POST',
                 headers: {
@@ -886,6 +940,12 @@
 
             if (data.success) {
                 showMessage('支付设置保存成功', 'success');
+
+                // 更新本地状态
+                updatePaymentSettingsInMemory(settings);
+
+                // 提示用户设置已更新
+                showMessage('支付设置已更新，用户下次访问结算页面时将看到最新的支付选项', 'success');
             } else {
                 showMessage('保存失败: ' + data.message, 'error');
             }
@@ -895,6 +955,25 @@
         } finally {
             setButtonLoading(saveBtn, false, originalText);
         }
+    }
+
+
+    // 通知支付设置更新
+    function notifyPaymentSettingsUpdate() {
+        // 发送系统通知（如果需要）
+        console.log('支付设置已更新，通知系统...');
+
+        // 这里可以调用一个后端接口，清除所有用户的支付方式缓存
+        fetch('/admin/settings/refresh-payment-cache', {
+            method: 'POST',
+            credentials: 'include'
+        }).then(response => {
+            if (response.ok) {
+                console.log('支付缓存刷新成功');
+            }
+        }).catch(error => {
+            console.error('刷新支付缓存失败:', error);
+        });
     }
 
     // 保存通知设置
@@ -1274,7 +1353,7 @@
         }
     }
 
-    // 修改日志加载函数，支持筛选
+    // 修改日志加载函数
     function applyLogFilter() {
         loadLogs(1);
     }
@@ -1504,7 +1583,7 @@
         updateSelectAllCheckbox();
     }
 
-    // 辅助函数 - 获取日志级别样式
+    // 辅助函数
     function getLogLevelBadgeClass(level) {
         const levelStr = (level || '').toLowerCase();
         switch (levelStr) {

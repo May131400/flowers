@@ -7,6 +7,14 @@ let viewerCurrentIndex = 0; // 当前查看的图片索引
 let isViewerOpen = false; // 查看器是否打开
 let currentReviewImages = [];
 let currentReviewImageIndex = 0;
+let paymentSettings = null; // 全局变量存储支付设置
+
+let enabledPaymentMethods = {
+    wechatPay: true,
+    alipay: false,
+    bankCard: false,
+    cod: false
+}; // 全局变量：启用的支付方式
 
 // ==================== 页面初始化 ====================
 document.addEventListener('DOMContentLoaded', function () {
@@ -35,7 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // ==================== 修复评价图片点击事件 ====================
 function fixReviewImageClicks() {
     // 使用事件委托处理评价图片点击
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
         // 检查是否点击了评价图片
         const imgElement = e.target.closest('.review-display-image');
         if (imgElement) {
@@ -91,12 +99,12 @@ function initImprovedStarRating() {
 
     // 添加鼠标悬停效果
     stars.forEach(star => {
-        star.addEventListener('mouseenter', function(e) {
+        star.addEventListener('mouseenter', function (e) {
             const rating = parseInt(this.getAttribute('for').split('-')[1]);
             highlightStars(rating);
         });
 
-        star.addEventListener('mouseleave', function(e) {
+        star.addEventListener('mouseleave', function (e) {
             const checkedInput = starRating.querySelector('input[type="radio"]:checked');
             if (checkedInput) {
                 const rating = parseInt(checkedInput.value);
@@ -111,7 +119,7 @@ function initImprovedStarRating() {
 
     // 添加点击事件
     inputs.forEach(input => {
-        input.addEventListener('change', function() {
+        input.addEventListener('change', function () {
             const rating = parseInt(this.value);
             highlightStars(rating);
             updateRatingText(rating);
@@ -523,27 +531,29 @@ function showSimpleSuccessMessage(message) {
     `;
 
     document.body.appendChild(alertDiv);
-    setTimeout(() => { if (alertDiv.parentNode) alertDiv.remove(); }, 1500);
+    setTimeout(() => {
+        if (alertDiv.parentNode) alertDiv.remove();
+    }, 1500);
 }
 
-/**
- * 更新订单状态显示
- */
-function updateOrderStatus(newStatus) {
-    const statusCard = document.querySelector('.status-card');
-    const inlineStatus = document.querySelector('.inline-status');
+// 更新订单状态显示
+function updateOrderStatus(orderId) {
+    // 更新订单状态为已支付
+    const statusElement = document.querySelector('.status-label');
+    if (statusElement) {
+        statusElement.textContent = '已支付';
 
-    if (statusCard) {
-        statusCard.querySelector('.status-label').textContent = newStatus;
-        statusCard.className = 'status-card';
-        statusCard.classList.add('status-' + newStatus);
+        // 更新状态卡片样式
+        const statusCard = document.querySelector('.status-card');
+        if (statusCard) {
+            statusCard.className = statusCard.className.replace(/status-\S+/, 'status-已支付');
+        }
     }
 
-    if (inlineStatus) {
-        inlineStatus.textContent = newStatus;
-    }
-
-    console.log('订单状态更新为:', newStatus);
+    // 隐藏支付按钮
+    document.querySelectorAll('.pay-order-btn').forEach(button => {
+        button.style.display = 'none';
+    });
 }
 
 // ==================== 评价功能 ====================
@@ -701,7 +711,7 @@ function displayImagePreviews() {
     selectedFiles.forEach((file, index) => {
         const reader = new FileReader();
 
-        reader.onload = function(e) {
+        reader.onload = function (e) {
             const previewItem = document.createElement('div');
             previewItem.className = 'image-preview-item';
             previewItem.dataset.index = index;
@@ -716,13 +726,13 @@ function displayImagePreviews() {
             removeBtn.className = 'remove-btn';
             removeBtn.innerHTML = '<i class="fas fa-times"></i>';
             removeBtn.title = '删除图片';
-            removeBtn.onclick = function(e) {
+            removeBtn.onclick = function (e) {
                 e.stopPropagation();
                 removeImage(index);
             };
 
             // 点击预览 - 修复这里，确保传递正确的索引
-            previewItem.onclick = function() {
+            previewItem.onclick = function () {
                 console.log('点击预览图片，索引:', index);
                 openUploadedImageModal(index);
             };
@@ -771,7 +781,7 @@ function openUploadedImageModal(startIndex) {
     const loadPromises = selectedFiles.map(file => {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function (e) {
                 viewerImages.push(e.target.result);
                 resolve();
             };
@@ -1039,7 +1049,7 @@ function showImageViewerModal() {
     // 确保模态框可以点击关闭
     const modalContent = modalElement.querySelector('.modal-content');
     if (modalContent) {
-        modalContent.addEventListener('click', function(e) {
+        modalContent.addEventListener('click', function (e) {
             // 如果点击的是模态框内容而不是图片，不阻止事件冒泡
             if (!e.target.closest('.image-main-view') && !e.target.closest('.viewer-nav-btn')) {
                 e.stopPropagation();
@@ -1063,7 +1073,7 @@ function updateImageViewer() {
 
         // 预加载图片
         const img = new Image();
-        img.onload = function() {
+        img.onload = function () {
             viewerImage.src = viewerImages[viewerCurrentIndex];
             imageCounter.textContent = `${viewerCurrentIndex + 1}/${viewerImages.length}`;
 
@@ -1074,7 +1084,7 @@ function updateImageViewer() {
             }, 100);
         };
 
-        img.onerror = function() {
+        img.onerror = function () {
             console.error('图片加载失败:', viewerImages[viewerCurrentIndex]);
             imageLoader.classList.remove('active');
         };
@@ -1165,7 +1175,7 @@ function viewerNextImage() {
 function handleViewerKeyboard(e) {
     if (!isViewerOpen) return;
 
-    switch(e.key) {
+    switch (e.key) {
         case 'ArrowLeft':
             e.preventDefault();
             viewerPrevImage();
@@ -1417,7 +1427,10 @@ function formatFileSize(bytes) {
 
 // 防止重复提交
 let isSubmitting = false;
-function safeButtonClick(func, ...args) { /* ... */ }
+
+function safeButtonClick(func, ...args) { /* ... */
+}
+
 // 包装现有的按钮点击函数
 const originalConfirmReceipt = confirmReceipt;
 confirmReceipt = function (orderId) {
@@ -1445,7 +1458,7 @@ reorder = function (orderId) {
  * 事件委托处理按钮点击
  */
 function setupButtonEventDelegation() {
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
         const button = e.target.closest('[data-action]');
         if (!button) return;
 
@@ -1455,7 +1468,7 @@ function setupButtonEventDelegation() {
 
         console.log('按钮点击:', action, '订单ID:', orderId);
 
-        switch(action) {
+        switch (action) {
             case 'confirmReceipt':
                 e.preventDefault();
                 confirmReceipt(orderId);
@@ -1490,7 +1503,7 @@ function setupConfirmReceiptButton() {
         confirmReceiptBtn.parentNode.replaceChild(newBtn, confirmReceiptBtn);
 
         // 添加新的事件监听器
-        newBtn.addEventListener('click', function(e) {
+        newBtn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             confirmReceipt(orderId);
@@ -1504,7 +1517,7 @@ function setupConfirmReceiptButton() {
  * 事件委托处理所有按钮点击
  */
 function setupEventDelegation() {
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
         // 处理再来一单按钮
         if (e.target.closest('.reorder-btn')) {
             e.preventDefault();
@@ -1529,8 +1542,8 @@ function setupEventDelegation() {
     });
 }
 
-// ==================== 在页面加载时初始化 ====================
-document.addEventListener('DOMContentLoaded', function() {
+// ==================== 页面加载时初始化 ====================
+document.addEventListener('DOMContentLoaded', function () {
     console.log('页面加载完成，初始化再来一单功能...');
 
     // 检查所有再来一单按钮
@@ -1566,262 +1579,1374 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 100);
 });
 
+document.addEventListener('DOMContentLoaded', function () {
+    console.log('🔄 页面加载完成，开始初始化支付功能...');
+
+    // 加载支付设置
+    loadPaymentSettings().then(() => {
+        // 初始化支付按钮
+        initPayButton();
+    }).catch(error => {
+        console.error('加载支付设置失败:', error);
+        // 使用默认支付方式
+        initPayButton();
+    });
+
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('🔄 页面加载完成，开始初始化支付功能...');
+
+    // 初始化支付按钮（异步）
+    setTimeout(async () => {
+        await initPayButton();
+    }, 100);
+
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    console.log('🔄 页面加载完成，开始初始化配送时间修改功能...');
+
+    // 查找修改配送时间按钮
+    const modifyTimeBtn = document.querySelector('.modify-time-btn');
+    console.log('🔍 修改配送时间按钮:', modifyTimeBtn);
+
+    if (modifyTimeBtn) {
+        modifyTimeBtn.addEventListener('click', function () {
+            const orderId = this.getAttribute('data-order-id');
+            console.log('📅 点击修改配送时间按钮，订单ID:', orderId);
+
+            // 打开模态框
+            const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+            modal.show();
+
+            // 加载当前配送时间
+            loadCurrentDeliveryTime(orderId);
+        });
+    } else {
+        console.warn('⚠️ 没有找到修改配送时间按钮！检查HTML中是否有class="modify-time-btn"的按钮');
+    }
+
+    // 2. 确认修改按钮事件
+    const confirmModifyBtn = document.getElementById('confirmModifyBtn');
+    if (confirmModifyBtn) {
+        confirmModifyBtn.addEventListener('click', function () {
+            const orderId = document.getElementById('orderIdInput').value;
+            const newDeliveryTime = document.getElementById('newDeliveryTime').value;
+
+            if (!newDeliveryTime) {
+                alert('请选择新的配送时间');
+                return;
+            }
+
+            console.log('📅 提交修改配送时间，订单ID:', orderId, '新时间:', newDeliveryTime);
+
+            // 调用API修改配送时间
+            updateDeliveryTime(orderId, newDeliveryTime);
+        });
+    }
+});
+
+document.addEventListener('DOMContentLoaded', async function() {
+    console.log('💰 初始化支付功能...');
+
+    // 1. 加载支付设置
+    await loadPaymentSettings();
+
+    // 2. 初始化支付按钮
+    initPayButtons();
+});
 // ==================== 配送时间修改功能 ====================
 // 注意：以下函数已经移动到HTML中的内联脚本中，这里注释掉以避免重复
 
-// document.addEventListener('DOMContentLoaded', function() {
-//     console.log('🔄 页面加载完成，开始初始化配送时间修改功能...');
+// 加载当前配送时间
+function loadCurrentDeliveryTime(orderId) {
+    console.log('📋 加载当前配送时间，订单ID:', orderId);
 
-//     // 查找修改配送时间按钮
-//     const modifyTimeBtn = document.querySelector('.modify-time-btn');
-//     console.log('🔍 修改配送时间按钮:', modifyTimeBtn);
+    // 从页面获取当前配送时间
+    const deliveryTimeElement = document.querySelector('.delivery-time-info');
+    if (deliveryTimeElement) {
+        const currentTime = deliveryTimeElement.textContent.trim();
+        console.log('🕐 当前配送时间:', currentTime);
 
-//     if (modifyTimeBtn) {
-//         modifyTimeBtn.addEventListener('click', function() {
-//             const orderId = this.getAttribute('data-order-id');
-//             console.log('📅 点击修改配送时间按钮，订单ID:', orderId);
+        // 设置订单ID
+        document.getElementById('orderIdInput').value = orderId;
 
-//             // 打开模态框
-//             const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
-//             modal.show();
+        // 设置默认时间
+        if (currentTime) {
+            document.getElementById('newDeliveryTime').value = currentTime;
+        }
+    }
+}
 
-//             // 加载当前配送时间
-//             loadCurrentDeliveryTime(orderId);
-//         });
-//     } else {
-//         console.warn('⚠️ 没有找到修改配送时间按钮！检查HTML中是否有class="modify-time-btn"的按钮');
-//     }
+// 更新配送时间
+function updateDeliveryTime(orderId, newDeliveryTime) {
+    console.log('🔄 开始更新配送时间...');
 
-//     // 2. 确认修改按钮事件
-//     const confirmModifyBtn = document.getElementById('confirmModifyBtn');
-//     if (confirmModifyBtn) {
-//         confirmModifyBtn.addEventListener('click', function() {
-//             const orderId = document.getElementById('orderIdInput').value;
-//             const newDeliveryTime = document.getElementById('newDeliveryTime').value;
+    // 首先检查是否可以修改
+    checkCanModifyTime(orderId, newDeliveryTime)
+        .then(canModify => {
+            if (!canModify) {
+                alert('当前时间无法修改配送时间');
+                return;
+            }
 
-//             if (!newDeliveryTime) {
-//                 alert('请选择新的配送时间');
-//                 return;
-//             }
+            // 获取预订ID
+            const reservationId = document.querySelector('.reservation-id')?.textContent?.trim() || '';
 
-//             console.log('📅 提交修改配送时间，订单ID:', orderId, '新时间:', newDeliveryTime);
-
-//             // 调用API修改配送时间
-//             updateDeliveryTime(orderId, newDeliveryTime);
-//         });
-//     }
-// });
-
-// 加载当前配送时间（移动到HTML中）
-// function loadCurrentDeliveryTime(orderId) {
-//     console.log('📋 加载当前配送时间，订单ID:', orderId);
-
-//     // 从页面获取当前配送时间
-//     const deliveryTimeElement = document.querySelector('.delivery-time-info');
-//     if (deliveryTimeElement) {
-//         const currentTime = deliveryTimeElement.textContent.trim();
-//         console.log('🕐 当前配送时间:', currentTime);
-
-//         // 设置订单ID
-//         document.getElementById('orderIdInput').value = orderId;
-
-//         // 设置默认时间
-//         if (currentTime) {
-//             document.getElementById('newDeliveryTime').value = currentTime;
-//         }
-//     }
-// }
-
-// 更新配送时间（移动到HTML中）
-// function updateDeliveryTime(orderId, newDeliveryTime) {
-//     console.log('🔄 开始更新配送时间...');
-
-//     // 首先检查是否可以修改
-//     checkCanModifyTime(orderId, newDeliveryTime)
-//         .then(canModify => {
-//             if (!canModify) {
-//                 alert('当前时间无法修改配送时间');
-//                 return;
-//             }
-
-//             // 获取预订ID
-//             const reservationId = document.querySelector('.reservation-id')?.textContent?.trim() || '';
-
-//             // 调用API
-//             fetch(`/order/reservation/${reservationId}/update-delivery-time`, {
-//                 method: 'POST',
-//                 headers: {
-//                     'Content-Type': 'application/json',
-//                 },
-//                 body: JSON.stringify({
-//                     deliveryTime: newDeliveryTime
-//                 })
-//             })
-//                 .then(response => response.json())
-//                 .then(data => {
-//                     if (data.success) {
-//                         alert('配送时间修改成功！');
-//                         location.reload(); // 刷新页面
-//                     } else {
-//                         alert('修改失败：' + data.message);
-//                     }
-//                 })
-//                 .catch(error => {
-//                     console.error('❌ 修改配送时间失败:', error);
-//                     alert('修改失败，请稍后重试');
-//                 });
-//         });
-// }
+            // 调用API
+            fetch(`/order/reservation/${reservationId}/update-delivery-time`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    deliveryTime: newDeliveryTime
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('配送时间修改成功！');
+                        location.reload(); // 刷新页面
+                    } else {
+                        alert('修改失败：' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('❌ 修改配送时间失败:', error);
+                    alert('修改失败，请稍后重试');
+                });
+        });
+}
 
 // 检查是否可以修改时间（移动到HTML中）
-// function checkCanModifyTime(orderId, currentTime) {
-//     return fetch(`/order/check-modify-time/${orderId}`, {
-//         method: 'POST',
-//         headers: {
-//             'Content-Type': 'application/json',
-//         },
-//         body: JSON.stringify({
-//             currentTime: currentTime
-//         })
-//     })
-//         .then(response => response.json())
-//         .then(data => {
-//             console.log('⏰ 检查结果:', data);
-//             return data.canModify || false;
-//         })
-//         .catch(error => {
-//             console.error('❌ 检查时间失败:', error);
-//             return false;
-//         });
-// }
+function checkCanModifyTime(orderId, currentTime) {
+    return fetch(`/order/check-modify-time/${orderId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            currentTime: currentTime
+        })
+    })
+        .then(response => response.json())
+        .then(data => {
+            console.log('⏰ 检查结果:', data);
+            return data.canModify || false;
+        })
+        .catch(error => {
+            console.error('❌ 检查时间失败:', error);
+            return false;
+        });
+}
 
 // ==================== 立即支付功能 ====================
-// 注意：支付功能已移动到HTML中的内联脚本中，这里注释掉以避免重复
 
-// // 立即支付功能
-// function initPayButton() {
-//     console.log('💰 初始化立即支付按钮...');
+// 初始化支付按钮
+async function initPayButton() {
+    console.log('💰 初始化支付功能...');
 
-//     const payButtons = document.querySelectorAll('.pay-order-btn');
-//     console.log('🔍 找到支付按钮数量:', payButtons.length);
+    const payButtons = document.querySelectorAll('.pay-order-btn');
+    if (payButtons.length === 0) {
+        console.log('❌ 没有找到支付按钮');
+        return;
+    }
 
-//     payButtons.forEach(button => {
-//         button.addEventListener('click', function(e) {
-//             e.preventDefault();
+    try {
+        // 获取启用的支付方式
+        const enabledMethods = await getEnabledPaymentMethods();
+        const enabledCount = Object.keys(enabledMethods).length;
 
-//             const orderId = this.getAttribute('data-order-id');
-//             console.log('💳 点击立即支付，订单ID:', orderId);
+        console.log('📊 可用的支付方式:', enabledMethods, '数量:', enabledCount);
 
-//             if (!orderId) {
-//                 alert('订单ID无效');
-//                 return;
-//             }
+        if (enabledCount === 0) {
+            // 没有可用的支付方式
+            console.log('⚠️ 没有可用的支付方式');
+            payButtons.forEach(button => {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-ban me-2"></i>暂无支付方式';
+                button.title = '当前没有可用的支付方式';
+            });
+            return;
+        }
 
-//             // 确认支付
-//             if (!confirm('确定要支付此订单吗？')) {
-//                 return;
-//             }
+        payButtons.forEach(button => {
+            const orderId = button.getAttribute('data-order-id');
 
-//             // 调用支付API
-//             payOrderFromDetail(orderId);
-//         });
-//     });
-// }
+            // 检查订单状态
+            const orderStatus = getOrderStatus();
+            if (orderStatus !== '待支付') {
+                button.style.display = 'none';
+                return;
+            }
 
-// // 详情页支付函数
-// function payOrderFromDetail(orderId) {
-//     console.log('🔄 开始支付订单:', orderId);
+            button.addEventListener('click', async function(e) {
+                e.preventDefault();
+                e.stopPropagation();
 
-//     const paymentMethod = 'wechat'; // 默认微信支付
+                console.log('💳 点击支付按钮，订单ID:', orderId);
 
-//     // 显示加载中
-//     const originalText = document.querySelector(`[data-order-id="${orderId}"]`).innerText;
-//     document.querySelector(`[data-order-id="${orderId}"]`).innerText = '支付中...';
-//     document.querySelector(`[data-order-id="${orderId}"]`).disabled = true;
+                if (!orderId) {
+                    showErrorMessage('订单ID无效');
+                    return;
+                }
 
-//     fetch('/order/detail-pay/' + orderId, {
-//         method: 'POST',
-//         headers: {
-//             'Content-Type': 'application/json',
-//         },
-//         body: JSON.stringify({
-//             paymentMethod: paymentMethod
-//         })
-//     })
-//         .then(response => {
-//             if (!response.ok) {
-//                 throw new Error('网络响应错误');
-//             }
-//             return response.json();
-//         })
-//         .then(data => {
-//             console.log('💳 支付响应:', data);
+                // 获取最新的支付设置（避免缓存问题）
+                const currentEnabledMethods = await getEnabledPaymentMethods();
+                const currentEnabledCount = Object.keys(currentEnabledMethods).length;
 
-//             if (data.success) {
-//                 alert('支付成功！');
-//                 // 跳转到支付成功页面或刷新当前页面
-//                 if (data.redirectUrl) {
-//                     window.location.href = data.redirectUrl;
-//                 } else {
-//                     window.location.reload();
-//                 }
-//             } else {
-//                 alert('支付失败：' + data.message);
-//                 // 恢复按钮状态
-//                 document.querySelector(`[data-order-id="${orderId}"]`).innerText = originalText;
-//                 document.querySelector(`[data-order-id="${orderId}"]`).disabled = false;
-//             }
-//         })
-//         .catch(error => {
-//             console.error('❌ 支付请求失败:', error);
-//             alert('支付失败，请稍后重试');
-//             // 恢复按钮状态
-//             const button = document.querySelector(`[data-order-id="${orderId}"]`);
-//             if (button) {
-//                 button.innerText = originalText;
-//                 button.disabled = false;
-//             }
-//         });
-// }
+                if (currentEnabledCount === 0) {
+                    showErrorMessage('当前没有可用的支付方式，请联系客服');
+                    return;
+                }
+
+                // 如果只有一个启用的支付方式，直接使用
+                if (currentEnabledCount === 1) {
+                    const singleMethod = Object.keys(currentEnabledMethods)[0];
+                    const methodName = getPaymentMethodName(singleMethod);
+
+                    if (confirm(`确定使用${methodName}支付吗？`)) {
+                        processPayment(orderId, singleMethod);
+                    }
+                    return;
+                }
+
+                // 多个支付方式，显示选择弹窗
+                showPaymentMethodSelection(orderId, currentEnabledMethods);
+            });
+        });
+
+    } catch (error) {
+        console.error('初始化支付按钮失败:', error);
+        showErrorMessage('支付功能初始化失败，请刷新页面重试');
+    }
+}
+
+// 详情页支付函数
+function payOrderFromDetail(orderId) {
+    console.log('🔄 开始支付订单:', orderId);
+
+    const paymentMethod = 'wechat'; // 默认微信支付
+
+    // 显示加载中
+    const originalText = document.querySelector(`[data-order-id="${orderId}"]`).innerText;
+    document.querySelector(`[data-order-id="${orderId}"]`).innerText = '支付中...';
+    document.querySelector(`[data-order-id="${orderId}"]`).disabled = true;
+
+    fetch('/order/detail-pay/' + orderId, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            paymentMethod: paymentMethod
+        })
+    })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('网络响应错误');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('💳 支付响应:', data);
+
+            if (data.success) {
+                alert('支付成功！');
+                // 跳转到支付成功页面或刷新当前页面
+                if (data.redirectUrl) {
+                    window.location.href = data.redirectUrl;
+                } else {
+                    window.location.reload();
+                }
+            } else {
+                alert('支付失败：' + data.message);
+                // 恢复按钮状态
+                document.querySelector(`[data-order-id="${orderId}"]`).innerText = originalText;
+                document.querySelector(`[data-order-id="${orderId}"]`).disabled = false;
+            }
+        })
+        .catch(error => {
+            console.error('❌ 支付请求失败:', error);
+            alert('支付失败，请稍后重试');
+            // 恢复按钮状态
+            const button = document.querySelector(`[data-order-id="${orderId}"]`);
+            if (button) {
+                button.innerText = originalText;
+                button.disabled = false;
+            }
+        });
+}
 
 // ==================== 初始化所有功能 ====================
-// 在HTML中初始化
-// document.addEventListener('DOMContentLoaded', function() {
-//     console.log('🔄 页面加载完成，初始化所有功能...');
+document.addEventListener('DOMContentLoaded', function () {
+    console.log('🔄 页面加载完成，初始化所有功能...');
 
-//     // 初始化支付按钮
-//     initPayButton();
+    // 初始化支付按钮
+    initPayButton();
 
-//     // 初始化修改配送时间按钮
-//     initModifyTimeButton();
+    // 初始化修改配送时间按钮
+    initModifyTimeButton();
 
-//     // 其他初始化代码...
-// });
+    // 其他初始化代码...
+});
 
-// // 初始化修改配送时间按钮（移动到HTML中）
-// function initModifyTimeButton() {
-//     const modifyTimeBtn = document.querySelector('.modify-time-btn');
-//     if (modifyTimeBtn) {
-//         console.log('✅ 找到修改配送时间按钮');
+// 初始化修改配送时间按钮
+function initModifyTimeButton() {
+    const modifyTimeBtn = document.querySelector('.modify-time-btn');
+    if (modifyTimeBtn) {
+        console.log('✅ 找到修改配送时间按钮');
 
-//         modifyTimeBtn.addEventListener('click', function() {
-//             const orderId = this.getAttribute('data-order-id');
-//             console.log('📅 打开配送时间修改模态框，订单ID:', orderId);
+        modifyTimeBtn.addEventListener('click', function () {
+            const orderId = this.getAttribute('data-order-id');
+            console.log('📅 打开配送时间修改模态框，订单ID:', orderId);
 
-//             // 设置订单ID
-//             document.getElementById('orderIdInput').value = orderId;
+            // 设置订单ID
+            document.getElementById('orderIdInput').value = orderId;
 
-//             // 获取当前配送时间
-//             const deliveryTimeElement = document.querySelector('.delivery-time');
-//             if (deliveryTimeElement) {
-//                 const currentTime = deliveryTimeElement.textContent.trim();
-//                 console.log('🕐 当前配送时间:', currentTime);
-//                 document.getElementById('newDeliveryTime').value = currentTime;
-//             }
+            // 获取当前配送时间
+            const deliveryTimeElement = document.querySelector('.delivery-time');
+            if (deliveryTimeElement) {
+                const currentTime = deliveryTimeElement.textContent.trim();
+                console.log('🕐 当前配送时间:', currentTime);
+                document.getElementById('newDeliveryTime').value = currentTime;
+            }
 
-//             // 打开模态框
-//             const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
-//             modal.show();
-//         });
-//     }
-// }
+            // 打开模态框
+            const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
+            modal.show();
+        });
+    }
+}
+
+// 获取启用的支付方式
+async function getEnabledPaymentMethods() {
+    try {
+        console.log('🔄 从服务器获取启用的支付方式...');
+        const response = await fetch('/api/payment/enabled-methods', {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            credentials: 'include'
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            console.log('📊 服务器返回的支付设置:', data);
+
+            if (data.success && data.data) {
+                // 只返回启用的支付方式
+                const enabledMethods = {};
+                for (const [method, enabled] of Object.entries(data.data)) {
+                    if (enabled === true) {
+                        enabledMethods[method] = true;
+                    }
+                }
+                console.log('✅ 启用的支付方式:', enabledMethods);
+                return enabledMethods;
+            } else {
+                console.warn('⚠️ 获取支付设置失败，使用默认设置');
+                return getDefaultEnabledPaymentSettings();
+            }
+        } else {
+            console.warn('⚠️ 获取支付设置请求失败，使用默认设置');
+            return getDefaultEnabledPaymentSettings();
+        }
+    } catch (error) {
+        console.error('❌ 获取支付方式失败:', error);
+        return getDefaultEnabledPaymentSettings();
+    }
+}
+
+// 默认支付设置
+function getDefaultPaymentSettings() {
+    return {
+        wechatPay: true,
+        alipay: false,
+        bankCard: false,
+        cod: false
+    };
+}
+
+// 生成支付方式HTML
+function generatePaymentMethodsHtml(enabledMethods) {
+    console.log('🎨 生成支付方式HTML，启用的方式:', enabledMethods);
+
+    let html = '';
+
+    // 支付方式配置（按推荐顺序排序）
+    const paymentMethods = [
+        {
+            id: 'wechatPay',
+            name: '微信支付',
+            icon: 'fab fa-weixin',
+            color: 'text-success',
+            desc: '使用微信扫码支付',
+            recommended: true
+        },
+        {
+            id: 'alipay',
+            name: '支付宝',
+            icon: 'fab fa-alipay',
+            color: 'text-primary',
+            desc: '使用支付宝支付',
+            recommended: true
+        },
+        {
+            id: 'bankCard',
+            name: '银行卡支付',
+            icon: 'fas fa-credit-card',
+            color: 'text-info',
+            desc: '支持各大银行储蓄卡、信用卡',
+            recommended: false
+        },
+        {
+            id: 'cod',
+            name: '货到付款',
+            icon: 'fas fa-money-bill-wave',
+            color: 'text-success',
+            desc: '收货时现金支付',
+            recommended: false
+        }
+    ];
+
+    // 首先显示推荐的支付方式
+    paymentMethods
+        .filter(method => method.recommended && enabledMethods[method.id] === true)
+        .forEach(method => {
+            html += createPaymentMethodItemHtml(method, true);
+        });
+
+    // 然后显示其他支付方式
+    paymentMethods
+        .filter(method => !method.recommended && enabledMethods[method.id] === true)
+        .forEach(method => {
+            html += createPaymentMethodItemHtml(method, false);
+        });
+
+    // 如果没有启用的支付方式
+    if (html === '') {
+        html = `
+        <div class="alert alert-warning mb-0">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-exclamation-triangle fs-4 me-3"></i>
+                <div>
+                    <h6 class="mb-1">当前没有可用的支付方式</h6>
+                    <p class="mb-0 small">请联系客服或稍后再试</p>
+                </div>
+            </div>
+        </div>
+        `;
+
+        // 禁用确认支付按钮
+        setTimeout(() => {
+            const confirmBtn = document.getElementById('confirmPaymentBtn');
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.innerHTML = '<i class="fas fa-ban me-2"></i>无可用支付方式';
+            }
+        }, 100);
+    }
+
+    return html;
+}
+
+// 创建单个支付方式HTML项
+function createPaymentMethodItemHtml(method, isRecommended) {
+    const recommendedBadge = isRecommended ?
+        '<span class="badge bg-success badge-sm ms-2">推荐</span>' : '';
+
+    return `
+    <div class="payment-method-item" data-method="${method.id}">
+        <div class="form-check mb-0">
+            <input class="form-check-input" type="radio" name="paymentMethod" 
+                   id="${method.id}Radio" value="${method.id}" ${isRecommended ? 'checked' : ''}>
+            <label class="form-check-label w-100" for="${method.id}Radio">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <i class="${method.icon} ${method.color} me-3 fs-4"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center">
+                            <div class="payment-method-name">${method.name}</div>
+                            ${recommendedBadge}
+                        </div>
+                        <div class="payment-method-desc small text-muted">${method.desc}</div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-check-circle text-success payment-check-icon" 
+                           style="opacity: ${isRecommended ? '1' : '0'};"></i>
+                    </div>
+                </div>
+            </label>
+        </div>
+    </div>
+    `;
+}
+
+// 执行支付
+async function processPayment(orderId, paymentMethod) {
+    console.log(`🔄 开始支付订单: ${orderId}, 支付方式: ${paymentMethod}`);
+
+    // 显示加载中
+    const button = document.getElementById('payButton_' + orderId) ||
+        document.querySelector('.pay-order-btn[data-order-id="' + orderId + '"]');
+
+    if (!button) {
+        showErrorMessage('支付按钮未找到');
+        return;
+    }
+
+    const originalText = button.innerHTML;
+    const originalDisabled = button.disabled;
+
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>支付中...';
+    button.disabled = true;
+
+    try {
+        // 显示支付处理中的提示
+        showPaymentProcessingMessage(paymentMethod);
+
+        // 发送支付请求
+        const response = await fetch('/order/pay', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                paymentMethod: paymentMethod,
+                orderId: orderId
+            })
+        });
+
+        const data = await response.json();
+        console.log('💳 支付响应:', data);
+
+        if (data.success) {
+            const methodName = getPaymentMethodName(paymentMethod);
+
+            // 显示成功消息
+            showSuccessMessageWithIcon(
+                `${methodName}支付成功！`,
+                paymentMethod === 'wechatPay' ? 'fab fa-weixin' :
+                    paymentMethod === 'alipay' ? 'fab fa-alipay' :
+                        paymentMethod === 'bankCard' ? 'fas fa-credit-card' :
+                            'fas fa-money-bill-wave'
+            );
+
+            // 处理不同支付方式的结果
+            handlePaymentResult(data, paymentMethod);
+
+            // 更新订单状态显示
+            updateOrderStatusAfterPayment(orderId, data.status);
+
+            // 关闭支付方式选择模态框（如果打开着）
+            const modal = bootstrap.Modal.getInstance(document.getElementById('paymentMethodModal'));
+            if (modal) {
+                modal.hide();
+            }
+
+        } else {
+            showErrorMessage(`支付失败：${data.message}`);
+            // 恢复按钮状态
+            button.innerHTML = originalText;
+            button.disabled = originalDisabled;
+        }
+    } catch (error) {
+        console.error('❌ 支付请求失败:', error);
+        showErrorMessage('支付失败，网络连接异常，请稍后重试');
+        // 恢复按钮状态
+        button.innerHTML = originalText;
+        button.disabled = originalDisabled;
+    }
+}
+
+// 显示带图标的消息
+function showSuccessMessageWithIcon(message, iconClass) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'floating-message alert alert-success alert-dismissible fade show';
+    messageDiv.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+        border-radius: 12px;
+        border-left: 4px solid #28a745;
+    `;
+
+    messageDiv.innerHTML = `
+        <div class="d-flex align-items-center">
+            <i class="${iconClass} fs-4 me-3"></i>
+            <div class="flex-grow-1">
+                <strong>支付成功！</strong><br>
+                <small>${message}</small>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // 5秒后自动移除
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, 5000);
+}
+
+// 更新支付后的订单状态
+function updateOrderStatusAfterPayment(orderId, newStatus) {
+    const statusElement = document.querySelector('.status-label');
+    if (statusElement && newStatus) {
+        statusElement.textContent = newStatus;
+
+        // 更新状态卡片样式
+        const statusCard = document.querySelector('.status-card');
+        if (statusCard) {
+            // 移除所有状态类
+            statusCard.className = statusCard.className.replace(/status-\S+/g, '');
+            // 添加新状态类
+            statusCard.classList.add('status-card', 'status-' + newStatus);
+        }
+
+        // 隐藏支付按钮
+        document.querySelectorAll('.pay-order-btn').forEach(button => {
+            button.style.display = 'none';
+        });
+    }
+}
+
+// 处理支付结果
+function handlePaymentResult(data, paymentMethod) {
+    switch (paymentMethod) {
+        case 'wechatPay':
+            if (data.qrCode) {
+                showWechatQRCode(data.qrCode);
+            }
+            break;
+        case 'alipay':
+            if (data.paymentUrl) {
+                window.location.href = data.paymentUrl;
+            }
+            break;
+        case 'bankCard':
+            // 显示银行卡支付成功提示
+            showBankCardSuccessMessage(data.message || '银行卡支付成功');
+            break;
+        case 'cod':
+            // 显示货到付款确认提示
+            showCODSuccessMessage(data.message || '已选择货到付款，请准备好现金');
+            break;
+    }
+}
+
+// 显示支付方式选择弹窗
+function showPaymentMethodSelection(orderId, enabledMethods) {
+    console.log('📊 显示支付方式选择，可用方式:', enabledMethods);
+
+    // 检查启用的支付方式数量
+    const enabledCount = Object.values(enabledMethods).filter(v => v === true).length;
+
+    if (enabledCount === 0) {
+        showErrorMessage('当前没有可用的支付方式');
+        return;
+    }
+
+    // 如果只有一个启用的支付方式，直接使用该方式
+    if (enabledCount === 1) {
+        let selectedMethod = '';
+        for (const [method, enabled] of Object.entries(enabledMethods)) {
+            if (enabled) {
+                selectedMethod = method;
+                break;
+            }
+        }
+
+        if (selectedMethod) {
+            const methodName = getPaymentMethodName(selectedMethod);
+            if (confirm(`确定使用${methodName}支付吗？`)) {
+                processPayment(orderId, selectedMethod);
+            }
+            return;
+        }
+    }
+
+    // 创建支付方式选择模态框
+    const modalHtml = `
+    <div class="modal fade" id="paymentMethodModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-credit-card me-2"></i>选择支付方式
+                        <small class="text-muted ms-2">(${enabledCount}种可用)</small>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="payment-methods-list" id="paymentMethodsList">
+                        ${generatePaymentMethodsHtml(enabledMethods)}
+                    </div>
+                    
+                    <!-- 支付安全提示 -->
+                    <div class="alert alert-info mt-3 mb-0 py-2 small">
+                        <i class="fas fa-shield-alt me-1"></i>
+                        支付过程全程加密，保障您的资金安全
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>取消
+                    </button>
+                    <button type="button" class="btn btn-primary" id="confirmPaymentBtn" disabled>
+                        <i class="fas fa-check me-2"></i>确认支付
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    `;
+
+    // 移除现有的模态框
+    const existingModal = document.getElementById('paymentMethodModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // 添加模态框
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('paymentMethodModal'));
+    modal.show();
+
+    // 初始化支付方式选择
+    initPaymentMethodSelection(orderId);
+}
+
+// 初始化支付方式选择
+function initPaymentMethodSelection(orderId) {
+    const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
+    const confirmBtn = document.getElementById('confirmPaymentBtn');
+
+    // 监听支付方式选择
+    paymentRadios.forEach(radio => {
+        radio.addEventListener('change', function () {
+            if (this.checked) {
+                confirmBtn.disabled = false;
+
+                // 显示选中效果
+                document.querySelectorAll('.payment-method-item').forEach(item => {
+                    item.classList.remove('selected');
+                    const checkIcon = item.querySelector('.payment-check-icon');
+                    if (checkIcon) {
+                        checkIcon.style.opacity = '0';
+                    }
+                });
+
+                const parentItem = this.closest('.payment-method-item');
+                if (parentItem) {
+                    parentItem.classList.add('selected');
+                    const checkIcon = parentItem.querySelector('.payment-check-icon');
+                    if (checkIcon) {
+                        checkIcon.style.opacity = '1';
+                    }
+                }
+            }
+        });
+    });
+
+    // 确认支付按钮点击事件
+    confirmBtn.addEventListener('click', function () {
+        const selectedMethod = document.querySelector('input[name="paymentMethod"]:checked');
+
+        if (!selectedMethod) {
+            alert('请选择支付方式');
+            return;
+        }
+
+        const paymentMethod = selectedMethod.value;
+        console.log(`💳 选择支付方式: ${paymentMethod}, 订单ID: ${orderId}`);
+
+        // 关闭模态框
+        const modal = bootstrap.Modal.getInstance(document.getElementById('paymentMethodModal'));
+        modal.hide();
+
+        // 执行支付
+        processPayment(orderId, paymentMethod);
+    });
+}
+
+// 显示微信支付二维码
+function showWechatQRCode(qrCodeUrl) {
+    const qrCodeHtml = `
+    <div class="modal fade" id="wechatQRCodeModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">微信扫码支付</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img src="${qrCodeUrl}" alt="微信支付二维码" class="img-fluid mb-3" style="max-width: 250px;">
+                    <p class="text-muted">请使用微信扫一扫扫描二维码完成支付</p>
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">等待支付...</span>
+                    </div>
+                    <p class="mt-2 small">支付成功后页面将自动刷新</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    `;
+
+    // 移除现有的模态框
+    const existingModal = document.getElementById('wechatQRCodeModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // 添加模态框
+    document.body.insertAdjacentHTML('beforeend', qrCodeHtml);
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('wechatQRCodeModal'));
+    modal.show();
+
+    // 开始轮询支付状态
+    startPaymentStatusPolling();
+}
+
+// 开始轮询支付状态
+function startPaymentStatusPolling() {
+    let pollingCount = 0;
+    const maxPollingCount = 60; // 最多轮询60次（约3分钟）
+
+    const intervalId = setInterval(async () => {
+        pollingCount++;
+
+        if (pollingCount > maxPollingCount) {
+            clearInterval(intervalId);
+            showErrorMessage('支付超时，请检查支付状态');
+            return;
+        }
+
+        try {
+            // 这里应该调用检查支付状态的接口
+            // 实际实现需要根据您的后端接口调整
+            const response = await fetch('/api/payment/check-status', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.success && data.data.paid) {
+                    clearInterval(intervalId);
+                    showSuccessMessage('支付成功！');
+
+                    // 关闭二维码模态框
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('wechatQRCodeModal'));
+                    if (modal) {
+                        modal.hide();
+                    }
+
+                    // 刷新页面
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1000);
+                }
+            }
+        } catch (error) {
+            console.error('轮询支付状态失败:', error);
+        }
+    }, 3000); // 每3秒轮询一次
+}
+
+// 加载支付设置
+async function loadPaymentSettings() {
+    try {
+        const response = await fetch('/api/payment/enabled-methods');
+        if (response.ok) {
+            const data = await response.json();
+            enabledPaymentMethods = data;
+            console.log('📊 支付设置加载成功:', enabledPaymentMethods);
+        }
+    } catch (error) {
+        console.error('加载支付设置失败，使用默认设置:', error);
+    }
+}
+
+// 检查是否有启用的支付方式
+function hasEnabledPaymentMethods() {
+    if (!paymentSettings) return false;
+
+    return Object.values(paymentSettings).some(value => value === true);
+}
+
+// 获取启用的支付方式数量
+function getEnabledPaymentCount() {
+    if (!paymentSettings) return 0;
+
+    return Object.values(paymentSettings).filter(value => value === true).length;
+}
+
+// 显示无支付方式提示
+function showNoPaymentMethodMessage() {
+    const actionButtons = document.querySelector('.action-buttons');
+    if (actionButtons) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'alert alert-warning mt-3';
+        messageDiv.innerHTML = `
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            当前没有可用的支付方式，请联系客服或稍后再试
+        `;
+        actionButtons.parentNode.insertBefore(messageDiv, actionButtons.nextSibling);
+    }
+}
+
+// 获取支付方式的中文名称
+function getPaymentMethodName(method) {
+    const methodNames = {
+        'wechat': '微信支付',
+        'alipay': '支付宝',
+        'bankCard': '银行卡',
+        'cod': '货到付款',
+        'paypal': 'PayPal',
+        'applePay': 'Apple Pay'
+    };
+    return methodNames[method] || method;
+}
+
+// 显示支付处理中的消息
+function showPaymentProcessingMessage(paymentMethod) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'alert alert-info alert-dismissible fade show';
+    messageDiv.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+    `;
+    messageDiv.innerHTML = `
+        <i class="fas fa-spinner fa-spin me-2"></i>
+        正在处理${getPaymentMethodName(paymentMethod)}支付，请稍候...
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // 5秒后自动移除
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, 5000);
+}
+
+// 显示银行卡支付对话框
+function showBankCardPaymentDialog(paymentData) {
+    const dialogHtml = `
+    <div class="modal fade" id="bankCardPaymentModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-credit-card me-2"></i>银行卡支付
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="mb-4">
+                        <i class="fas fa-lock fa-3x text-success mb-3"></i>
+                        <h5>安全支付环境</h5>
+                        <p class="text-muted">支付过程全程加密，保障您的资金安全</p>
+                    </div>
+                    
+                    <div class="alert alert-success">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>支付金额：</span>
+                            <span class="fw-bold">¥${paymentData.amount || '0.00'}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <span>订单号：</span>
+                            <span class="text-muted small">${paymentData.orderNumber || ''}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">处理中...</span>
+                        </div>
+                        <p>正在处理支付请求...</p>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" onclick="cancelBankCardPayment()">
+                        <i class="fas fa-times me-2"></i>取消支付
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    `;
+
+    // 移除现有的模态框
+    const existingModal = document.getElementById('bankCardPaymentModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // 添加模态框
+    document.body.insertAdjacentHTML('beforeend', dialogHtml);
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('bankCardPaymentModal'));
+    modal.show();
+
+    // 模拟支付处理
+    simulateBankCardPayment();
+}
+
+// 模拟银行卡支付处理
+function simulateBankCardPayment() {
+    setTimeout(() => {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('bankCardPaymentModal'));
+        if (modal) {
+            modal.hide();
+        }
+
+        // 显示支付成功
+        showSuccessMessage('银行卡支付成功！');
+
+        // 刷新页面
+        setTimeout(() => location.reload(), 1500);
+    }, 3000); // 3秒后模拟支付完成
+}
+
+// 取消银行卡支付
+function cancelBankCardPayment() {
+    showErrorMessage('支付已取消');
+
+    // 恢复支付按钮状态
+    const button = document.querySelector('.pay-order-btn');
+    if (button) {
+        button.innerHTML = '<i class="fas fa-credit-card me-2"></i>立即支付';
+        button.disabled = false;
+    }
+}
+
+// 添加一个函数来实时检查支付方式是否可用
+async function checkPaymentMethodsAvailability() {
+    try {
+        const response = await fetch('/api/payment/enabled-methods', {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            credentials: 'include'
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            if (data.success && data.data) {
+                const enabledCount = Object.keys(data.data).length;
+
+                // 更新页面上的支付按钮状态
+                const payButtons = document.querySelectorAll('.pay-order-btn');
+                payButtons.forEach(button => {
+                    if (enabledCount === 0) {
+                        button.disabled = true;
+                        button.innerHTML = '<i class="fas fa-ban me-2"></i>暂无支付方式';
+                        button.title = '当前没有可用的支付方式';
+                    } else {
+                        button.disabled = false;
+                        button.innerHTML = '<i class="fas fa-credit-card me-2"></i>立即支付';
+                        button.title = '点击选择支付方式';
+                    }
+                });
+
+                return enabledCount;
+            }
+        }
+        return 0;
+    } catch (error) {
+        console.error('检查支付方式可用性失败:', error);
+        return 0;
+    }
+}
+
+// 页面加载时检查支付方式
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('🔄 页面加载完成，检查支付方式...');
+
+    // 延迟检查，确保其他元素已加载
+    setTimeout(() => {
+        checkPaymentMethodsAvailability();
+    }, 500);
+});
+
+// 定期检查支付方式（每5分钟）
+setInterval(() => {
+    console.log('⏰ 定期检查支付方式可用性...');
+    checkPaymentMethodsAvailability();
+}, 5 * 60 * 1000);
+
+// 初始化支付按钮（简化版）
+function initPayButtons() {
+    const payButtons = document.querySelectorAll('.pay-order-btn');
+
+    if (payButtons.length === 0) {
+        console.warn('未找到支付按钮');
+        return;
+    }
+
+    // 检查是否有启用的支付方式
+    const enabledCount = Object.values(enabledPaymentMethods).filter(v => v).length;
+
+    if (enabledCount === 0) {
+        // 没有启用的支付方式，禁用所有支付按钮
+        payButtons.forEach(btn => {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-ban me-2"></i>支付方式不可用';
+            btn.title = '请联系客服';
+        });
+        showMessage('当前没有可用的支付方式，请联系客服', 'warning');
+        return;
+    }
+
+    payButtons.forEach(btn => {
+        const orderId = btn.getAttribute('data-order-id');
+        btn.onclick = function(e) {
+            e.preventDefault();
+            handlePaymentClick(orderId);
+        };
+    });
+}
+
+// 处理支付点击
+function handlePaymentClick(orderId) {
+    if (!orderId) {
+        showMessage('订单ID无效', 'error');
+        return;
+    }
+
+    // 检查订单状态
+    const status = getOrderStatus();
+    if (status !== '待支付') {
+        showMessage('订单状态无法支付', 'error');
+        return;
+    }
+
+    // 显示支付方式选择
+    showPaymentOptions(orderId);
+}
+
+// 显示支付方式选择
+function showPaymentOptions(orderId) {
+    // 创建选择弹窗
+    const modalHtml = `
+    <div class="modal fade" id="paymentModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">选择支付方式</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="closePaymentModal()"></button>
+                </div>
+                <div class="modal-body">
+                    ${generatePaymentOptionsHtml()}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="closePaymentModal()">取消支付</button>
+                    <button type="button" class="btn btn-primary" id="confirmPayBtn" onclick="processSelectedPayment('${orderId}')">确认支付</button>
+                </div>
+            </div>
+        </div>
+    </div>`;
+
+    // 移除旧的模态框
+    const oldModal = document.getElementById('paymentModal');
+    if (oldModal) oldModal.remove();
+
+    // 添加新模态框
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('paymentModal'));
+    modal.show();
+
+    // 添加键盘ESC关闭功能
+    document.addEventListener('keydown', function handleEsc(e) {
+        if (e.key === 'Escape') {
+            closePaymentModal();
+            document.removeEventListener('keydown', handleEsc);
+        }
+    });
+}
+
+// 关闭支付模态框
+function closePaymentModal() {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('paymentModal'));
+    if (modal) {
+        modal.hide();
+        setTimeout(() => {
+            const modalElement = document.getElementById('paymentModal');
+            if (modalElement && modalElement.parentNode) {
+                modalElement.parentNode.removeChild(modalElement);
+            }
+        }, 300);
+    }
+}
+
+
+// 生成支付选项HTML
+function generatePaymentOptionsHtml() {
+    const options = [
+        { id: 'wechatPay', name: '微信支付', icon: 'fab fa-weixin', color: 'success' },
+        { id: 'alipay', name: '支付宝', icon: 'fab fa-alipay', color: 'primary' },
+        { id: 'bankCard', name: '银行卡', icon: 'fas fa-credit-card', color: 'info' },
+        { id: 'cod', name: '货到付款', icon: 'fas fa-money-bill-wave', color: 'warning' }
+    ];
+
+    let html = '<div class="payment-options">';
+
+    options.forEach(option => {
+        if (enabledPaymentMethods[option.id]) {
+            html += `
+            <div class="form-check payment-option">
+                <input class="form-check-input" type="radio" name="paymentMethod" 
+                       id="${option.id}" value="${option.id}" ${option.id === 'wechatPay' ? 'checked' : ''}>
+                <label class="form-check-label w-100" for="${option.id}">
+                    <i class="${option.icon} text-${option.color} me-3"></i>
+                    ${option.name}
+                </label>
+            </div>
+            `;
+        }
+    });
+
+    html += '</div>';
+
+    // 如果没有启用的支付方式
+    if (html === '<div class="payment-options"></div>') {
+        html = `
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            当前没有可用的支付方式，请联系客服
+        </div>`;
+    }
+
+    return html;
+}
+
+// 处理选中的支付方式
+function processSelectedPayment(orderId) {
+    const selectedMethod = document.querySelector('input[name="paymentMethod"]:checked');
+
+    if (!selectedMethod) {
+        showMessage('请选择支付方式', 'error');
+        return;
+    }
+
+    const paymentMethod = selectedMethod.value;
+
+    // 关闭模态框
+    const modal = bootstrap.Modal.getInstance(document.getElementById('paymentModal'));
+    if (modal) modal.hide();
+
+    // 执行支付
+    executePayment(orderId, paymentMethod);
+}
+
+// 执行支付
+async function executePayment(orderId, paymentMethod) {
+    const button = document.getElementById('payButton_' + orderId) ||
+        document.querySelector('.pay-order-btn[data-order-id="' + orderId + '"]');
+
+    if (!button) {
+        showMessage('支付按钮未找到', 'error');
+        return;
+    }
+
+    // 关闭模态框
+    closePaymentModal();
+
+    // 保存原始状态
+    const originalText = button.innerHTML;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>支付中...';
+    button.disabled = true;
+
+    try {
+        // 发送支付请求
+        const response = await fetch('/order/pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                orderId: orderId,
+                paymentMethod: paymentMethod
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showMessage('支付成功！', 'success');
+            // 刷新页面
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showMessage(`支付失败: ${data.message}`, 'error');
+            // 恢复按钮
+            button.innerHTML = originalText;
+            button.disabled = false;
+        }
+    } catch (error) {
+        console.error('支付请求失败:', error);
+        showMessage('支付失败，请重试', 'error');
+        // 恢复按钮
+        button.innerHTML = originalText;
+        button.disabled = false;
+    }
+}
+
+// 辅助函数：获取订单状态
+function getOrderStatus() {
+    const statusElement = document.querySelector('.status-label');
+    return statusElement ? statusElement.textContent.trim() : '';
+}
+
+// 辅助函数：显示消息
+function showMessage(message, type) {
+    // 移除旧消息
+    const oldMsg = document.querySelector('.alert-message');
+    if (oldMsg) oldMsg.remove();
+
+    // 创建新消息
+    const msgDiv = document.createElement('div');
+    msgDiv.className = `alert alert-${type} alert-message position-fixed`;
+    msgDiv.style.cssText = `
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+    `;
+    msgDiv.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+    `;
+
+    document.body.appendChild(msgDiv);
+
+    // 5秒后自动移除
+    setTimeout(() => {
+        if (msgDiv.parentNode) msgDiv.remove();
+    }, 5000);
+}
+

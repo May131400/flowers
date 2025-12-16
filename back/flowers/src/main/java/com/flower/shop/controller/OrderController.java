@@ -5,12 +5,7 @@ import com.flower.shop.entity.*;
 import com.flower.shop.repository.FlowerRepository;
 import com.flower.shop.repository.OrderRepository;
 import com.flower.shop.repository.ReviewImageRepository;
-import com.flower.shop.repository.ReviewRepository;
-import com.flower.shop.service.CartService;
-import com.flower.shop.service.OrderService;
-import com.flower.shop.service.OrderValidationService;
-import com.flower.shop.service.ReviewService;
-import com.flower.shop.service.ReservationService;
+import com.flower.shop.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +15,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,30 +35,33 @@ public class OrderController {
 
     @Autowired
     private OrderService orderService;
-
     @Autowired
     private ReviewService reviewService;
-
     @Autowired
     private CartService cartService;
-
     @Autowired
     private OrderValidationService orderValidationService;
-
     @Autowired
     private ReservationService reservationService;
     @Autowired
-    private FlowerRepository flowerRepository;
+    private SystemSettingService systemSettingService;
+    @Autowired
+    private PaymentProcessor paymentProcessor;
 
+
+    @Autowired
+    private FlowerRepository flowerRepository;
     @Autowired
     private OrderRepository orderRepository;
-
-    // 修复1：修正变量名，这里应该注入 ReviewImageRepository
     @Autowired
     private ReviewImageRepository reviewImageRepository;
-
     // 文件上传目录
     private static final String UPLOAD_DIR = "uploads/reviews/";
+
+//    辅助方法
+    private boolean canConfirmReservationOrder(Order order) {
+        return orderService.canConfirmReservationOrder(order);
+    }
 
 
     /**
@@ -346,13 +345,25 @@ public class OrderController {
         }
 
         try {
+            // 验证支付方式是否启用
+            if (request.getPaymentMethod() != null) {
+                if (!isPaymentMethodEnabled(request.getPaymentMethod())) {  // 加上 !
+                    Map<String, Object> response = new HashMap<>();
+                    response.put("success", false);
+                    response.put("message", "该支付方式暂不可用");
+                    return ResponseEntity.badRequest().body(response);
+                }
+            }
+
+            // 使用新的方法签名，包含 paymentMethod
             Order order = orderService.createOrderFromCart(
                     user.getId(),
                     request.getShippingAddress(),
                     request.getRecipientName(),
                     request.getRecipientPhone(),
                     request.getNote(),
-                    request.getNeedPay()
+                    request.getNeedPay() != null ? request.getNeedPay() : true,
+                    request.getPaymentMethod()
             );
 
             Map<String, Object> response = new HashMap<>();
@@ -361,9 +372,10 @@ public class OrderController {
             response.put("orderId", order.getId());
             response.put("orderNumber", order.getOrderNumber());
             response.put("preorderId", order.getPreorderId());
+            response.put("paymentMethod", request.getPaymentMethod());
 
-            logger.info("用户 {} 从购物车创建订单成功，订单号: {}, 预订单ID: {}",
-                    user.getUsername(), order.getOrderNumber(), order.getPreorderId());
+            logger.info("用户 {} 从购物车创建订单成功，订单号: {}, 支付方式: {}",
+                    user.getUsername(), order.getOrderNumber(), request.getPaymentMethod());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -391,6 +403,17 @@ public class OrderController {
         }
 
         try {
+            // 验证支付方式是否启用
+            if (request.getPaymentMethod() != null) {
+                if (isPaymentMethodEnabled(request.getPaymentMethod())) {
+                    Map<String, Object> response = new HashMap<>();
+                    response.put("success", false);
+                    response.put("message", "该支付方式暂不可用");
+                    return ResponseEntity.badRequest().body(response);
+                }
+            }
+
+            // 使用新的方法签名，包含 paymentMethod
             Order order = orderService.createDirectOrder(
                     user.getId(),
                     request.getFlowerId(),
@@ -399,7 +422,8 @@ public class OrderController {
                     request.getRecipientName(),
                     request.getRecipientPhone(),
                     request.getNote(),
-                    request.getNeedPay()
+                    request.getNeedPay() != null ? request.getNeedPay() : true,
+                    request.getPaymentMethod()
             );
 
             Map<String, Object> response = new HashMap<>();
@@ -408,9 +432,10 @@ public class OrderController {
             response.put("orderId", order.getId());
             response.put("orderNumber", order.getOrderNumber());
             response.put("preorderId", order.getPreorderId());
+            response.put("paymentMethod", request.getPaymentMethod());
 
-            logger.info("用户 {} 立即购买创建订单成功，订单号: {}, 预订单ID: {}",
-                    user.getUsername(), order.getOrderNumber(), order.getPreorderId());
+            logger.info("用户 {} 立即购买创建订单成功，订单号: {}, 支付方式: {}",
+                    user.getUsername(), order.getOrderNumber(), request.getPaymentMethod());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -428,7 +453,9 @@ public class OrderController {
     @PostMapping("/pay")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> payOrder(
-            @RequestBody PayOrderRequest request, HttpSession session) {
+            @RequestBody PayOrderRequest request,
+            HttpSession session) {
+
         User user = (User) session.getAttribute("user");
         if (user == null) {
             Map<String, Object> response = new HashMap<>();
@@ -438,24 +465,226 @@ public class OrderController {
         }
 
         try {
-            orderService.payOrder(request.getOrderId(), request.getPaymentMethod());
+            Long orderId = request.getOrderId();
+            String paymentMethod = request.getPaymentMethod();
 
+            logger.info("💰 模拟支付 - 用户: {}, 订单ID: {}, 支付方式: {}",
+                    user.getUsername(), orderId, paymentMethod);
+
+            // 1. 检查支付方式是否启用
+            if (!isPaymentMethodEnabled(paymentMethod)) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "该支付方式暂不可用");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 2. 获取订单信息
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+            // 3. 检查订单状态
+            if (!"待支付".equals(order.getStatus())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "订单当前状态无法支付，状态：" + order.getStatus());
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 4. 模拟支付成功
+            order.setStatus("已支付");
+            order.setPaymentMethod(getPaymentMethodName(paymentMethod));
+            order.setPaymentStatus("已支付");
+            order.setUpdatedTime(LocalDateTime.now());
+            orderRepository.save(order);
+
+            logger.info("✅ 模拟支付成功 - 订单号: {}, 支付方式: {}",
+                    order.getOrderNumber(), paymentMethod);
+
+            // 5. 返回成功响应
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "支付成功");
-
-            logger.info("用户 {} 支付订单成功，订单ID: {}",
-                    user.getUsername(), request.getOrderId());
+            response.put("orderId", orderId);
+            response.put("orderNumber", order.getOrderNumber());
+            response.put("status", order.getStatus());
+            response.put("paymentMethod", paymentMethod);
 
             return ResponseEntity.ok(response);
+
         } catch (Exception e) {
-            logger.error("支付订单失败", e);
+            logger.error("❌ 支付失败: {}", e.getMessage(), e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }
+
+    /**
+     * 处理Q币支付
+     */
+    private Map<String, Object> handleQcoinPayment(Order order) {
+        try {
+            logger.info("🎮 处理Q币支付模拟 - 订单号: {}, 金额: {}",
+                    order.getOrderNumber(), order.getTotalAmount());
+
+            // 1. 模拟支付处理时间（用户体验更真实）
+            Thread.sleep(800); // 延迟0.8秒模拟支付处理
+
+            // 2. 生成模拟交易号
+            String transactionId = "QCOIN_" + order.getId() + "_" + System.currentTimeMillis();
+
+            // 3. 记录支付日志
+            logger.info("✅ Q币支付成功 - 订单ID: {}, 交易号: {}, 金额: {}",
+                    order.getId(), transactionId, order.getTotalAmount());
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("message", "Q币支付成功");
+            result.put("transactionId", transactionId);
+            result.put("isMock", true);
+            result.put("paymentMethod", "qcoin");
+
+            return result;
+
+        } catch (InterruptedException e) {
+            logger.warn("Q币支付模拟延迟被中断", e);
+            Thread.currentThread().interrupt();
+
+            // 即使中断也返回成功，因为是模拟支付
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("message", "Q币支付成功");
+            result.put("transactionId", "QCOIN_" + order.getId() + "_" + System.currentTimeMillis());
+            result.put("isMock", true);
+            result.put("paymentMethod", "qcoin");
+
+            return result;
+        }
+    }
+
+    /**
+     * 处理其他支付方式
+     */
+    private Map<String, Object> handleOtherPayment(Order order, String paymentMethod) {
+        try {
+            logger.info("处理{}支付 - 订单ID: {}", getPaymentMethodName(paymentMethod), order.getId());
+
+            // 调用原有的支付服务
+            orderService.payOrder(order.getId(), paymentMethod);
+
+            // 重新获取订单信息
+            order = orderRepository.findById(order.getId())
+                    .orElseThrow(() -> new RuntimeException("订单重新加载失败"));
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("message", getPaymentMethodName(paymentMethod) + "支付成功");
+            result.put("transactionId", "N/A"); // 简化处理，不需要交易号
+            result.put("isMock", false);
+            result.put("paymentMethod", paymentMethod);
+
+            logger.info("✅ {}支付成功 - 订单ID: {}",
+                    getPaymentMethodName(paymentMethod), order.getId());
+
+            return result;
+
+        } catch (Exception e) {
+            logger.error("❌ {}支付失败 - 订单ID: {}, 错误: {}",
+                    getPaymentMethodName(paymentMethod), order.getId(), e.getMessage(), e);
+            throw new RuntimeException(getPaymentMethodName(paymentMethod) + "支付失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 更新订单支付状态
+     */
+    private void updateOrderPaymentStatus(Order order, String paymentMethod, Map<String, Object> paymentResult) {
+        try {
+            boolean isQcoin = "qcoin".equals(paymentMethod) || "qqCoin".equals(paymentMethod);
+
+            if (isQcoin) {
+                // Q币支付需要手动更新状态
+                // 1. 更新订单状态为已支付
+                order.setStatus("已支付");
+                order.setPaymentMethod("Q币支付");
+                order.setPaymentStatus("已支付");
+
+                // 2. 更新时间
+                order.setUpdatedTime(LocalDateTime.now());
+
+                // 3. 保存订单
+                orderRepository.save(order);
+
+                logger.info("✅ Q币支付状态更新完成 - 订单ID: {}, 状态: 已支付",
+                        order.getId());
+            }
+
+        } catch (Exception e) {
+            logger.error("❌ 更新订单支付状态失败 - 订单ID: {}, 错误: {}",
+                    order.getId(), e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 获取支付方式中文名称
+     */
+    private String getPaymentMethodName(String paymentMethod) {
+        if (paymentMethod == null) return "未知";
+
+        switch (paymentMethod.toLowerCase()) {
+            case "wechat":
+            case "wechatpay":
+                return "微信支付";
+            case "alipay":
+                return "支付宝";
+            case "bank":
+            case "bankcard":
+                return "银行卡支付";
+            case "cod":
+                return "货到付款";
+            case "qcoin":
+            case "qqcoin":
+                return "Q币支付";
+            default:
+                return paymentMethod;
+        }
+    }
+
+    /**
+     * 支付现有订单 - 详情页直接支付
+     */
+    @PostMapping("/pay-existing")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> payExistingOrder(
+            @RequestBody PayOrderRequest request,
+            HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            logger.info("详情页直接支付 - 用户: {}, 订单ID: {}, 支付方式: {}",
+                    user.getUsername(), request.getOrderId(), request.getPaymentMethod());
+
+            // 直接调用payOrder方法
+            return payOrder(request, session);
+
+        } catch (Exception e) {
+            logger.error("详情页支付失败: {}", e.getMessage(), e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "支付失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
 
     /**
      * 支付成功页面
@@ -1795,6 +2024,187 @@ public class OrderController {
             @RequestBody Map<String, String> request,
             HttpSession session) {
 
+        // 创建PayOrderRequest对象
+        PayOrderRequest payRequest = new PayOrderRequest();
+        payRequest.setOrderId(orderId);
+
+        String paymentMethod = request.get("paymentMethod");
+        if (paymentMethod == null || paymentMethod.trim().isEmpty()) {
+            paymentMethod = "wechatPay";
+        }
+        payRequest.setPaymentMethod(paymentMethod);
+
+        // 直接调用统一的支付方法
+        return payOrder(payRequest, session);
+    }
+
+    /**
+     * 检查支付方式是否启用
+     */
+    private boolean isPaymentMethodEnabled(String paymentMethod) {
+        try {
+            Map<String, Boolean> enabledMethods = getEnabledPaymentMethods();
+            String settingKey = mapPaymentMethodToSettingKey(paymentMethod);
+
+            if (settingKey == null) {
+                logger.warn("未知的支付方式: {}", paymentMethod);
+                return false;  // 未知方式不可用
+            }
+
+            boolean enabled = Boolean.TRUE.equals(enabledMethods.get(settingKey));
+
+            logger.info("支付方式检查 - 前端传值: {}, 数据库键: {}, 是否启用: {}",
+                    paymentMethod, settingKey, enabled);
+
+            // ✅ 直接返回启用状态
+            return enabled;
+
+        } catch (Exception e) {
+            logger.error("检查支付方式失败: {}", e.getMessage(), e);
+            return false; // 出错时默认不可用
+        }
+    }
+
+    /**
+     * 映射前端支付方式到数据库设置键
+     */
+    private String mapPaymentMethodToSettingKey(String paymentMethod) {
+        if (paymentMethod == null) return null;
+
+        String lowerCaseMethod = paymentMethod.toLowerCase();
+        switch (lowerCaseMethod) {
+            case "wechat":
+            case "wechatpay":
+                return "wechatPay";
+            case "alipay":
+                return "alipay";
+            case "bank":
+            case "bankcard":
+                return "bankCard";
+            case "cod":
+                return "cod";
+            case "qcoin":
+            case "qqcoin":
+                return "qcoin";  // 对应数据库中的payment.qcoin字段
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 获取启用的支付方式接口
+     */
+    private Map<String, Boolean> getEnabledPaymentMethods() {
+        Map<String, Boolean> result = new HashMap<>();
+
+        try {
+            // 从SystemSettingService获取支付设置
+            Map<String, Object> paymentSettings = systemSettingService.getPaymentSettings();
+
+            if (paymentSettings == null || paymentSettings.isEmpty()) {
+                logger.warn("支付设置为空，使用默认设置");
+                paymentSettings = new HashMap<>();
+            }
+
+            logger.info("数据库支付设置: {}", paymentSettings);
+
+            // 检查并返回启用的支付方式
+            result.put("wechatPay", isPaymentEnabled(paymentSettings, "wechatPay"));
+            result.put("alipay", isPaymentEnabled(paymentSettings, "alipay"));
+            result.put("bankCard", isPaymentEnabled(paymentSettings, "bankCard"));
+            result.put("cod", isPaymentEnabled(paymentSettings, "cod"));
+
+            // 处理Q币设置 - 同时检查 qcoin 和 qqCoin 字段
+            boolean qcoinEnabled = isPaymentEnabled(paymentSettings, "qcoin");
+            if (!qcoinEnabled) {
+                // 如果qcoin没找到，检查qqCoin字段
+                qcoinEnabled = isPaymentEnabled(paymentSettings, "qqCoin");
+            }
+            result.put("qcoin", qcoinEnabled);
+
+            logger.info("启用的支付方式: {}", result);
+
+        } catch (Exception e) {
+            logger.error("获取支付方式失败，使用默认设置", e);
+            // 出错时默认设置
+            result.put("wechatPay", true);
+            result.put("alipay", true);
+            result.put("bankCard", false);
+            result.put("cod", true);
+            result.put("qcoin", false);
+        }
+
+        return result;
+    }
+
+    /**
+     * 辅助方法：检查支付方式是否启用
+     */
+    private boolean isPaymentEnabled(Map<String, Object> settings, String key) {
+        if (settings == null) return false;
+
+        Object value = settings.get(key);
+        return isPaymentEnabledValue(value);
+    }
+
+    /**
+     * 通用的支付启用检查
+     */
+    private boolean isPaymentEnabledValue(Object value) {
+        if (value == null) return false;
+
+        // 处理各种可能的类型
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        } else if (value instanceof String) {
+            String strValue = (String) value;
+            return "true".equalsIgnoreCase(strValue) ||
+                    "1".equals(strValue) ||
+                    "yes".equalsIgnoreCase(strValue) ||
+                    "on".equalsIgnoreCase(strValue);
+        } else if (value instanceof Number) {
+            return ((Number) value).intValue() == 1;
+        }
+
+        return false;
+    }
+
+
+    /**
+     * 处理支付成功
+     */
+    private void handlePaymentSuccess(String orderNumber, String transactionId, String paymentMethod) {
+        try {
+            // 根据订单号查找订单
+            Optional<Order> orderOpt = orderRepository.findByOrderNumber(orderNumber);
+            if (!orderOpt.isPresent()) {
+                logger.error("订单不存在: {}", orderNumber);
+                return;
+            }
+
+            Order order = orderOpt.get();
+
+            // 更新订单状态
+            order.setStatus("已支付");
+            order.setPaymentStatus("已支付");
+            order.setPaymentMethod(paymentMethod);
+            order.setUpdatedTime(LocalDateTime.now());
+
+            orderRepository.save(order);
+
+            logger.info("✅ 支付回调处理成功 - 订单号: {}, 交易号: {}", orderNumber, transactionId);
+
+        } catch (Exception e) {
+            logger.error("处理支付成功失败: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 获取可用的支付方式
+     */
+    @GetMapping("/payment-methods")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getAvailablePaymentMethods(HttpSession session) {
         User user = (User) session.getAttribute("user");
         if (user == null) {
             Map<String, Object> response = new HashMap<>();
@@ -1804,63 +2214,96 @@ public class OrderController {
         }
 
         try {
-            logger.info("🔍 详情页支付 - 用户: {}, 订单ID: {}", user.getUsername(), orderId);
+            // 获取启用的支付方式
+            Map<String, Boolean> enabledMethods = getEnabledPaymentMethods();
 
-            // 修复第1729行：添加Supplier参数
-            Order order = orderRepository.findByIdAndUserId(orderId, user.getId())
-                    .orElseThrow(() -> new RuntimeException("订单不存在或无权操作"));
+            // 构建返回数据
+            List<Map<String, Object>> availableMethods = new ArrayList<>();
 
-            logger.info("订单状态检查 - 订单ID: {}, 当前状态: {}, 是否预订订单: {}",
-                    orderId, order.getStatus(), orderService.isReservationOrder(order));
-
-            // 检查订单状态
-            if (!"待支付".equals(order.getStatus())) {
-                Map<String, Object> response = new HashMap<>();
-                response.put("success", false);
-                response.put("message", "订单当前状态无法支付，状态：" + order.getStatus());
-                return ResponseEntity.badRequest().body(response);
+            for (Map.Entry<String, Boolean> entry : enabledMethods.entrySet()) {
+                if (entry.getValue()) {  // 只返回启用的
+                    Map<String, Object> method = new HashMap<>();
+                    method.put("code", entry.getKey());
+                    method.put("name", getPaymentMethodName(entry.getKey()));
+                    availableMethods.add(method);
+                }
             }
-
-            // 获取支付方式
-            String paymentMethod = request.get("paymentMethod");
-            if (paymentMethod == null || paymentMethod.isEmpty()) {
-                paymentMethod = "wechat"; // 默认微信支付
-            }
-
-            logger.info("开始支付处理 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
-
-            // 调用支付服务
-            orderService.payOrder(orderId, paymentMethod);
-
-            // 重新加载订单信息
-            order = orderRepository.findById(orderId)
-                    .orElseThrow(() -> new RuntimeException("订单重新加载失败"));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("message", "支付成功");
-            response.put("orderId", orderId);
-            response.put("orderNumber", order.getOrderNumber());
-            response.put("status", order.getStatus());
-            response.put("redirectUrl", "/order/payment-success/" + orderId);
-
-            logger.info("✅ 详情页支付成功 - 用户: {}, 订单ID: {}, 状态: {}",
-                    user.getUsername(), orderId, order.getStatus());
+            response.put("paymentMethods", availableMethods);
 
             return ResponseEntity.ok(response);
 
-        } catch (RuntimeException e) {
-            logger.error("❌ 详情页支付失败: {}", e.getMessage());
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
-            logger.error("❌ 详情页支付异常: {}", e.getMessage(), e);
+            logger.error("获取支付方式失败: {}", e.getMessage(), e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
-            response.put("message", "支付异常，请稍后重试");
+            response.put("message", "获取支付方式失败");
             return ResponseEntity.badRequest().body(response);
         }
     }
+
+    /**
+     * 获取支付方式描述
+     */
+    private String getPaymentMethodDescription(String methodCode) {
+        switch (methodCode) {
+            case "wechatPay":
+                return "使用微信支付快速付款";
+            case "alipay":
+                return "使用支付宝安全支付";
+            case "bankCard":
+                return "支持各大银行卡支付";
+            case "cod":
+                return "货到付款，收货时支付";
+            case "qcoin":
+                return "使用Q币支付";
+            default:
+                return "";
+        }
+    }
+
+    /**
+     * 获取支付方式图标
+     */
+    private String getPaymentMethodIcon(String methodCode) {
+        switch (methodCode) {
+            case "wechatPay":
+                return "wechat-icon";
+            case "alipay":
+                return "alipay-icon";
+            case "bankCard":
+                return "bank-icon";
+            case "cod":
+                return "delivery-icon";
+            case "qcoin":
+                return "qcoin-icon";
+            default:
+                return "payment-icon";
+        }
+    }
+    /**
+     * 构建错误响应
+     */
+    private Map<String, Object> buildErrorResponse(String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", message);
+        return response;
+    }
+
+    /**
+     * 构建成功响应
+     */
+    private Map<String, Object> buildSuccessResponse(String message, Object data) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", message);
+        if (data != null) {
+            response.put("data", data);
+        }
+        return response;
+    }
+
 }

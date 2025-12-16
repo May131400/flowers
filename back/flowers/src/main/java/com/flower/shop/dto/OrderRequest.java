@@ -11,5 +11,6 @@ public class OrderRequest {
     private String recipientPhone;
     private String note;
     private Boolean needPay = true; // 新增字段，默认需要支付
+    private String paymentMethod;
 
 }

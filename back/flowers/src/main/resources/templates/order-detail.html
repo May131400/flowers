@@ -255,12 +255,10 @@
                 <div class="action-buttons">
                     <!-- 待支付订单 -->
                     <div th:if="${order.status == '待支付'}" class="action-button-item">
-                        <button class="btn btn-primary action-btn pay-order-btn"
-                                th:data-order-id="${order.id}"
-                                th:id="'payButton_' + ${order.id}"
-                                onclick="payOrderFromDetail(${order.id})">
+                        <a th:href="@{'/order/checkout?orderId=' + ${order.id} + '&type=existing'}"
+                           class="btn btn-primary action-btn">
                             <i class="fas fa-credit-card me-2"></i>立即支付
-                        </button>
+                        </a>
                         <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder(${order.id})">
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
@@ -502,428 +500,428 @@
 
 <script th:src="@{/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/js/order-detail.js}"></script>
-<script>
-    // 立即执行的调试代码
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('🔄 页面加载完成，开始诊断...');
+<!--<script>-->
+<!--    // 立即执行的调试代码-->
+<!--    document.addEventListener('DOMContentLoaded', function() {-->
+<!--        console.log('🔄 页面加载完成，开始诊断...');-->
 
-        // 1. 检查确认收货按钮是否存在
-        const confirmBtn = document.getElementById('confirmReceiptBtn');
-        console.log('🔍 确认收货按钮:', confirmBtn);
+<!--        // 1. 检查确认收货按钮是否存在-->
+<!--        const confirmBtn = document.getElementById('confirmReceiptBtn');-->
+<!--        console.log('🔍 确认收货按钮:', confirmBtn);-->
 
-        if (confirmBtn) {
-            console.log('✅ 按钮找到！信息如下：');
-            console.log('- 按钮文本:', confirmBtn.textContent);
-            console.log('- data-order-id:', confirmBtn.getAttribute('data-order-id'));
-            console.log('- onclick属性:', confirmBtn.getAttribute('onclick'));
-            console.log('- 是否可见:', confirmBtn.offsetParent !== null);
-            console.log('- 是否禁用:', confirmBtn.disabled);
+<!--        if (confirmBtn) {-->
+<!--            console.log('✅ 按钮找到！信息如下：');-->
+<!--            console.log('- 按钮文本:', confirmBtn.textContent);-->
+<!--            console.log('- data-order-id:', confirmBtn.getAttribute('data-order-id'));-->
+<!--            console.log('- onclick属性:', confirmBtn.getAttribute('onclick'));-->
+<!--            console.log('- 是否可见:', confirmBtn.offsetParent !== null);-->
+<!--            console.log('- 是否禁用:', confirmBtn.disabled);-->
 
-            // 2. 检查当前订单状态
-            const statusBadge = document.querySelector('.status-card');
-            if (statusBadge) {
-                console.log('📊 订单状态:', statusBadge.textContent);
-                console.log('📊 状态类名:', statusBadge.className);
-            }
+<!--            // 2. 检查当前订单状态-->
+<!--            const statusBadge = document.querySelector('.status-card');-->
+<!--            if (statusBadge) {-->
+<!--                console.log('📊 订单状态:', statusBadge.textContent);-->
+<!--                console.log('📊 状态类名:', statusBadge.className);-->
+<!--            }-->
 
-            // 3. 检查showConfirmReceipt变量的值
-            console.log('💡 showConfirmReceipt变量应该是true才能显示按钮');
-        } else {
-            console.log('❌ 没有找到确认收货按钮！可能的原因：');
-            console.log('1. showConfirmReceipt 变量是 false');
-            console.log('2. 按钮ID不正确');
+<!--            // 3. 检查showConfirmReceipt变量的值-->
+<!--            console.log('💡 showConfirmReceipt变量应该是true才能显示按钮');-->
+<!--        } else {-->
+<!--            console.log('❌ 没有找到确认收货按钮！可能的原因：');-->
+<!--            console.log('1. showConfirmReceipt 变量是 false');-->
+<!--            console.log('2. 按钮ID不正确');-->
 
-            // 检查所有按钮
-            const allBtns = document.querySelectorAll('button');
-            console.log('🔍 页面上的所有按钮:', allBtns);
-        }
+<!--            // 检查所有按钮-->
+<!--            const allBtns = document.querySelectorAll('button');-->
+<!--            console.log('🔍 页面上的所有按钮:', allBtns);-->
+<!--        }-->
 
-        // 初始化改进的星星评分
-        initImprovedStarRating();
+<!--        // 初始化改进的星星评分-->
+<!--        initImprovedStarRating();-->
 
-        // 修复评价图片点击事件
-        setupReviewImageClicks();
+<!--        // 修复评价图片点击事件-->
+<!--        setupReviewImageClicks();-->
 
-        // 初始化支付按钮
-        initPayButton();
+<!--        // 初始化支付按钮-->
+<!--        initPayButton();-->
 
-        // 初始化配送时间修改功能
-        initDeliveryTimeModification();
-    });
+<!--        // 初始化配送时间修改功能-->
+<!--        initDeliveryTimeModification();-->
+<!--    });-->
 
-    // 修复评价图片点击事件
-    function setupReviewImageClicks() {
-        // 为已存在的评价图片添加点击事件
-        document.querySelectorAll('.review-image-item').forEach(item => {
-            const img = item.querySelector('.review-display-image');
-            const overlay = item.querySelector('.image-hover-overlay');
+<!--    // 修复评价图片点击事件-->
+<!--    function setupReviewImageClicks() {-->
+<!--        // 为已存在的评价图片添加点击事件-->
+<!--        document.querySelectorAll('.review-image-item').forEach(item => {-->
+<!--            const img = item.querySelector('.review-display-image');-->
+<!--            const overlay = item.querySelector('.image-hover-overlay');-->
 
-            if (img) {
-                // 确保图片可以点击
-                img.style.cursor = 'pointer';
-                img.style.pointerEvents = 'auto';
-                img.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    openReviewImageModal(this);
-                });
-            }
+<!--            if (img) {-->
+<!--                // 确保图片可以点击-->
+<!--                img.style.cursor = 'pointer';-->
+<!--                img.style.pointerEvents = 'auto';-->
+<!--                img.addEventListener('click', function(e) {-->
+<!--                    e.stopPropagation();-->
+<!--                    openReviewImageModal(this);-->
+<!--                });-->
+<!--            }-->
 
-            if (overlay) {
-                // 确保覆盖层可以点击
-                overlay.style.cursor = 'pointer';
-                overlay.style.pointerEvents = 'auto';
-                overlay.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const img = this.previousElementSibling;
-                    if (img && img.classList.contains('review-display-image')) {
-                        openReviewImageModal(img);
-                    }
-                });
-            }
-        });
-    }
+<!--            if (overlay) {-->
+<!--                // 确保覆盖层可以点击-->
+<!--                overlay.style.cursor = 'pointer';-->
+<!--                overlay.style.pointerEvents = 'auto';-->
+<!--                overlay.addEventListener('click', function(e) {-->
+<!--                    e.stopPropagation();-->
+<!--                    const img = this.previousElementSibling;-->
+<!--                    if (img && img.classList.contains('review-display-image')) {-->
+<!--                        openReviewImageModal(img);-->
+<!--                    }-->
+<!--                });-->
+<!--            }-->
+<!--        });-->
+<!--    }-->
 
-    // 配送时间修改功能
-    function initDeliveryTimeModification() {
-        // 配送时间段选择事件
-        const deliveryTimeRange = document.getElementById('deliveryTimeRange');
-        if (deliveryTimeRange) {
-            deliveryTimeRange.addEventListener('change', function() {
-                const customTimeContainer = document.getElementById('customTimeContainer');
-                customTimeContainer.style.display = this.value === 'custom' ? 'block' : 'none';
-            });
-        }
+<!--    // 配送时间修改功能-->
+<!--    function initDeliveryTimeModification() {-->
+<!--        // 配送时间段选择事件-->
+<!--        const deliveryTimeRange = document.getElementById('deliveryTimeRange');-->
+<!--        if (deliveryTimeRange) {-->
+<!--            deliveryTimeRange.addEventListener('change', function() {-->
+<!--                const customTimeContainer = document.getElementById('customTimeContainer');-->
+<!--                customTimeContainer.style.display = this.value === 'custom' ? 'block' : 'none';-->
+<!--            });-->
+<!--        }-->
 
-        // 配送日期设置最小日期为明天
-        const deliveryDate = document.getElementById('deliveryDate');
-        if (deliveryDate) {
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            const minDate = tomorrow.toISOString().split('T')[0];
+<!--        // 配送日期设置最小日期为明天-->
+<!--        const deliveryDate = document.getElementById('deliveryDate');-->
+<!--        if (deliveryDate) {-->
+<!--            const tomorrow = new Date();-->
+<!--            tomorrow.setDate(tomorrow.getDate() + 1);-->
+<!--            const minDate = tomorrow.toISOString().split('T')[0];-->
 
-            const maxDate = new Date();
-            maxDate.setDate(maxDate.getDate() + 30);
-            const maxDateStr = maxDate.toISOString().split('T')[0];
+<!--            const maxDate = new Date();-->
+<!--            maxDate.setDate(maxDate.getDate() + 30);-->
+<!--            const maxDateStr = maxDate.toISOString().split('T')[0];-->
 
-            deliveryDate.min = minDate;
-            deliveryDate.max = maxDateStr;
+<!--            deliveryDate.min = minDate;-->
+<!--            deliveryDate.max = maxDateStr;-->
 
-            // 设置默认值为明天
-            deliveryDate.value = minDate;
-        }
+<!--            // 设置默认值为明天-->
+<!--            deliveryDate.value = minDate;-->
+<!--        }-->
 
-        // 确认修改按钮事件
-        const confirmModifyBtn = document.getElementById('confirmModifyBtn');
-        if (confirmModifyBtn) {
-            confirmModifyBtn.addEventListener('click', function() {
-                submitDeliveryTimeUpdate();
-            });
-        }
-    }
+<!--        // 确认修改按钮事件-->
+<!--        const confirmModifyBtn = document.getElementById('confirmModifyBtn');-->
+<!--        if (confirmModifyBtn) {-->
+<!--            confirmModifyBtn.addEventListener('click', function() {-->
+<!--                submitDeliveryTimeUpdate();-->
+<!--            });-->
+<!--        }-->
+<!--    }-->
 
-    // 打开配送时间模态框
-    function openDeliveryTimeModal(orderId) {
-        console.log('📅 打开配送时间修改模态框，订单ID:', orderId);
-        document.getElementById('orderIdInput').value = orderId;
+<!--    // 打开配送时间模态框-->
+<!--    function openDeliveryTimeModal(orderId) {-->
+<!--        console.log('📅 打开配送时间修改模态框，订单ID:', orderId);-->
+<!--        document.getElementById('orderIdInput').value = orderId;-->
 
-        // 获取当前配送时间
-        const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');
-        if (deliveryTimeDisplay) {
-            const currentTime = deliveryTimeDisplay.textContent.trim();
-            console.log('🕐 当前配送时间:', currentTime);
+<!--        // 获取当前配送时间-->
+<!--        const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');-->
+<!--        if (deliveryTimeDisplay) {-->
+<!--            const currentTime = deliveryTimeDisplay.textContent.trim();-->
+<!--            console.log('🕐 当前配送时间:', currentTime);-->
 
-            // 解析当前配送时间
-            if (currentTime) {
-                const dateMatch = currentTime.match(/(\d{4}-\d{2}-\d{2})/);
-                const timeMatch = currentTime.match(/(\d{2}:\d{2})-(\d{2}:\d{2})/);
+<!--            // 解析当前配送时间-->
+<!--            if (currentTime) {-->
+<!--                const dateMatch = currentTime.match(/(\d{4}-\d{2}-\d{2})/);-->
+<!--                const timeMatch = currentTime.match(/(\d{2}:\d{2})-(\d{2}:\d{2})/);-->
 
-                // 设置日期
-                const deliveryDate = document.getElementById('deliveryDate');
-                if (deliveryDate && dateMatch) {
-                    deliveryDate.value = dateMatch[1];
-                }
+<!--                // 设置日期-->
+<!--                const deliveryDate = document.getElementById('deliveryDate');-->
+<!--                if (deliveryDate && dateMatch) {-->
+<!--                    deliveryDate.value = dateMatch[1];-->
+<!--                }-->
 
-                // 设置时间段
-                const deliveryTimeRange = document.getElementById('deliveryTimeRange');
-                if (deliveryTimeRange && timeMatch) {
-                    const timeStr = timeMatch[1] + '-' + timeMatch[2];
-                    const timeSlots = {
-                        '08:00-12:00': '08:00-12:00',
-                        '12:00-14:00': '12:00-14:00',
-                        '14:00-17:00': '14:00-17:00',
-                        '17:00-20:00': '17:00-20:00'
-                    };
+<!--                // 设置时间段-->
+<!--                const deliveryTimeRange = document.getElementById('deliveryTimeRange');-->
+<!--                if (deliveryTimeRange && timeMatch) {-->
+<!--                    const timeStr = timeMatch[1] + '-' + timeMatch[2];-->
+<!--                    const timeSlots = {-->
+<!--                        '08:00-12:00': '08:00-12:00',-->
+<!--                        '12:00-14:00': '12:00-14:00',-->
+<!--                        '14:00-17:00': '14:00-17:00',-->
+<!--                        '17:00-20:00': '17:00-20:00'-->
+<!--                    };-->
 
-                    let matched = false;
-                    for (const [slot, value] of Object.entries(timeSlots)) {
-                        if (timeStr === value) {
-                            deliveryTimeRange.value = slot;
-                            matched = true;
-                            break;
-                        }
-                    }
+<!--                    let matched = false;-->
+<!--                    for (const [slot, value] of Object.entries(timeSlots)) {-->
+<!--                        if (timeStr === value) {-->
+<!--                            deliveryTimeRange.value = slot;-->
+<!--                            matched = true;-->
+<!--                            break;-->
+<!--                        }-->
+<!--                    }-->
 
-                    if (!matched) {
-                        deliveryTimeRange.value = 'custom';
-                        document.getElementById('customTimeContainer').style.display = 'block';
-                        document.getElementById('customStartTime').value = timeMatch[1];
-                        document.getElementById('customEndTime').value = timeMatch[2];
-                    }
-                }
-            }
-        }
+<!--                    if (!matched) {-->
+<!--                        deliveryTimeRange.value = 'custom';-->
+<!--                        document.getElementById('customTimeContainer').style.display = 'block';-->
+<!--                        document.getElementById('customStartTime').value = timeMatch[1];-->
+<!--                        document.getElementById('customEndTime').value = timeMatch[2];-->
+<!--                    }-->
+<!--                }-->
+<!--            }-->
+<!--        }-->
 
-        // 打开模态框
-        const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));
-        modal.show();
-    }
+<!--        // 打开模态框-->
+<!--        const modal = new bootstrap.Modal(document.getElementById('deliveryTimeModal'));-->
+<!--        modal.show();-->
+<!--    }-->
 
-    // 提交配送时间修改
-    function submitDeliveryTimeUpdate() {
-        const orderId = document.getElementById('orderIdInput').value;
-        const deliveryDate = document.getElementById('deliveryDate').value;
-        const timeRange = document.getElementById('deliveryTimeRange').value;
+<!--    // 提交配送时间修改-->
+<!--    function submitDeliveryTimeUpdate() {-->
+<!--        const orderId = document.getElementById('orderIdInput').value;-->
+<!--        const deliveryDate = document.getElementById('deliveryDate').value;-->
+<!--        const timeRange = document.getElementById('deliveryTimeRange').value;-->
 
-        if (!orderId || !deliveryDate || !timeRange) {
-            showErrorMessage('请填写完整的配送时间信息');
-            return;
-        }
+<!--        if (!orderId || !deliveryDate || !timeRange) {-->
+<!--            showErrorMessage('请填写完整的配送时间信息');-->
+<!--            return;-->
+<!--        }-->
 
-        // 验证日期
-        const selectedDate = new Date(deliveryDate);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+<!--        // 验证日期-->
+<!--        const selectedDate = new Date(deliveryDate);-->
+<!--        const today = new Date();-->
+<!--        today.setHours(0, 0, 0, 0);-->
 
-        if (selectedDate < today) {
-            showErrorMessage('不能选择过去的日期');
-            return;
-        }
+<!--        if (selectedDate < today) {-->
+<!--            showErrorMessage('不能选择过去的日期');-->
+<!--            return;-->
+<!--        }-->
 
-        let deliveryTime;
-        if (timeRange === 'custom') {
-            const startTime = document.getElementById('customStartTime').value;
-            const endTime = document.getElementById('customEndTime').value;
-            if (!startTime || !endTime) {
-                showErrorMessage('请填写完整的自定义时间');
-                return;
-            }
+<!--        let deliveryTime;-->
+<!--        if (timeRange === 'custom') {-->
+<!--            const startTime = document.getElementById('customStartTime').value;-->
+<!--            const endTime = document.getElementById('customEndTime').value;-->
+<!--            if (!startTime || !endTime) {-->
+<!--                showErrorMessage('请填写完整的自定义时间');-->
+<!--                return;-->
+<!--            }-->
 
-            // 验证时间格式
-            if (startTime >= endTime) {
-                showErrorMessage('结束时间必须晚于开始时间');
-                return;
-            }
+<!--            // 验证时间格式-->
+<!--            if (startTime >= endTime) {-->
+<!--                showErrorMessage('结束时间必须晚于开始时间');-->
+<!--                return;-->
+<!--            }-->
 
-            deliveryTime = startTime + '-' + endTime;
-        } else {
-            deliveryTime = timeRange;
-        }
+<!--            deliveryTime = startTime + '-' + endTime;-->
+<!--        } else {-->
+<!--            deliveryTime = timeRange;-->
+<!--        }-->
 
-        console.log('📅 提交配送时间修改，订单ID:', orderId, '日期:', deliveryDate, '时间:', deliveryTime);
+<!--        console.log('📅 提交配送时间修改，订单ID:', orderId, '日期:', deliveryDate, '时间:', deliveryTime);-->
 
-        // 显示加载中
-        const confirmBtn = document.getElementById('confirmModifyBtn');
-        const originalText = confirmBtn.innerHTML;
-        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
-        confirmBtn.disabled = true;
+<!--        // 显示加载中-->
+<!--        const confirmBtn = document.getElementById('confirmModifyBtn');-->
+<!--        const originalText = confirmBtn.innerHTML;-->
+<!--        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';-->
+<!--        confirmBtn.disabled = true;-->
 
-        // 发送更新请求
-        fetch('/order/update-delivery-time', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify({
-                orderId: orderId,
-                deliveryDate: deliveryDate,
-                deliveryTime: deliveryTime
-            })
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showSuccessMessage('配送时间修改成功！');
+<!--        // 发送更新请求-->
+<!--        fetch('/order/update-delivery-time', {-->
+<!--            method: 'POST',-->
+<!--            headers: {-->
+<!--                'Content-Type': 'application/json',-->
+<!--                'X-Requested-With': 'XMLHttpRequest'-->
+<!--            },-->
+<!--            body: JSON.stringify({-->
+<!--                orderId: orderId,-->
+<!--                deliveryDate: deliveryDate,-->
+<!--                deliveryTime: deliveryTime-->
+<!--            })-->
+<!--        })-->
+<!--            .then(response => response.json())-->
+<!--            .then(data => {-->
+<!--                if (data.success) {-->
+<!--                    showSuccessMessage('配送时间修改成功！');-->
 
-                    // 更新页面显示
-                    const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');
-                    if (deliveryTimeDisplay) {
-                        // 格式化时间段显示
-                        let displayText = deliveryDate + ' ' + deliveryTime;
-                        if (deliveryTime.includes('-')) {
-                            const [start, end] = deliveryTime.split('-');
-                            displayText = deliveryDate + ' ' + start + '~' + end;
-                        }
+<!--                    // 更新页面显示-->
+<!--                    const deliveryTimeDisplay = document.getElementById('deliveryTimeDisplay');-->
+<!--                    if (deliveryTimeDisplay) {-->
+<!--                        // 格式化时间段显示-->
+<!--                        let displayText = deliveryDate + ' ' + deliveryTime;-->
+<!--                        if (deliveryTime.includes('-')) {-->
+<!--                            const [start, end] = deliveryTime.split('-');-->
+<!--                            displayText = deliveryDate + ' ' + start + '~' + end;-->
+<!--                        }-->
 
-                        deliveryTimeDisplay.textContent = displayText;
-                    }
+<!--                        deliveryTimeDisplay.textContent = displayText;-->
+<!--                    }-->
 
-                    // 关闭模态框
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('deliveryTimeModal'));
-                    modal.hide();
+<!--                    // 关闭模态框-->
+<!--                    const modal = bootstrap.Modal.getInstance(document.getElementById('deliveryTimeModal'));-->
+<!--                    modal.hide();-->
 
-                    // 2秒后刷新页面
-                    setTimeout(() => {
-                        location.reload();
-                    }, 2000);
-                } else {
-                    showErrorMessage(data.message || '修改失败');
-                    // 恢复按钮状态
-                    confirmBtn.innerHTML = originalText;
-                    confirmBtn.disabled = false;
-                }
-            })
-            .catch(error => {
-                console.error('❌ 修改配送时间失败:', error);
-                showErrorMessage('网络错误，请稍后重试');
-                // 恢复按钮状态
-                confirmBtn.innerHTML = originalText;
-                confirmBtn.disabled = false;
-            });
-    }
+<!--                    // 2秒后刷新页面-->
+<!--                    setTimeout(() => {-->
+<!--                        location.reload();-->
+<!--                    }, 2000);-->
+<!--                } else {-->
+<!--                    showErrorMessage(data.message || '修改失败');-->
+<!--                    // 恢复按钮状态-->
+<!--                    confirmBtn.innerHTML = originalText;-->
+<!--                    confirmBtn.disabled = false;-->
+<!--                }-->
+<!--            })-->
+<!--            .catch(error => {-->
+<!--                console.error('❌ 修改配送时间失败:', error);-->
+<!--                showErrorMessage('网络错误，请稍后重试');-->
+<!--                // 恢复按钮状态-->
+<!--                confirmBtn.innerHTML = originalText;-->
+<!--                confirmBtn.disabled = false;-->
+<!--            });-->
+<!--    }-->
 
-    // 初始化支付按钮
-    function initPayButton() {
-        console.log('💰 初始化立即支付按钮...');
+<!--    // 初始化支付按钮-->
+<!--    function initPayButton() {-->
+<!--        console.log('💰 初始化立即支付按钮...');-->
 
-        const payButtons = document.querySelectorAll('.pay-order-btn');
-        console.log('🔍 找到支付按钮数量:', payButtons.length);
+<!--        const payButtons = document.querySelectorAll('.pay-order-btn');-->
+<!--        console.log('🔍 找到支付按钮数量:', payButtons.length);-->
 
-        payButtons.forEach(button => {
-            button.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
+<!--        payButtons.forEach(button => {-->
+<!--            button.addEventListener('click', function(e) {-->
+<!--                e.preventDefault();-->
+<!--                e.stopPropagation();-->
 
-                const orderId = this.getAttribute('data-order-id');
-                console.log('💳 点击立即支付，订单ID:', orderId);
+<!--                const orderId = this.getAttribute('data-order-id');-->
+<!--                console.log('💳 点击立即支付，订单ID:', orderId);-->
 
-                if (!orderId) {
-                    alert('订单ID无效');
-                    return;
-                }
+<!--                if (!orderId) {-->
+<!--                    alert('订单ID无效');-->
+<!--                    return;-->
+<!--                }-->
 
-                // 确认支付
-                if (!confirm('确定要支付此订单吗？')) {
-                    return;
-                }
+<!--                // 确认支付-->
+<!--                if (!confirm('确定要支付此订单吗？')) {-->
+<!--                    return;-->
+<!--                }-->
 
-                // 调用支付函数
-                payOrderFromDetail(orderId);
-            });
-        });
-    }
+<!--                // 调用支付函数-->
+<!--                payOrderFromDetail(orderId);-->
+<!--            });-->
+<!--        });-->
+<!--    }-->
 
-    // 详情页支付函数
-    function payOrderFromDetail(orderId) {
-        console.log('🔄 开始支付订单:', orderId);
+<!--    // 详情页支付函数-->
+<!--    function payOrderFromDetail(orderId) {-->
+<!--        console.log('🔄 开始支付订单:', orderId);-->
 
-        // 显示加载中
-        const button = document.getElementById('payButton_' + orderId) ||
-            document.querySelector('.pay-order-btn[data-order-id="' + orderId + '"]');
+<!--        // 显示加载中-->
+<!--        const button = document.getElementById('payButton_' + orderId) ||-->
+<!--            document.querySelector('.pay-order-btn[data-order-id="' + orderId + '"]');-->
 
-        if (button) {
-            const originalText = button.innerHTML;
-            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>支付中...';
-            button.disabled = true;
+<!--        if (button) {-->
+<!--            const originalText = button.innerHTML;-->
+<!--            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>支付中...';-->
+<!--            button.disabled = true;-->
 
-            // 发送支付请求
-            fetch('/order/detail-pay/' + orderId, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    paymentMethod: 'wechat'
-                })
-            })
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('网络响应错误: ' + response.status);
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    console.log('💳 支付响应:', data);
+<!--            // 发送支付请求-->
+<!--            fetch('/order/detail-pay/' + orderId, {-->
+<!--                method: 'POST',-->
+<!--                headers: {-->
+<!--                    'Content-Type': 'application/json',-->
+<!--                },-->
+<!--                body: JSON.stringify({-->
+<!--                    paymentMethod: 'wechat'-->
+<!--                })-->
+<!--            })-->
+<!--                .then(response => {-->
+<!--                    if (!response.ok) {-->
+<!--                        throw new Error('网络响应错误: ' + response.status);-->
+<!--                    }-->
+<!--                    return response.json();-->
+<!--                })-->
+<!--                .then(data => {-->
+<!--                    console.log('💳 支付响应:', data);-->
 
-                    if (data.success) {
-                        showSuccessMessage('支付成功！');
-                        // 隐藏支付按钮
-                        button.style.display = 'none';
+<!--                    if (data.success) {-->
+<!--                        showSuccessMessage('支付成功！');-->
+<!--                        // 隐藏支付按钮-->
+<!--                        button.style.display = 'none';-->
 
-                        // 刷新页面以更新状态
-                        setTimeout(() => {
-                            location.reload();
-                        }, 1500);
-                    } else {
-                        showErrorMessage('支付失败：' + data.message);
-                        // 恢复按钮状态
-                        button.innerHTML = originalText;
-                        button.disabled = false;
-                    }
-                })
-                .catch(error => {
-                    console.error('❌ 支付请求失败:', error);
-                    showErrorMessage('支付失败，请稍后重试');
-                    // 恢复按钮状态
-                    if (button) {
-                        button.innerHTML = originalText;
-                        button.disabled = false;
-                    }
-                });
-        }
-    }
+<!--                        // 刷新页面以更新状态-->
+<!--                        setTimeout(() => {-->
+<!--                            location.reload();-->
+<!--                        }, 1500);-->
+<!--                    } else {-->
+<!--                        showErrorMessage('支付失败：' + data.message);-->
+<!--                        // 恢复按钮状态-->
+<!--                        button.innerHTML = originalText;-->
+<!--                        button.disabled = false;-->
+<!--                    }-->
+<!--                })-->
+<!--                .catch(error => {-->
+<!--                    console.error('❌ 支付请求失败:', error);-->
+<!--                    showErrorMessage('支付失败，请稍后重试');-->
+<!--                    // 恢复按钮状态-->
+<!--                    if (button) {-->
+<!--                        button.innerHTML = originalText;-->
+<!--                        button.disabled = false;-->
+<!--                    }-->
+<!--                });-->
+<!--        }-->
+<!--    }-->
 
-    // 显示成功消息（右上角浮动消息）
-    function showSuccessMessage(message) {
-        showMessage(message, 'success');
-    }
+<!--    // 显示成功消息（右上角浮动消息）-->
+<!--    function showSuccessMessage(message) {-->
+<!--        showMessage(message, 'success');-->
+<!--    }-->
 
-    // 显示错误消息（右上角浮动消息）
-    function showErrorMessage(message) {
-        showMessage(message, 'error');
-    }
+<!--    // 显示错误消息（右上角浮动消息）-->
+<!--    function showErrorMessage(message) {-->
+<!--        showMessage(message, 'error');-->
+<!--    }-->
 
-    // 显示消息的通用函数
-    function showMessage(message, type) {
-        // 创建消息元素
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'floating-message alert ' +
-            (type === 'success' ? 'alert-success' : 'alert-danger') +
-            ' alert-dismissible fade show';
+<!--    // 显示消息的通用函数-->
+<!--    function showMessage(message, type) {-->
+<!--        // 创建消息元素-->
+<!--        const messageDiv = document.createElement('div');-->
+<!--        messageDiv.className = 'floating-message alert ' +-->
+<!--            (type === 'success' ? 'alert-success' : 'alert-danger') +-->
+<!--            ' alert-dismissible fade show';-->
 
-        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
-        messageDiv.innerHTML =
-            '<i class="fas ' + icon + ' me-2"></i>' +
-            message +
-            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+<!--        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';-->
+<!--        messageDiv.innerHTML =-->
+<!--            '<i class="fas ' + icon + ' me-2"></i>' +-->
+<!--            message +-->
+<!--            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';-->
 
-        // 添加到消息容器
-        const messageContainer = document.getElementById('messageContainer');
-        if (messageContainer) {
-            messageContainer.appendChild(messageDiv);
+<!--        // 添加到消息容器-->
+<!--        const messageContainer = document.getElementById('messageContainer');-->
+<!--        if (messageContainer) {-->
+<!--            messageContainer.appendChild(messageDiv);-->
 
-            // 3秒后自动移除
-            setTimeout(() => {
-                if (messageDiv.parentNode) {
-                    messageDiv.remove();
-                }
-            }, 3000);
-        } else {
-            // 如果容器不存在，创建一个
-            const container = document.createElement('div');
-            container.id = 'messageContainer';
-            container.className = 'floating-message-container';
-            container.appendChild(messageDiv);
-            document.body.appendChild(container);
+<!--            // 3秒后自动移除-->
+<!--            setTimeout(() => {-->
+<!--                if (messageDiv.parentNode) {-->
+<!--                    messageDiv.remove();-->
+<!--                }-->
+<!--            }, 3000);-->
+<!--        } else {-->
+<!--            // 如果容器不存在，创建一个-->
+<!--            const container = document.createElement('div');-->
+<!--            container.id = 'messageContainer';-->
+<!--            container.className = 'floating-message-container';-->
+<!--            container.appendChild(messageDiv);-->
+<!--            document.body.appendChild(container);-->
 
-            // 3秒后自动移除
-            setTimeout(() => {
-                if (messageDiv.parentNode && messageDiv.parentNode.parentNode) {
-                    messageDiv.parentNode.remove();
-                }
-            }, 3000);
-        }
-    }
-</script>
+<!--            // 3秒后自动移除-->
+<!--            setTimeout(() => {-->
+<!--                if (messageDiv.parentNode && messageDiv.parentNode.parentNode) {-->
+<!--                    messageDiv.parentNode.remove();-->
+<!--                }-->
+<!--            }, 3000);-->
+<!--        }-->
+<!--    }-->
+<!--</script>-->
 </body>
 </html>
