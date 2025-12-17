@@ -4,17 +4,23 @@ import com.flower.shop.dto.*;
 import com.flower.shop.entity.*;
 import com.flower.shop.repository.*;
 import com.flower.shop.service.*;
+import groovy.util.logging.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.EntityManager;
+import javax.persistence.EntityNotFoundException;
 import javax.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,6 +49,8 @@ public class OrderService {
     private static final String RESERVATION_SHIPPED = "已发货";
     private static final String RESERVATION_CANCELLED = "已取消";
 
+
+
     @Autowired
     private ReservationService reservationService;
     @Autowired
@@ -54,6 +62,8 @@ public class OrderService {
 
     @Autowired
     private OrderRepository orderRepository;
+    @Autowired
+    private OrderCancelReasonRepository orderCancelReasonRepository;
     @Autowired
     private OrderItemRepository orderItemRepository;
     @Autowired
@@ -225,7 +235,6 @@ public class OrderService {
         // 更新预订记录状态为已确认
         updateReservationStatus(order.getId(), RESERVATION_CONFIRMED);
     }
-
     private void handleRegularOrderPayment(List<OrderItem> orderItems) {
         for (OrderItem item : orderItems) {
             Flower flower = flowerRepository.findById(item.getFlowerId())
@@ -238,42 +247,35 @@ public class OrderService {
         }
     }
 
-    private void updateOrderAfterPayment(Order order, String paymentMethod) {
-        order.setStatus(STATUS_PAID);
-        order.setPaymentMethod(paymentMethod);
-        order.setPaymentStatus("已支付");
-        order.setUpdatedTime(LocalDateTime.now());
-        orderRepository.save(order);
-    }
 
     // ==================== 订单取消 ====================
 
     /**
-     * 取消订单 - 统一方法
+     * 更新预订记录状态为已取消
      */
-    @Transactional
-    public void cancelOrder(Long orderId, String cancelReason, String cancelledBy) {
-        logger.info("开始取消订单 - 订单ID: {}, 取消原因: {}, 取消人: {}", orderId, cancelReason, cancelledBy);
-
-        Order order = getOrderById(orderId);
-
-        logger.info("订单当前状态: {}, 支付状态: {}, 预订单ID: {}",
-                order.getStatus(), order.getPaymentStatus(), order.getPreorderId());
-
-        // 检查是否已是取消状态
-        if (STATUS_CANCELLED.equals(order.getStatus())) {
-            logger.info("订单已是取消状态");
-            return;
+    private void updateReservationStatusForCancellation(Long orderId) {
+        try {
+            List<Reservation> reservations = reservationRepository.findByOrderId(orderId);
+            for (Reservation reservation : reservations) {
+                reservation.setStatus("已取消");
+                reservationRepository.save(reservation);
+                logger.info("更新预订记录状态为已取消 - 预订ID: {}, 订单ID: {}", reservation.getId(), orderId);
+            }
+        } catch (Exception e) {
+            logger.error("更新预订记录状态失败: {}", e.getMessage(), e);
         }
+    }
 
-        // 根据订单类型调用不同的取消方法
-        if (isReservationOrder(order)) {
-            cancelReservationOrder(orderId, cancelReason);
-        } else {
-            cancelRegularOrder(orderId, cancelReason);
+    /**
+     * 获取订单取消原因
+     */
+    public OrderCancelReason getCancelReasonByOrderId(Long orderId) {
+        try {
+            return orderCancelReasonRepository.findByOrderId(orderId).orElse(null);
+        } catch (Exception e) {
+            logger.error("获取取消原因失败: {}", e.getMessage());
+            return null;
         }
-
-        logger.info("订单取消成功 - 订单ID: {}, 取消人: {}", orderId, cancelledBy);
     }
 
     /**
@@ -289,7 +291,7 @@ public class OrderService {
         List<Reservation> reservations = getReservationsByOrderId(orderId);
         if (reservations.isEmpty()) {
             logger.info("没有找到预订记录，按普通订单处理");
-            cancelRegularOrder(orderId, cancelReason);
+            cancelOrder(orderId, cancelReason, "user");
             return;
         }
 
@@ -297,11 +299,8 @@ public class OrderService {
         validateOrderStatusForCancellation(order);
 
         try {
-            updateOrderToCancelled(order, cancelReason);
-            updateReservationsAndRestoreStock(reservations);
-
-            logger.info("预订订单取消成功 - 订单ID: {}, 原状态: {}, 预订记录数: {}",
-                    orderId, order.getStatus(), reservations.size());
+            // 使用三个参数的方法
+            cancelOrder(orderId, cancelReason, "user");
 
         } catch (Exception e) {
             logger.error("取消预订订单失败: {}", e.getMessage(), e);
@@ -320,15 +319,8 @@ public class OrderService {
         validateOrderStatusForCancellation(order);
 
         try {
-            updateOrderToCancelled(order, cancelReason);
-
-            // 如果已支付，恢复库存
-            if ("已支付".equals(order.getPaymentStatus())) {
-                restoreStockForRegularOrder(orderId);
-            }
-
-            logger.info("普通订单取消成功 - 订单ID: {}, 原状态: {}",
-                    orderId, order.getStatus());
+            // 使用三个参数的方法
+            cancelOrder(orderId, cancelReason, "user");
 
         } catch (Exception e) {
             logger.error("取消普通订单失败: {}", e.getMessage(), e);
@@ -338,35 +330,44 @@ public class OrderService {
 
     // 管理员取消订单
     @Transactional
-    public void cancelOrderByAdmin(Long orderId, String cancelReason) {
-        logger.info("管理员开始取消订单 - 订单ID: {}, 取消原因: {}", orderId, cancelReason);
-        cancelOrder(orderId, cancelReason, "admin");
-        logger.info("管理员取消订单完成 - 订单ID: {}", orderId);
+    public boolean cancelOrderByAdmin(Long orderId, String cancelReason) {
+        logger.info("管理员取消订单 - 订单ID: {}, 原因: {}", orderId, cancelReason);
+        return cancelOrder(orderId, cancelReason, "admin");
+    }
+
+    /**
+     * 保存管理员取消原因
+     */
+    private void saveAdminCancelReason(Order order, String cancelReason) {
+        try {
+            OrderCancelReason cancelReasonEntity = new OrderCancelReason();
+            cancelReasonEntity.setOrderId(order.getId());
+            cancelReasonEntity.setUserId(order.getUserId());
+            cancelReasonEntity.setReason(cancelReason);
+            cancelReasonEntity.setReasonName("管理员取消");
+            cancelReasonEntity.setDetails(cancelReason);
+            cancelReasonEntity.setCancelledBy("admin");
+
+            orderCancelReasonRepository.save(cancelReasonEntity);
+            logger.info("保存管理员取消原因成功 - 订单ID: {}", order.getId());
+
+        } catch (Exception e) {
+            logger.error("保存管理员取消原因失败: {}", e.getMessage());
+        }
     }
 
     // 用户取消订单
     @Transactional
     public void cancelOrderByUser(Long orderId, String cancelReason) {
         logger.info("用户取消订单 - 订单ID: {}, 原因: {}", orderId, cancelReason);
-
-        Order order = getOrderById(orderId);
-        if (isReservationOrder(order)) {
-            cancelReservationOrder(orderId, cancelReason);
-        } else {
-            cancelRegularOrder(orderId, cancelReason);
-        }
+        cancelOrder(orderId, cancelReason, "user");
     }
 
     // 系统自动取消订单
     @Transactional
     public void cancelOrderBySystem(Long orderId) {
+        logger.info("系统自动取消订单 - 订单ID: {}", orderId);
         cancelOrder(orderId, "超时未支付自动取消", "system");
-    }
-
-    @Deprecated
-    public void cancelOrder(Long orderId) {
-        logger.warn("使用旧的cancelOrder方法，请使用cancelOrderByUser或cancelReservationOrder");
-        cancelOrderByUser(orderId, "用户取消");
     }
 
     private void validateReservationOrder(Order order) {
@@ -938,13 +939,20 @@ public class OrderService {
      */
     private String mapStatusToChinese(String status) {
         switch (status.toLowerCase()) {
-            case "pending": return "待支付";
-            case "paid": return "已支付";
-            case "shipped": return "已发货";
-            case "received": return "已收货";
-            case "completed": return "已完成";
-            case "cancelled": return "已取消";
-            default: return status;
+            case "pending":
+                return "待支付";
+            case "paid":
+                return "已支付";
+            case "shipped":
+                return "已发货";
+            case "received":
+                return "已收货";
+            case "completed":
+                return "已完成";
+            case "cancelled":
+                return "已取消";
+            default:
+                return status;
         }
     }
 
@@ -1448,17 +1456,38 @@ public class OrderService {
                 .orElseThrow(() -> new RuntimeException("订单不存在或无权操作"));
 
         try {
-            // 先删除预订记录（如果存在）
+            // 1. 先删除取消原因记录（避免外键约束）
+            // 使用正确的方法 - 如果Repository有findAllByOrderId方法，使用它
+            // 如果没有，使用deleteByOrderId方法
+            try {
+                // 尝试使用删除方法
+                orderCancelReasonRepository.deleteByOrderId(orderId);
+                logger.info("删除取消原因记录，订单ID: {}", orderId);
+            } catch (Exception e) {
+                // 如果没有deleteByOrderId方法，尝试其他方式
+                logger.warn("使用deleteByOrderId失败，尝试其他方法: {}", e.getMessage());
+
+                // 方法1：先查找再删除
+                List<OrderCancelReason> cancelReasons = new ArrayList<>();
+                Optional<OrderCancelReason> cancelReasonOpt = orderCancelReasonRepository.findByOrderId(orderId);
+                if (cancelReasonOpt.isPresent()) {
+                    cancelReasons.add(cancelReasonOpt.get());
+                    orderCancelReasonRepository.deleteAll(cancelReasons);
+                    logger.info("删除取消原因记录: {} 条，订单ID: {}", cancelReasons.size(), orderId);
+                }
+            }
+
+            // 2. 删除预订记录（如果存在）
             List<Reservation> reservations = reservationRepository.findByOrderId(orderId);
             if (!reservations.isEmpty()) {
                 reservationRepository.deleteAll(reservations);
                 logger.info("删除预订记录: {} 条，订单ID: {}", reservations.size(), orderId);
             }
 
-            // 先删除订单项（外键关联的数据）
+            // 3. 先删除订单项（外键关联的数据）
             orderItemRepository.deleteByOrderId(orderId);
 
-            // 再删除订单本身
+            // 4. 再删除订单本身
             orderRepository.deleteById(orderId);
 
             logger.info("订单删除成功，订单ID: {}, 用户ID: {}", orderId, userId);
@@ -2434,5 +2463,377 @@ public class OrderService {
             return false;
         }
     }
+
+    // ==================== 取消订单相关方法 ====================
+
+    /**
+     * 判断订单是否可以取消
+     */
+    public boolean canOrderBeCanceled(Order order) {
+        // 可以取消的状态：待支付、已支付、已发货（未配送完成前）
+        List<String> cancelableStatus = Arrays.asList("待支付", "已支付", "已发货");
+
+        if (!cancelableStatus.contains(order.getStatus())) {
+            return false;
+        }
+
+        // 如果是预订订单，检查是否在配送时间内
+        if (isReservationOrder(order)) {
+            return canCancelReservationOrder(order);
+        }
+
+        return true;
+    }
+
+    /**
+     * 判断预订订单是否可以取消
+     */
+    private boolean canCancelReservationOrder(Order order) {
+        // 获取预订记录
+        List<Reservation> reservations = getReservationsByOrderId(order.getId());
+        if (reservations.isEmpty()) {
+            return true; // 没有预订记录，按普通订单处理
+        }
+
+        Reservation reservation = reservations.get(0);
+
+        try {
+            // 检查预订状态
+            if (!"待支付".equals(reservation.getStatus()) && !"已确认".equals(reservation.getStatus())) {
+                return false; // 已发货或完成的预订不能取消
+            }
+
+            // 检查预订时间
+            LocalDate reservationDate = reservation.getReservationDate();
+            String reservationTime = reservation.getReservationTime();
+
+            if (reservationDate == null || reservationTime == null) {
+                return true; // 没有时间限制
+            }
+
+            // 解析配送时间
+            if (!reservationTime.contains("-")) {
+                return true; // 时间格式不正确，允许取消
+            }
+
+            String startTimeStr = reservationTime.split("-")[0];
+            LocalDateTime deliveryStartTime = LocalDateTime.of(
+                    reservationDate,
+                    LocalTime.parse(startTimeStr)
+            );
+
+            LocalDateTime now = LocalDateTime.now();
+
+            // 检查是否超过配送开始时间（提前3小时可以取消）
+            LocalDateTime cancelDeadline = deliveryStartTime.minusHours(3);
+            boolean canCancel = now.isBefore(cancelDeadline);
+
+            if (canCancel) {
+                logger.info("✅ 预订订单 {} 可以取消，配送时间: {}，取消截止时间: {}",
+                        order.getId(), deliveryStartTime, cancelDeadline);
+            } else {
+                long minutesUntilDelivery = java.time.Duration.between(now, deliveryStartTime).toMinutes();
+                long hours = minutesUntilDelivery / 60;
+                long minutes = minutesUntilDelivery % 60;
+                logger.info("⏳ 预订订单 {} 超过取消时间，距离配送还有 {}小时{}分钟",
+                        order.getId(), hours, minutes);
+            }
+
+            return canCancel;
+
+        } catch (Exception e) {
+            logger.error("检查预订订单取消条件失败: {}", e.getMessage(), e);
+            return true; // 出错时允许取消
+        }
+    }
+
+    /**
+     * 取消订单（带原因）- 统一方法
+     */
+    @Transactional
+    public Map<String, Object> cancelOrderWithReason(Long orderId, String reason, String reasonName,
+                                                     String details, Long userId, String cancelledBy) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            logger.info("开始取消订单 - 订单ID: {}, 用户ID: {}, 原因: {}, 操作人: {}",
+                    orderId, userId, reason, cancelledBy);
+
+            // 1. 获取订单
+            Order order = getOrderById(orderId);
+            if (order == null) {
+                result.put("success", false);
+                result.put("message", "订单不存在");
+                return result;
+            }
+
+            // 2. 检查用户权限（管理员除外）
+            if (!"admin".equals(cancelledBy) && !order.getUserId().equals(userId)) {
+                result.put("success", false);
+                result.put("message", "您无权取消此订单");
+                return result;
+            }
+
+            // 3. 检查订单是否可以取消
+            if (!canOrderBeCanceled(order)) {
+                String message = "订单当前状态无法取消";
+                if (isReservationOrder(order)) {
+                    message += "，预订订单需在配送前3小时取消";
+                }
+                result.put("success", false);
+                result.put("message", message);
+                return result;
+            }
+
+            // 4. 组合取消原因
+            String cancelReason = reason;
+            if (details != null && !details.trim().isEmpty()) {
+                cancelReason = reason + "：" + details;
+            }
+
+            // 5. 调用三个参数的cancelOrder方法
+            boolean success = cancelOrder(orderId, cancelReason, cancelledBy);
+
+            // 6. 返回成功结果
+            result.put("success", success);
+            result.put("message", success ? "订单取消成功" : "订单取消失败");
+            result.put("orderId", orderId);
+            result.put("newStatus", "已取消");
+
+            logger.info("取消订单{} - 订单ID: {}, 原状态: {}, 原因: {}",
+                    success ? "成功" : "失败", orderId, order.getStatus(), reason);
+
+        } catch (Exception e) {
+            logger.error("取消订单失败: {}", e.getMessage(), e);
+            result.put("success", false);
+            result.put("message", "取消订单失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 保存取消原因
+     */
+    private void saveCancelReason(Order order, String cancelReason, String cancelledBy) {
+        try {
+            OrderCancelReason cancelReasonEntity = new OrderCancelReason();
+            cancelReasonEntity.setOrderId(order.getId());
+            cancelReasonEntity.setUserId(order.getUserId());
+            cancelReasonEntity.setReason(cancelReason);
+
+            // 设置原因名称（根据操作人类型）
+            if ("admin".equals(cancelledBy)) {
+                cancelReasonEntity.setReasonName("管理员取消");
+            } else if ("system".equals(cancelledBy)) {
+                cancelReasonEntity.setReasonName("系统自动取消");
+            } else {
+                cancelReasonEntity.setReasonName("用户取消");
+            }
+
+            cancelReasonEntity.setDetails(cancelReason);
+            cancelReasonEntity.setCancelledBy(cancelledBy);
+
+            orderCancelReasonRepository.save(cancelReasonEntity);
+            logger.info("保存取消原因成功 - 订单ID: {}, 操作人: {}", order.getId(), cancelledBy);
+
+        } catch (Exception e) {
+            logger.error("保存取消原因失败: {}", e.getMessage());
+        }
+    }
+
+
+    /**
+     * 恢复订单库存
+     */
+    private void restoreStockForOrder(Long orderId) {
+        try {
+            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+            for (OrderItem item : orderItems) {
+                Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
+                if (flower != null) {
+                    long currentStock = flower.getStock();
+                    int itemQuantity = item.getQuantity();
+                    long newStock = currentStock + itemQuantity;
+                    flower.setStock(newStock);
+                    flowerRepository.save(flower);
+                    logger.info("恢复库存 - 商品: {}, 数量: {}, 新库存: {}",
+                            item.getFlowerName(), itemQuantity, newStock);
+                }
+            }
+        } catch (Exception e) {
+            logger.error("恢复库存失败: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 获取可取消的订单状态列表
+     */
+    public List<String> getCancelableStatuses() {
+        return Arrays.asList("待支付", "已支付", "已发货");
+    }
+
+    /**
+     * 获取取消原因选项列表
+     */
+    public List<Map<String, String>> getCancelReasonOptions() {
+        List<Map<String, String>> reasons = new ArrayList<>();
+
+        String[][] reasonData = {
+                {"我不想买了", "change_mind", "fas fa-times-circle"},
+                {"信息填写错误", "info_error", "fas fa-edit"},
+                {"重新下单", "reorder", "fas fa-redo"},
+                {"商品价格不合适", "price_issue", "fas fa-tag"},
+                {"配送时间不合适", "delivery_time", "fas fa-clock"},
+                {"找到更好的选择", "found_better", "fas fa-thumbs-up"},
+                {"支付遇到问题", "payment_issue", "fas fa-credit-card"},
+                {"其他原因", "other", "fas fa-ellipsis-h"}
+        };
+
+        for (String[] data : reasonData) {
+            Map<String, String> reason = new HashMap<>();
+            reason.put("name", data[0]);
+            reason.put("value", data[1]);
+            reason.put("icon", data[2]);
+            reasons.add(reason);
+        }
+
+        return reasons;
+    }
+
+    /**
+     * 检查订单是否可以取消（对外接口）
+     */
+    public Map<String, Object> checkOrderCancelable(Long orderId, Long userId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            Order order = getOrderById(orderId);
+            if (order == null) {
+                result.put("success", false);
+                result.put("message", "订单不存在");
+                return result;
+            }
+
+            // 检查用户权限
+            if (!order.getUserId().equals(userId)) {
+                result.put("success", false);
+                result.put("message", "您无权操作此订单");
+                return result;
+            }
+
+            boolean canCancel = canOrderBeCanceled(order);
+            result.put("success", true);
+            result.put("canCancel", canCancel);
+            result.put("currentStatus", order.getStatus());
+
+            if (canCancel) {
+                result.put("message", "可以取消订单");
+
+                // 如果是预订订单，提供取消截止时间
+                if (isReservationOrder(order)) {
+                    List<Reservation> reservations = getReservationsByOrderId(orderId);
+                    if (!reservations.isEmpty()) {
+                        Reservation reservation = reservations.get(0);
+                        LocalDate reservationDate = reservation.getReservationDate();
+                        String reservationTime = reservation.getReservationTime();
+
+                        if (reservationDate != null && reservationTime != null && reservationTime.contains("-")) {
+                            try {
+                                String startTimeStr = reservationTime.split("-")[0];
+                                LocalDateTime deliveryStartTime = LocalDateTime.of(
+                                        reservationDate,
+                                        LocalTime.parse(startTimeStr)
+                                );
+                                LocalDateTime cancelDeadline = deliveryStartTime.minusHours(3);
+
+                                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM月dd日 HH:mm");
+                                result.put("cancelDeadline", cancelDeadline.format(formatter));
+                                result.put("deliveryTime", deliveryStartTime.format(formatter));
+                            } catch (Exception e) {
+                                // 忽略时间解析错误
+                            }
+                        }
+                    }
+                }
+            } else {
+                result.put("message", "当前订单状态无法取消");
+            }
+
+        } catch (Exception e) {
+            logger.error("检查订单可取消状态失败: {}", e.getMessage(), e);
+            result.put("success", false);
+            result.put("message", "检查失败");
+        }
+
+        return result;
+    }
+
+    public void updateOrder(Order order) {
+        orderRepository.save(order);
+    }
+
+    public void releaseReservationResources(Long orderId) {
+        // 实现预订资源释放逻辑
+    }
+
+
+    /**
+     * 取消订单（带操作人）- 统一的取消方法
+     */
+    @Transactional
+    public boolean cancelOrder(Long orderId, String reason, String operator) {
+        logger.info("取消订单 - 订单ID: {}, 原因: {}, 操作人: {}", orderId, reason, operator);
+
+        try {
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new EntityNotFoundException("订单不存在: " + orderId));
+
+            // 保存取消原因
+            OrderCancelReason cancelReason = new OrderCancelReason();
+            cancelReason.setOrderId(orderId);
+            cancelReason.setReason(reason);
+            cancelReason.setDetails("操作人: " + operator + ", 时间: " + LocalDateTime.now());
+            cancelReason.setCancelledBy(operator);
+            cancelReason.setUserId(order.getUser().getId());
+            cancelReason.setCreatedTime(LocalDateTime.now());
+
+            // 映射原因名称
+            Map<String, String> reasonMap = new HashMap<>();
+            reasonMap.put("change_mind", "我不想买了");
+            reasonMap.put("info_error", "信息填写错误");
+            reasonMap.put("reorder", "重新下单");
+            reasonMap.put("price_issue", "商品价格不合适");
+            reasonMap.put("delivery_time", "配送时间不合适");
+            reasonMap.put("other", "其他原因");
+
+            String reasonName = reasonMap.getOrDefault(reason, reason);
+            cancelReason.setReasonName(reasonName);
+
+            orderCancelReasonRepository.save(cancelReason);
+
+            // 更新订单状态
+            order.setStatus("已取消");
+            order.setCancelReason(reasonName);
+            order.setCancelledBy(operator);
+            order.setCancelledTime(LocalDateTime.now());
+            order.setUpdatedTime(LocalDateTime.now());
+
+            orderRepository.save(order);
+
+            logger.info("订单取消成功 - 订单ID: {}, 操作人: {}, 取消时间: {}",
+                    orderId, operator, LocalDateTime.now());
+
+            return true;
+        } catch (Exception e) {
+            logger.error("取消订单失败 - 订单ID: {}, 错误: {}", orderId, e.getMessage(), e);
+            return false;
+        }
+    }
+
+    public boolean cancelOrder(Long orderId, String cancelReason) {
+        return cancelOrder(orderId, cancelReason, "user");
+    }
+
 
 }

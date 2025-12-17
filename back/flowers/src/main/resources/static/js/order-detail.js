@@ -249,150 +249,149 @@ function payOrder(orderId) {
  * 取消订单
  */
 function cancelOrder(orderId) {
-    console.log('取消订单，订单ID:', orderId);
-    if (confirm('确定要取消这个订单吗？')) {
-        fetch('/order/cancel', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify({orderId: orderId})
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showSuccessMessage(data.message || '订单取消成功');
-                    setTimeout(() => {
-                        location.reload();
-                    }, 2000);
-                } else {
-                    showErrorMessage(data.message || '取消失败');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showErrorMessage('取消订单失败，请稍后重试');
-            });
-    }
-}
+    console.log('=== 取消订单调试信息 ===');
+    console.log('订单ID:', orderId, '类型:', typeof orderId);
 
-/**
- * 再来一单
- */
-function reorder(orderId) {
-    console.log('再来一单函数被调用，订单ID:', orderId, typeof orderId);
-
-    // 验证orderId
-    if (!orderId || orderId === 'null' || orderId === 'undefined') {
-        console.error('无效的订单ID:', orderId);
-        alert('订单信息无效，请刷新页面后重试');
-        return;
-    }
-
-    // 转换为数字
+    // 验证订单ID
     orderId = parseInt(orderId);
     if (isNaN(orderId) || orderId <= 0) {
-        console.error('订单ID不是有效数字:', orderId);
-        alert('订单信息格式错误');
+        alert('订单ID无效');
+        console.error('无效的订单ID');
         return;
     }
 
-    // 确认对话框
-    const userConfirmed = confirm('确定要再次购买这个订单的商品吗？\n\n商品将添加到您的购物车中。');
-    if (!userConfirmed) {
+    console.log('转换后的订单ID:', orderId);
+
+    if (!confirm('确定要取消这个订单吗？取消后无法恢复。')) {
         console.log('用户取消操作');
         return;
     }
 
-    console.log('开始处理再来一单，订单ID:', orderId);
-
-    // 获取当前按钮
-    const button = event?.target || document.querySelector(`[data-order-id="${orderId}"]`);
-    let originalHTML = '';
+    console.log('开始发送取消请求...');
 
     // 显示加载状态
-    if (button) {
-        originalHTML = button.innerHTML;
-        button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>处理中...';
-        button.disabled = true;
-        console.log('按钮状态已更新为加载中');
-    }
+    showLoadingMessage('正在取消订单...');
 
-    // 构建URL
-    const url = `/order/reorder/${orderId}`;
-    console.log('请求URL:', url);
-
-    // 发送请求
-    fetch(url, {
+    // 发送请求到三个参数的接口
+    fetch('/order/cancel', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        credentials: 'include'
+        body: JSON.stringify({
+            orderId: orderId,
+            cancelReason: '用户取消',  // 默认原因
+            cancelledBy: 'user'       // 添加操作人参数
+        })
     })
         .then(response => {
             console.log('响应状态:', response.status, response.statusText);
-
-            // 恢复按钮状态
-            if (button) {
-                button.innerHTML = originalHTML;
-                button.disabled = false;
-            }
-
-            if (!response.ok) {
-                // 尝试解析错误消息
-                return response.text().then(text => {
-                    console.error('错误响应:', text);
-                    throw new Error(`请求失败 (${response.status}): ${text || '未知错误'}`);
-                });
-            }
             return response.json();
         })
         .then(data => {
             console.log('响应数据:', data);
 
             if (data.success) {
-                // 显示成功消息
-                const message = data.message || '商品已成功添加到购物车！';
-                alert(message);
+                showSuccessMessage('订单取消成功！2秒后返回订单列表');
+                setTimeout(() => {
+                    window.location.href = '/order/list';
+                }, 2000);
+            } else {
+                alert('取消失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('请求失败:', error);
+            alert('网络错误，请重试');
+        });
+}
 
-                // 可选：显示购物车数量
-                if (data.cartItemCount !== undefined) {
-                    updateCartCount(data.cartItemCount);
+/**
+ * 显示加载消息
+ */
+function showLoadingMessage(message) {
+    // 显示加载提示
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'alert alert-info';
+    loadingDiv.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999;';
+    loadingDiv.innerHTML = `<i class="fas fa-spinner fa-spin me-2"></i>${message}`;
+    document.body.appendChild(loadingDiv);
+
+    // 3秒后自动移除
+    setTimeout(() => {
+        if (loadingDiv.parentNode) {
+            loadingDiv.remove();
+        }
+    }, 3000);
+}
+
+
+/**
+ * 再来一单
+ */
+function reorder(orderId) {
+    // 检查订单状态，只有已完成、已评价、已取消的订单才能再来一单
+    const orderStatus = document.querySelector('.status-label')?.textContent.trim();
+    console.log('再来一单，订单ID:', orderId, '状态:', orderStatus);
+
+    if (!confirm('确定要再次购买这个订单的商品吗？商品将添加到购物车。')) {
+        return;
+    }
+
+    // 显示加载提示
+    const reorderBtn = document.querySelector(`[data-order-id="${orderId}"]`);
+    const originalText = reorderBtn?.innerHTML;
+    if (reorderBtn) {
+        reorderBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        reorderBtn.disabled = true;
+    }
+
+    fetch(`/order/reorder/${orderId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="_csrf"]')?.content || ''
+        }
+    })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('网络响应不正常');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('再来一单响应:', data);
+            if (data.success) {
+                showMessage(data.message || '商品已添加到购物车', 'success');
+
+                // 恢复按钮状态
+                if (reorderBtn && originalText) {
+                    reorderBtn.innerHTML = originalText;
+                    reorderBtn.disabled = false;
                 }
 
-                // 跳转到购物车页面
+                // 可选：跳转到购物车页面
                 setTimeout(() => {
-                    console.log('跳转到购物车页面');
                     window.location.href = '/cart';
-                }, 1000);
-
+                }, 1500);
             } else {
-                // 显示错误消息
-                const errorMsg = data.message || '操作失败，请稍后重试';
-                alert(errorMsg);
-
-                // 如果需要登录，跳转到登录页面
-                if (data.redirect) {
-                    setTimeout(() => {
-                        window.location.href = data.redirect;
-                    }, 1500);
+                showMessage(data.message || '再来一单失败', 'error');
+                // 恢复按钮状态
+                if (reorderBtn && originalText) {
+                    reorderBtn.innerHTML = originalText;
+                    reorderBtn.disabled = false;
                 }
             }
         })
         .catch(error => {
-            console.error('再来一单请求失败:', error);
-
+            console.error('再来一单错误:', error);
+            showMessage('再来一单失败: ' + error.message, 'error');
             // 恢复按钮状态
-            if (button) {
-                button.innerHTML = originalHTML;
-                button.disabled = false;
+            if (reorderBtn && originalText) {
+                reorderBtn.innerHTML = originalText;
+                reorderBtn.disabled = false;
             }
-
-            // 显示错误消息
-            alert('操作失败: ' + error.message);
         });
 }
 
@@ -1454,7 +1453,7 @@ function setupConfirmReceiptButton() {
         confirmReceiptBtn.removeAttribute('onclick');
 
         // 添加新的事件监听器
-        confirmReceiptBtn.addEventListener('click', function(e) {
+        confirmReceiptBtn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             completeOrder(orderId);
@@ -2872,33 +2871,33 @@ function getOrderStatus() {
     return statusElement ? statusElement.textContent.trim() : '';
 }
 
-// 辅助函数：显示消息
-function showMessage(message, type) {
-    // 移除旧消息
-    const oldMsg = document.querySelector('.alert-message');
-    if (oldMsg) oldMsg.remove();
+// 显示消息函数
+function showMessage(message, type = "info") {
+    const messageContainer = document.getElementById('messageContainer');
+    if (!messageContainer) return;
 
-    // 创建新消息
-    const msgDiv = document.createElement('div');
-    msgDiv.className = `alert alert-${type} alert-message position-fixed`;
-    msgDiv.style.cssText = `
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-        min-width: 300px;
-    `;
-    msgDiv.innerHTML = `
-        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+    const alertClass = type === "success" ? "alert-success" :
+        type === "error" ? "alert-danger" : "alert-info";
+
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert ${alertClass} alert-dismissible fade show message-alert`;
+    alertDiv.innerHTML = `
+        ${type === "success" ? '<i class="fas fa-check-circle me-2"></i>' :
+        type === "error" ? '<i class="fas fa-exclamation-circle me-2"></i>' :
+            '<i class="fas fa-info-circle me-2"></i>'}
         ${message}
-        <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     `;
 
-    document.body.appendChild(msgDiv);
+    messageContainer.appendChild(alertDiv);
 
-    // 5秒后自动移除
+    // 3秒后自动消失（错误消息保留时间长一些）
     setTimeout(() => {
-        if (msgDiv.parentNode) msgDiv.remove();
-    }, 5000);
+        if (alertDiv.parentNode) {
+            const bsAlert = new bootstrap.Alert(alertDiv);
+            bsAlert.close();
+        }
+    }, type === "error" ? 5000 : 3000);
 }
 
 function completeOrder(orderId) {
@@ -2966,4 +2965,664 @@ function completeOrder(orderId) {
             }
         });
 }
+
+// ==================== 取消订单功能 ====================
+// 取消原因配置
+
+let currentCancelOrderId = null;
+const CANCEL_REASONS = [
+    {value: 'change_mind', name: '我不想买了', icon: 'fas fa-times-circle'},
+    {value: 'info_error', name: '信息填写错误', icon: 'fas fa-edit'},
+    {value: 'reorder', name: '重新下单', icon: 'fas fa-redo'},
+    {value: 'price_issue', name: '商品价格不合适', icon: 'fas fa-tag'},
+    {value: 'delivery_time', name: '配送时间不合适', icon: 'fas fa-clock'},
+    {value: 'found_better', name: '找到更好的选择', icon: 'fas fa-thumbs-up'},
+    {value: 'payment_issue', name: '支付遇到问题', icon: 'fas fa-credit-card'},
+    {value: 'other', name: '其他原因', icon: 'fas fa-ellipsis-h'}
+];
+
+/**
+ * 显示取消订单模态框
+ */
+function showCancelModal(orderId) {
+    console.log("显示取消订单模态框，订单ID:", orderId);
+
+    currentCancelOrderId = orderId;
+
+    // 设置订单ID到隐藏字段
+    const orderIdInput = document.getElementById('cancelOrderId');
+    if (orderIdInput) {
+        orderIdInput.value = orderId;
+    } else {
+        console.error("找不到 cancelOrderId 元素");
+    }
+
+    // 重置表单
+    const reasonSelect = document.getElementById('cancelReasonSelect');
+    const reasonText = document.getElementById('cancelReasonText');
+    if (reasonSelect) reasonSelect.value = '';
+    if (reasonText) reasonText.value = '';
+
+    // 显示模态框
+    const modalElement = document.getElementById('cancelModal');
+    if (modalElement) {
+        const modal = new bootstrap.Modal(modalElement);
+        modal.show();
+    } else {
+        console.error("找不到 cancelModal 元素");
+        alert("系统错误，请刷新页面");
+    }
+}
+
+/**
+ * 确认取消订单（从模态框调用）
+ */
+function confirmCancelOrder() {
+    console.log("确认取消订单函数被调用");
+
+    try {
+        // 获取表单数据
+        const reasonSelect = document.getElementById('cancelReasonSelect');
+        const reasonText = document.getElementById('cancelReasonText');
+        const orderIdInput = document.getElementById('cancelOrderId');
+
+        if (!reasonSelect || !reasonText || !orderIdInput) {
+            console.error("找不到表单元素");
+            alert("系统错误，请刷新页面");
+            return;
+        }
+
+        const orderId = orderIdInput.value || currentCancelOrderId;
+        if (!orderId) {
+            alert("无法获取订单ID");
+            return;
+        }
+
+        let cancelReason = reasonSelect.value;
+
+        // 检查是否选择了原因
+        if (!cancelReason) {
+            alert("请选择取消原因");
+            reasonSelect.focus();
+            return;
+        }
+
+        // 如果是其他原因，获取文本框内容
+        if (cancelReason === 'other') {
+            const otherReason = reasonText.value.trim();
+            if (!otherReason) {
+                alert("请输入取消原因");
+                reasonText.focus();
+                return;
+            }
+            cancelReason = otherReason;
+        }
+
+        // 组合详细说明
+        const details = reasonText.value.trim();
+        if (details && cancelReason !== details) {
+            cancelReason = cancelReason + "：" + details;
+        }
+
+        console.log("准备取消订单，参数：", { orderId, cancelReason });
+
+        // 显示确认对话框
+        if (!confirm(`确定要取消订单 ${orderId} 吗？\n原因：${cancelReason}\n\n取消后订单将无法恢复。`)) {
+            return;
+        }
+
+        // 发送取消请求
+        submitCancelOrder(orderId, cancelReason);
+
+    } catch (error) {
+        console.error("确认取消订单时发生错误:", error);
+        alert("操作失败：" + error.message);
+    }
+}
+
+/**
+ * 提交取消订单请求
+ */
+function submitCancelOrder(orderId, cancelReason) {
+    console.log("提交取消请求，订单ID:", orderId, "原因:", cancelReason);
+
+    // 显示加载状态
+    const confirmBtn = document.querySelector('#cancelModal .btn-danger');
+    if (confirmBtn) {
+        const originalHtml = confirmBtn.innerHTML;
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+
+        // 在请求结束后恢复按钮状态
+        const restoreButton = function() {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = originalHtml;
+        };
+
+        // 发送请求
+        fetch('/order/cancel-simple', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                orderId: orderId,
+                reason: cancelReason
+            })
+        })
+            .then(response => {
+                console.log("响应状态:", response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP错误: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log("取消订单响应:", data);
+
+                restoreButton();
+
+                if (data.success) {
+                    // 关闭模态框
+                    const modalElement = document.getElementById('cancelModal');
+                    if (modalElement) {
+                        const modal = bootstrap.Modal.getInstance(modalElement);
+                        if (modal) {
+                            modal.hide();
+                        }
+                    }
+
+                    // 显示成功消息
+                    showMessage(data.message || "订单取消成功", "success");
+
+                    // 延迟刷新页面
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                } else {
+                    // 显示错误消息
+                    showMessage(data.message || "订单取消失败", "error");
+                }
+            })
+            .catch(error => {
+                console.error("取消订单请求失败:", error);
+                restoreButton();
+                showMessage("网络请求失败，请检查网络连接", "error");
+            });
+    } else {
+        // 如果没有找到按钮，直接发送请求
+        fetch('/order/cancel-simple', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                orderId: orderId,
+                reason: cancelReason
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage("订单取消成功", "success");
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                } else {
+                    showMessage(data.message || "订单取消失败", "error");
+                }
+            })
+            .catch(error => {
+                console.error("请求失败:", error);
+                showMessage("网络请求失败，请检查网络连接", "error");
+            });
+    }
+}
+
+/**
+ * 页面加载时初始化取消功能
+ */
+function initCancelFunctionality() {
+    console.log("初始化取消功能...");
+
+    // 检查取消模态框是否存在
+    const cancelModal = document.getElementById('cancelModal');
+    if (!cancelModal) {
+        console.error("找不到取消模态框，HTML中可能没有这个元素");
+        return;
+    }
+
+    // 监听模态框关闭事件
+    cancelModal.addEventListener('hidden.bs.modal', function() {
+        console.log("取消模态框已关闭");
+        currentCancelOrderId = null;
+
+        // 重置表单
+        const reasonSelect = document.getElementById('cancelReasonSelect');
+        const reasonText = document.getElementById('cancelReasonText');
+        if (reasonSelect) reasonSelect.value = '';
+        if (reasonText) reasonText.value = '';
+    });
+
+    // 监听取消原因选择变化
+    const reasonSelect = document.getElementById('cancelReasonSelect');
+    if (reasonSelect) {
+        reasonSelect.addEventListener('change', function() {
+            console.log("取消原因选择变化:", this.value);
+        });
+    }
+
+    // 检查所有取消按钮
+    const cancelButtons = document.querySelectorAll('[onclick*="showCancelModal"]');
+    console.log("找到的取消按钮数量:", cancelButtons.length);
+
+    // 检查取消相关元素
+    console.log("取消相关元素检查:");
+    console.log("- cancelReasonSelect:", document.getElementById('cancelReasonSelect'));
+    console.log("- cancelReasonText:", document.getElementById('cancelReasonText'));
+    console.log("- cancelOrderId:", document.getElementById('cancelOrderId'));
+    console.log("- cancelModal:", document.getElementById('cancelModal'));
+}
+
+/**
+ * 检查订单是否可以取消
+ */
+async function checkOrderCancelable(orderId) {
+    try {
+        const response = await fetch(`/order/${orderId}/cancel-check`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            if (data.canCancel) {
+                return true;
+            } else {
+                alert(data.message || '当前订单无法取消');
+                return false;
+            }
+        } else {
+            alert(data.message || '检查失败');
+            return false;
+        }
+    } catch (error) {
+        console.error('检查订单可取消状态失败:', error);
+        alert('网络错误，请重试');
+        return false;
+    }
+}
+
+/**
+ * 更新取消按钮状态
+ */
+function updateCancelButtonState() {
+    const selectedReason = document.querySelector('input[name="cancelReason"]:checked');
+    const confirmBtn = document.getElementById('confirmCancelBtn');
+
+    if (selectedReason) {
+        confirmBtn.disabled = false;
+    } else {
+        confirmBtn.disabled = true;
+    }
+}
+
+/**
+ * 初始化取消订单按钮（为所有取消按钮绑定事件）
+ */
+function initCancelButtons() {
+    console.log('初始化取消订单按钮...');
+
+    // 为订单详情页的按钮绑定事件
+    const cancelButtons = document.querySelectorAll('[onclick*="cancelOrder"], [onclick*="showCancelModal"]');
+
+    cancelButtons.forEach(button => {
+        // 移除旧的onclick事件
+        const oldOnclick = button.getAttribute('onclick');
+        if (oldOnclick && oldOnclick.includes('cancelOrder')) {
+            button.removeAttribute('onclick');
+
+            // 从旧事件中提取订单ID
+            const match = oldOnclick.match(/cancelOrder\(([^)]+)\)/);
+            if (match) {
+                const orderId = match[1].replace(/[\[\]]/g, '').trim();
+
+                // 添加新的事件监听器
+                button.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    showCancelModal(orderId);
+                });
+            }
+        }
+    });
+
+    // 为模态框的确认按钮绑定事件
+    const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+    if (confirmCancelBtn) {
+        confirmCancelBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            confirmCancelOrder();
+        });
+    }
+}
+
+// 发送取消请求的函数
+function cancelOrderRequest(orderId, cancelReason) {
+    // 显示加载中
+    const submitBtn = document.querySelector('.cancel-order-btn');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '处理中...';
+    }
+
+    fetch('/order/cancel-simple', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            orderId: orderId,
+            reason: cancelReason
+        })
+    })
+        .then(response => {
+            console.log("响应状态:", response.status);
+            return response.json();
+        })
+        .then(data => {
+            console.log("取消订单响应:", data);
+
+            if (data.success) {
+                alert(data.message || "订单取消成功");
+                // 刷新页面或跳转
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            } else {
+                alert(data.message || "订单取消失败");
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '确认取消';
+                }
+            }
+        })
+        .catch(error => {
+            console.error("请求失败:", error);
+            alert("请求失败，请检查网络连接");
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '确认取消';
+            }
+        });
+}
+
+/**
+ * 显示取消成功消息
+ */
+function showCancelSuccessMessage(message) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'alert alert-success alert-dismissible fade show';
+    messageDiv.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+        border-left: 4px solid #28a745;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    `;
+
+    messageDiv.innerHTML = `
+        <div class="d-flex align-items-center">
+            <i class="fas fa-check-circle fs-4 me-3 text-success"></i>
+            <div class="flex-grow-1">
+                <strong>订单取消成功</strong><br>
+                <small>${message}</small>
+            </div>
+            <button type="button" class="btn-close" onclick="this.parentElement.parentElement.remove()"></button>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // 自动移除
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, 3000);
+}
+
+/**
+ * 初始化取消订单功能
+ */
+function initCancelOrderFeatures() {
+    console.log('初始化取消订单功能...');
+
+    // 为取消按钮绑定事件
+    document.addEventListener('click', function (e) {
+        // 处理订单详情页的取消按钮
+        if (e.target.closest('[onclick*="cancelOrder"]')) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const button = e.target.closest('[onclick*="cancelOrder"]');
+            const onclickAttr = button.getAttribute('onclick');
+            const match = onclickAttr.match(/cancelOrder\(([^)]+)\)/);
+
+            if (match) {
+                const orderId = match[1].replace(/[\[\]]/g, '').trim();
+                showCancelModal(orderId);
+            }
+        }
+
+        // 处理订单列表页的取消按钮
+        if (e.target.closest('[onclick*="showCancelModal"]')) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const button = e.target.closest('[onclick*="showCancelModal"]');
+            const onclickAttr = button.getAttribute('onclick');
+            const match = onclickAttr.match(/showCancelModal\(([^)]+)\)/);
+
+            if (match) {
+                const orderId = match[1].replace(/[\[\]]/g, '').trim();
+                showCancelModal(orderId);
+            }
+        }
+    });
+
+    // 为模态框确认按钮绑定事件
+    const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+    if (confirmCancelBtn) {
+        confirmCancelBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            confirmCancelOrder();
+        });
+    }
+
+    // 为取消原因文本添加输入监听
+    const cancelDetails = document.getElementById('cancelDetails');
+    if (cancelDetails) {
+        cancelDetails.addEventListener('input', function () {
+            const count = this.value.length;
+            const countElement = document.getElementById('cancelDetailsCount');
+            if (countElement) {
+                countElement.textContent = count;
+
+                // 限制字数
+                if (count > 200) {
+                    this.value = this.value.substring(0, 200);
+                    countElement.textContent = '200';
+                }
+            }
+        });
+    }
+}
+
+function showCancelDialog(orderId) {
+    // 显示取消对话框
+    document.getElementById('cancelDialog').style.display = 'block';
+    // 保存订单ID
+    window.currentOrderId = orderId;
+}
+
+function confirmCancel() {
+    const orderId = window.currentOrderId;
+    const reason = document.getElementById('cancelReason').value;
+    const details = document.getElementById('cancelDetails').value;
+
+    // 发送取消请求
+    fetch('/order/cancel-simple', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            orderId: orderId,
+            reason: reason,
+            details: details
+        })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('订单取消成功');
+                location.reload(); // 刷新页面
+            } else {
+                alert('取消失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('取消请求失败: ' + error);
+        });
+}
+
+function hideCancelDialog() {
+    document.getElementById('cancelDialog').style.display = 'none';
+}
+
+function getReasonText(reasonValue) {
+    const reasonMap = {
+        'change_mind': '我不想买了',
+        'info_error': '信息填写错误',
+        'reorder': '重新下单',
+        'price_issue': '商品价格不合适',
+        'delivery_time': '配送时间不合适',
+        'other': '其他原因'
+    };
+    return reasonMap[reasonValue] || '用户取消';
+}
+
+// 点击遮罩层关闭对话框
+document.getElementById('cancelDialogOverlay').addEventListener('click', hideCancelDialog)
+
+
+// ==================== 页面初始化 ====================
+document.addEventListener('DOMContentLoaded', function () {
+    console.log('页面加载完成，初始化取消订单功能...');
+    console.log("DOM已加载，初始化取消订单功能");
+    console.log('初始化订单详情页取消功能');
+
+    const cancelReasonSelect = document.getElementById('cancelReasonSelect');
+    const otherReasonDiv = document.getElementById('otherReasonDiv');
+    if (cancelReasonSelect) {
+        cancelReasonSelect.addEventListener('change', function () {
+            console.log("取消原因改变:", this.value);
+            if (otherReasonDiv) {
+                otherReasonDiv.style.display = this.value === 'other' ? 'block' : 'none';
+            }
+        });
+
+    }
+    // 绑定确认按钮事件
+    const confirmBtn = document.querySelector('.cancel-confirm-btn');
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', confirmCancelOrder);
+
+    }
+    // 监听取消原因选择变化
+    if (cancelReasonSelect) {
+        cancelReasonSelect.addEventListener('change', function () {
+            console.log("取消原因选择变化:", this.value);
+        });
+    }
+    // 绑定模态框关闭事件
+    const cancelModal = document.getElementById('cancelModal');
+    if (cancelModal) {
+        cancelModal.addEventListener('hidden.bs.modal', function () {
+            console.log("取消模态框已关闭");
+            currentCancelOrderId = null;
+
+            // 重置表单
+            if (cancelReasonSelect) {
+                cancelReasonSelect.value = '';
+            }
+            const reasonText = document.getElementById('cancelReasonText');
+            if (reasonText) {
+                reasonText.value = '';
+            }
+        });
+    }
+
+    // 调试：检查所有取消相关的元素
+    console.log("取消相关元素检查:");
+    console.log("cancelReasonSelect:", document.getElementById('cancelReasonSelect'));
+    console.log("cancelReasonText:", document.getElementById('cancelReasonText'));
+    console.log("cancelOrderId:", document.getElementById('cancelOrderId'));
+
+    // 检查所有带有showCancelModal的按钮
+    const cancelButtons = document.querySelectorAll('[onclick*="showCancelModal"]');
+    console.log("找到的取消按钮数量:", cancelButtons.length);
+    cancelButtons.forEach((btn, index) => {
+        console.log(`取消按钮 ${index}:`, btn.outerHTML);
+    });
+
+    // 检查是否有待取消的订单（如果有的话）
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('cancel')) {
+        const orderId = urlParams.get('orderId');
+        if (orderId) {
+            showCancelModal(orderId);
+        }
+    }
+    // 初始化取消订单按钮
+    initCancelButtons();
+
+    // 初始化改进的星星评分
+    initImprovedStarRating();
+    initCharCounters();
+    setupEventListeners();
+    setupConfirmReceiptButton();
+    setupButtonEventDelegation();
+    fixReviewImageClicks();
+    initCancelFunctionality();
+    console.log('页面初始化完成');
+    // 为取消原因文本添加输入监听
+    const cancelDetails = document.getElementById('cancelDetails');
+    if (cancelDetails) {
+        cancelDetails.addEventListener('input', function () {
+            const count = this.value.length;
+            const countElement = document.getElementById('cancelDetailsCount');
+            if (countElement) {
+                countElement.textContent = count;
+
+                // 限制字数
+                if (count > 200) {
+                    this.value = this.value.substring(0, 200);
+                    countElement.textContent = '200';
+                }
+            }
+        });
+    }
+});
+
+
+
 

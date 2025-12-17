@@ -7,15 +7,20 @@ import com.flower.shop.repository.OrderItemRepository;
 import com.flower.shop.repository.OrderRepository;
 import com.flower.shop.repository.ReviewImageRepository;
 import com.flower.shop.service.*;
+import groovy.util.logging.Slf4j;
+import lombok.Getter;
+import lombok.Setter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.persistence.EntityNotFoundException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
@@ -30,6 +35,7 @@ import java.util.*;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Controller
 @RequestMapping("/order")
 public class OrderController {
@@ -38,6 +44,8 @@ public class OrderController {
 
     @Autowired
     private AddressService addressService;
+    @Autowired
+    private  FlowerService flowerService;
     @Autowired
     private OrderService orderService;
     @Autowired
@@ -298,8 +306,8 @@ public class OrderController {
     @GetMapping("/checkout")
     public String checkoutPage(@RequestParam(required = false) Long orderId,
                                @RequestParam(required = false) String type,
-                               @RequestParam(required = false) String flowerIds,  // 改为字符串
-                               @RequestParam(required = false) Long flowerId,     // 单个商品
+                               @RequestParam(required = false) String flowerIds,
+                               @RequestParam(required = false) Long flowerId,
                                @RequestParam(required = false) Integer quantity,
                                Model model, HttpSession session) {
         User user = (User) session.getAttribute("user");
@@ -317,9 +325,10 @@ public class OrderController {
                 for (String idStr : idArray) {
                     try {
                         Long flowerIdLong = Long.parseLong(idStr.trim());
-                        // 直接从购物车获取商品信息
+                        // 从购物车获取商品信息
                         CartItem cartItem = cartService.getCartItemByFlowerId(user.getId(), flowerIdLong);
                         if (cartItem != null) {
+                            // 这里cartService应该已经设置了flowerName和imageUrl
                             cartItems.add(cartItem);
                             totalAmount = totalAmount.add(cartItem.getTotalPrice());
                         }
@@ -347,10 +356,63 @@ public class OrderController {
                 model.addAttribute("checkoutType", "existing");
             }
             else if (flowerId != null && quantity != null && "direct".equals(type)) {
-                // 立即购买
+                // 立即购买 - 关键修复：查询商品信息
+                Flower flower = flowerRepository.findById(flowerId).orElse(null);
+                if (flower == null) {
+                    model.addAttribute("error", "商品不存在");
+                    return "checkout";
+                }
+
+                // 调试日志：查看Flower对象的信息
+                logger.info("🔍 DEBUG 立即购买 - Flower对象信息:");
+                logger.info("  商品ID: {}", flowerId);
+                logger.info("  商品名称: {}", flower.getName());
+                logger.info("  图片URL: {}", flower.getImageUrl());
+                logger.info("  图片URL是否为空: {}", flower.getImageUrl() == null || flower.getImageUrl().isEmpty());
+                logger.info("  价格: {}", flower.getPrice());
+                logger.info("  库存: {}", flower.getStock());
+
+                // 创建一个临时的CartItem对象用于显示
+                CartItem cartItem = new CartItem();
+                cartItem.setFlowerId(flowerId);
+                cartItem.setFlowerName(flower.getName());
+                cartItem.setImageUrl(flower.getImageUrl()); // 设置图片URL
+                cartItem.setQuantity(quantity);
+
+                // 调试日志：查看CartItem设置情况
+                logger.info("🔍 DEBUG CartItem设置情况:");
+                logger.info("  flowerName设置: {}", cartItem.getFlowerName());
+                logger.info("  imageUrl设置: {}", cartItem.getImageUrl());
+
+                // 关键修复：处理Double到BigDecimal的转换
+                BigDecimal unitPrice = BigDecimal.valueOf(flower.getPrice());
+                cartItem.setUnitPrice(unitPrice);
+
+                // 计算总价
+                BigDecimal totalPrice = unitPrice.multiply(BigDecimal.valueOf(quantity));
+                cartItem.setTotalPrice(totalPrice);
+
+                cartItem.setStock(flower.getStock());
+
+                List<CartItem> directItems = Collections.singletonList(cartItem);
+                BigDecimal totalAmount = totalPrice; // 因为只有一个商品
+
+                // 调试日志：查看最终传递给模板的数据
+                logger.info("🔍 DEBUG 传递给模板的数据:");
+                logger.info("  cartItems数量: {}", directItems.size());
+                logger.info("  cartItems第一个元素的imageUrl: {}", directItems.get(0).getImageUrl());
+                logger.info("  总金额: {}", totalAmount);
+
+                model.addAttribute("cartItems", directItems);
+                model.addAttribute("totalAmount", totalAmount);
+                model.addAttribute("checkoutType", "direct");
                 model.addAttribute("flowerId", flowerId);
                 model.addAttribute("quantity", quantity);
-                model.addAttribute("checkoutType", "direct");
+
+                logger.info("立即购买结算 - 商品ID: {}, 名称: {}, 图片: {}, 数量: {}, 总价: {}",
+                        flowerId, flower.getName(), flower.getImageUrl(), quantity, totalAmount);
+
+                return "checkout";
             }
 
             model.addAttribute("user", user);
@@ -389,7 +451,12 @@ public class OrderController {
 
         try {
             // 1. 验证支付方式
-            if (!isPaymentMethodEnabled(request.getPaymentMethod())) {
+            String paymentMethod = request.getPaymentMethod();
+            if (paymentMethod == null || paymentMethod.trim().isEmpty()) {
+                paymentMethod = "wechatPay"; // 设置默认支付方式
+            }
+
+            if (!isPaymentMethodEnabled(paymentMethod)) {
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", false);
                 response.put("message", "该支付方式暂不可用");
@@ -413,22 +480,34 @@ public class OrderController {
                     request.getRecipientPhone(),
                     request.getNote(),
                     request.getNeedPay() != null ? request.getNeedPay() : true,
-                    request.getPaymentMethod()
+                    paymentMethod
             );
 
-            // 4. 从购物车删除商品
+            // 4. 从购物车删除已结算的商品 - 关键修复！
+            for (CartItem cartItem : selectedItems) {
+                try {
+                    // 修复：使用正确的方法名 removeItem，而不是 removeFromCart
+                    cartService.removeItem(user.getId(), cartItem.getFlowerId());
+                    logger.info("✅ 从购物车删除商品成功 - 用户ID: {}, 商品ID: {}", user.getId(), cartItem.getFlowerId());
+                } catch (Exception e) {
+                    logger.warn("⚠️ 删除购物车商品失败 - 商品ID: {}, 错误: {}", cartItem.getFlowerId(), e.getMessage());
+                    // 继续删除其他商品，不中断流程
+                }
+            }
+
+            // 5. 返回成功响应
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "订单创建成功");
             response.put("orderId", order.getId());
             response.put("orderNumber", order.getOrderNumber());
 
-            logger.info("用户 {} 从购物车创建订单成功，订单号: {}",
-                    user.getUsername(), order.getOrderNumber());
+            logger.info("✅ 用户 {} 从购物车创建订单成功，订单号: {}，已从购物车删除 {} 件商品",
+                    user.getUsername(), order.getOrderNumber(), selectedItems.size());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            logger.error("从购物车创建订单失败", e);
+            logger.error("❌ 从购物车创建订单失败", e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
             response.put("message", e.getMessage());
@@ -467,7 +546,7 @@ public class OrderController {
                 }
             }
 
-            // 使用新的方法签名，包含 paymentMethod
+            // 方法签名
             Order order = orderService.createDirectOrder(
                     user.getId(),
                     request.getFlowerId(),
@@ -769,46 +848,9 @@ public class OrderController {
         }
     }
 
-    /**
-     * 取消订单 - 修复版本，支持取消原因
-     */
-    @PostMapping("/cancel")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> cancelOrder(
-            @RequestBody CancelOrderRequest request, HttpSession session) {
-        User user = (User) session.getAttribute("user");
-        if (user == null) {
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", "请先登录");
-            return ResponseEntity.status(401).body(response);
-        }
-
-        try {
-            logger.info("用户 {} 取消订单请求 - 订单ID: {}, 取消原因: {}",
-                    user.getUsername(), request.getOrderId(), request.getCancelReason());
-
-            // 调用修复后的取消订单方法
-            orderService.cancelOrderByUser(
-                    request.getOrderId(),
-                    request.getCancelReason() != null ? request.getCancelReason() : "用户取消"
-            );
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "订单取消成功");
-
-            logger.info("用户 {} 取消订单成功，订单ID: {}",
-                    user.getUsername(), request.getOrderId());
-
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("取消订单失败", e);
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.badRequest().body(response);
-        }
+    // 获取当前用户的方法
+    private User getCurrentUser() {
+        return null; // 先返回null，实际使用时需要具体实现
     }
 
     /**
@@ -837,11 +879,12 @@ public class OrderController {
             logger.info("用户 {} 取消预订订单 - 订单ID: {}, 原因: {}",
                     user.getUsername(), orderId, cancelReason);
 
-            orderService.cancelReservationOrder(orderId, cancelReason);
+            // 使用两个参数的方法（OrderService中需要添加这个方法）
+            boolean result = orderService.cancelOrder(orderId, cancelReason);
 
             Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "预订订单取消成功");
+            response.put("success", result);
+            response.put("message", result ? "预订订单取消成功" : "预订订单取消失败");
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -879,59 +922,6 @@ public class OrderController {
                 response.put("success", false);
                 response.put("message", "无权操作此订单");
                 return ResponseEntity.status(403).body(response);
-            }
-
-            // ✅ 修复：加强预订订单的配送时间验证
-            if (orderService.isReservationOrder(order)) {
-                List<Reservation> reservations = orderService.getReservationsByOrderId(orderId);
-                if (!reservations.isEmpty()) {
-                    Reservation reservation = reservations.get(0);
-
-                    // 使用精确的时间判断方法
-                    boolean withinDeliveryTime = reservationService.isWithinDeliveryTime(reservation);
-                    boolean pastDeliveryTime = reservationService.isPastDeliveryTime(reservation);
-
-                    logger.info("🔍 预订订单配送时间检查 - 在配送时间内: {}, 超过配送时间: {}",
-                            withinDeliveryTime, pastDeliveryTime);
-
-                    // 只有到达配送时间或超过配送时间才能确认收货
-                    if (!withinDeliveryTime && !pastDeliveryTime) {
-                        // 计算还有多久到配送时间
-                        try {
-                            String timeStr = reservation.getReservationDate() + " " + reservation.getReservationTime();
-                            String[] parts = timeStr.split(" ");
-                            if (parts.length == 2 && parts[1].contains("-")) {
-                                String startTimeStr = parts[1].split("-")[0];
-                                LocalDateTime deliveryStartTime = LocalDateTime.of(
-                                        reservation.getReservationDate(),
-                                        LocalTime.parse(startTimeStr)
-                                );
-                                long minutesUntilDelivery = java.time.Duration.between(
-                                        LocalDateTime.now(),
-                                        deliveryStartTime
-                                ).toMinutes();
-
-                                if (minutesUntilDelivery > 0) {
-                                    long hours = minutesUntilDelivery / 60;
-                                    long minutes = minutesUntilDelivery % 60;
-
-                                    Map<String, Object> response = new HashMap<>();
-                                    response.put("success", false);
-                                    response.put("message",
-                                            String.format("还未到配送时间，请在 %d小时%d分钟后确认收货", hours, minutes));
-                                    return ResponseEntity.badRequest().body(response);
-                                }
-                            }
-                        } catch (Exception e) {
-                            logger.warn("计算配送时间失败", e);
-                        }
-
-                        Map<String, Object> response = new HashMap<>();
-                        response.put("success", false);
-                        response.put("message", "还未到配送时间，暂时无法确认收货");
-                        return ResponseEntity.badRequest().body(response);
-                    }
-                }
             }
 
             // ✅ 修复：直接调用void方法，不要尝试获取返回值
@@ -2358,5 +2348,753 @@ public class OrderController {
         }
         return response;
     }
+
+    /**
+     * 获取可取消的订单状态列表
+     */
+    @GetMapping("/cancel-eligible-status")
+    @ResponseBody
+    public Map<String, Object> getCancelEligibleStatus() {
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+
+        // 可以取消订单的状态列表：待支付、已支付（商家未发货前）
+        List<String> eligibleStatus = Arrays.asList("待支付", "已支付");
+        result.put("eligibleStatus", eligibleStatus);
+
+        // 取消原因选项
+        List<CancelReasonOption> reasons = Arrays.asList(
+                new CancelReasonOption("我不想买了", "order_change_mind"),
+                new CancelReasonOption("信息填写错误", "order_info_error"),
+                new CancelReasonOption("重新下单", "order_reorder"),
+                new CancelReasonOption("商品价格不合适", "order_price"),
+                new CancelReasonOption("其他原因", "order_other")
+        );
+        result.put("reasons", reasons);
+
+        return result;
+    }
+
+    /**
+     * 取消原因选项类
+     */
+    @Setter
+    @Getter
+    public static class CancelReasonOption {
+        // getters and setters
+        private String name;
+        private String value;
+
+        public CancelReasonOption(String name, String value) {
+            this.name = name;
+            this.value = value;
+        }
+
+    }
+
+    /**
+     * 取消订单接口
+     */
+    @PostMapping("/cancel-with-reason")
+    @ResponseBody
+    public Map<String, Object> cancelOrderWithReason(@RequestBody Map<String, Object> requestData) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            Long orderId = Long.parseLong(requestData.get("orderId").toString());
+            String reason = (String) requestData.get("reason");
+            String details = (String) requestData.get("details");
+            String cancelledBy = (String) requestData.get("cancelledBy"); // 可选，默认为user
+
+            if (cancelledBy == null || cancelledBy.trim().isEmpty()) {
+                cancelledBy = "user";
+            }
+
+            // 1. 获取订单
+            Order order = orderService.getOrderById(orderId);
+            if (order == null) {
+                result.put("success", false);
+                result.put("message", "订单不存在");
+                return result;
+            }
+
+            // 2. 检查当前用户是否有权限取消此订单
+            // TODO: 根据cancelledBy检查权限
+            // 如果是user，检查是否是自己的订单
+            // 如果是admin，检查是否是管理员
+
+            // 3. 检查订单状态是否可以取消
+            List<String> cancelableStatus = Arrays.asList("待支付", "已支付");
+            if (!cancelableStatus.contains(order.getStatus())) {
+                result.put("success", false);
+                result.put("message", "当前订单状态无法取消");
+                return result;
+            }
+
+            // 4. 组合取消原因
+            String cancelReason = reason;
+            if (details != null && !details.trim().isEmpty()) {
+                cancelReason += " - " + details;
+            }
+
+            // 5. 调用Service取消订单（使用三个参数的方法）
+            boolean success = orderService.cancelOrder(orderId, cancelReason, cancelledBy);
+
+            if (success) {
+                logger.info("订单取消成功，订单ID: {}, 原因: {}, 操作人: {}", orderId, reason, cancelledBy);
+                result.put("success", true);
+                result.put("message", "订单取消成功");
+            } else {
+                result.put("success", false);
+                result.put("message", "订单取消失败");
+            }
+
+        } catch (Exception e) {
+            logger.error("取消订单失败", e);
+            result.put("success", false);
+            result.put("message", "取消订单失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 获取订单是否可以取消的状态
+     */
+    @GetMapping("/{orderId}/cancel-status")
+    @ResponseBody
+    public Map<String, Object> getOrderCancelStatus(@PathVariable Long orderId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            Order order = orderService.getOrderById(orderId);
+            if (order == null) {
+                result.put("success", false);
+                result.put("message", "订单不存在");
+                return result;
+            }
+
+            // 检查订单是否可以取消
+            boolean canCancel = canOrderBeCanceled(order);
+            result.put("success", true);
+            result.put("canCancel", canCancel);
+
+            if (canCancel) {
+                result.put("message", "可以取消订单");
+                result.put("currentStatus", order.getStatus());
+            } else {
+                result.put("message", "当前订单状态无法取消");
+            }
+
+        } catch (Exception e) {
+            logger.error("获取订单取消状态失败", e);
+            result.put("success", false);
+            result.put("message", "获取状态失败");
+        }
+
+        return result;
+    }
+
+    /**
+     * 判断订单是否可以取消
+     */
+    private boolean canOrderBeCanceled(Order order) {
+        // 可以取消的状态
+        List<String> cancelableStatus = Arrays.asList("待支付", "已支付");
+
+        if (!cancelableStatus.contains(order.getStatus())) {
+            return false;
+        }
+
+        // 如果是已支付状态，检查是否已发货
+        if ("已支付".equals(order.getStatus())) {
+            // TODO: 这里添加检查是否已发货的逻辑
+            // 如果没有发货表，可以通过订单状态判断
+            // 如果已经有"已发货"状态，则不能取消
+            return true;
+        }
+
+        return true;
+    }
+
+    /**
+     * 获取可取消的订单状态和原因选项
+     */
+    @GetMapping("/cancel-options")
+    public Map<String, Object> getCancelOptions() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            List<String> eligibleStatus = orderService.getCancelableStatuses();
+            List<Map<String, String>> reasons = orderService.getCancelReasonOptions();
+
+            result.put("success", true);
+            result.put("eligibleStatus", eligibleStatus);
+            result.put("reasons", reasons);
+
+        } catch (Exception e) {
+            logger.error("获取取消选项失败", e);
+            result.put("success", false);
+            result.put("message", "获取失败");
+        }
+
+        return result;
+    }
+
+    /**
+     * 检查订单是否可以取消
+     */
+    @GetMapping("/{orderId}/cancel-check")
+    public Map<String, Object> checkOrderCancelable(@PathVariable Long orderId, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 从session获取当前用户ID
+            Object userObj = session.getAttribute("user");
+            if (userObj == null) {
+                result.put("success", false);
+                result.put("message", "请先登录");
+                return result;
+            }
+
+            // 获取用户ID（根据您的用户对象结构调整）
+            Long userId = null;
+            if (userObj instanceof Map) {
+                Map<?, ?> userMap = (Map<?, ?>) userObj;
+                userId = ((Number) userMap.get("id")).longValue();
+            } else {
+                // 尝试反射获取ID
+                try {
+                    userId = (Long) userObj.getClass().getMethod("getId").invoke(userObj);
+                } catch (Exception e) {
+                    result.put("success", false);
+                    result.put("message", "用户信息错误");
+                    return result;
+                }
+            }
+
+            if (userId == null) {
+                result.put("success", false);
+                result.put("message", "用户信息错误");
+                return result;
+            }
+
+            return orderService.checkOrderCancelable(orderId, userId);
+
+        } catch (Exception e) {
+            logger.error("检查订单可取消状态失败", e);
+            result.put("success", false);
+            result.put("message", "检查失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+
+    /**
+     * 管理员取消订单
+     */
+    @PostMapping("/admin/cancel")
+    public Map<String, Object> cancelOrderByAdmin(@RequestBody Map<String, Object> requestData) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 解析请求参数
+            Long orderId = Long.parseLong(requestData.get("orderId").toString());
+            String reason = (String) requestData.get("reason");
+            String reasonName = (String) requestData.get("reasonName");
+            String details = (String) requestData.get("details");
+
+            // TODO: 验证管理员权限
+            // boolean isAdmin = checkAdminPermission();
+            // if (!isAdmin) {
+            //     result.put("success", false);
+            //     result.put("message", "无权限操作");
+            //     return result;
+            // }
+
+            // 验证必填字段
+            if (reason == null || reason.trim().isEmpty()) {
+                result.put("success", false);
+                result.put("message", "请填写取消原因");
+                return result;
+            }
+
+            // 管理员取消订单时，用户ID可以为空或使用系统用户ID
+            Long adminUserId = 0L; // 系统管理员ID或从session获取
+
+            // 调用Service层取消订单
+            return orderService.cancelOrderWithReason(orderId, reason, reasonName, details, adminUserId, "admin");
+
+        } catch (NumberFormatException e) {
+            result.put("success", false);
+            result.put("message", "订单ID格式错误");
+        } catch (Exception e) {
+            logger.error("管理员取消订单失败", e);
+            result.put("success", false);
+            result.put("message", "取消订单失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 获取订单的取消原因
+     */
+    @GetMapping("/{orderId}/cancel-reason")
+    public Map<String, Object> getCancelReason(@PathVariable Long orderId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            OrderCancelReason cancelReason = orderService.getCancelReasonByOrderId(orderId);
+
+            if (cancelReason != null) {
+                result.put("success", true);
+                result.put("hasCancelReason", true);
+                result.put("cancelReason", cancelReason);
+            } else {
+                result.put("success", true);
+                result.put("hasCancelReason", false);
+            }
+
+        } catch (Exception e) {
+            logger.error("获取取消原因失败", e);
+            result.put("success", false);
+            result.put("message", "获取失败");
+        }
+
+        return result;
+    }
+
+
+    @PostMapping("/cancelOrder")
+    @ResponseBody
+    public Map<String, Object> cancelOrderForFrontend(@RequestBody Map<String, Object> params, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 提取参数
+            Object orderIdObj = params.get("orderId");
+            Object reasonIdObj = params.get("reasonId");
+            Object reasonTextObj = params.get("reasonText");
+            Object detailsObj = params.get("details");
+
+            Long orderId = null;
+            if (orderIdObj instanceof Integer) {
+                orderId = ((Integer) orderIdObj).longValue();
+            } else if (orderIdObj instanceof Long) {
+                orderId = (Long) orderIdObj;
+            } else if (orderIdObj instanceof String) {
+                try {
+                    orderId = Long.parseLong((String) orderIdObj);
+                } catch (NumberFormatException e) {
+                    logger.error("订单ID格式错误: {}", orderIdObj);
+                }
+            }
+
+            if (orderId == null) {
+                result.put("success", false);
+                result.put("message", "订单ID格式错误");
+                return result;
+            }
+
+            String reasonText = reasonTextObj != null ? reasonTextObj.toString() : "用户取消";
+            String details = detailsObj != null ? detailsObj.toString() : "";
+
+            // 组合取消原因
+            StringBuilder cancelReason = new StringBuilder();
+            cancelReason.append(reasonText);
+            if (!details.isEmpty()) {
+                cancelReason.append(" - ").append(details);
+            }
+
+            // 检查用户权限
+            Long userId = (Long) session.getAttribute("userId");
+            if (userId == null) {
+                result.put("success", false);
+                result.put("message", "请先登录");
+                return result;
+            }
+
+            // 执行取消操作
+            boolean success = orderService.cancelOrder(orderId, cancelReason.toString());
+
+            if (success) {
+                result.put("success", true);
+                result.put("message", "订单取消成功");
+            } else {
+                result.put("success", false);
+                result.put("message", "订单取消失败");
+            }
+
+        } catch (Exception e) {
+            logger.error("取消订单失败", e);
+            result.put("success", false);
+            result.put("message", "系统错误");
+        }
+
+        return result;
+    }
+
+    /**
+     * 取消订单
+     */
+    @PostMapping("/cancel-simple")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> cancelOrderSimple(
+            @RequestBody Map<String, Object> request, HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            // 安全地获取 orderId
+            Object orderIdObj = request.get("orderId");
+            Long orderId = null;
+
+            if (orderIdObj instanceof Integer) {
+                orderId = ((Integer) orderIdObj).longValue();
+            } else if (orderIdObj instanceof Long) {
+                orderId = (Long) orderIdObj;
+            } else if (orderIdObj instanceof String) {
+                try {
+                    orderId = Long.parseLong((String) orderIdObj);
+                } catch (NumberFormatException e) {
+                    logger.error("订单ID格式错误: {}", orderIdObj);
+                }
+            }
+
+            if (orderId == null) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "订单ID格式错误");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            String reason = (String) request.get("reason");
+            if (reason == null || reason.trim().isEmpty()) {
+                reason = "用户取消";
+            }
+
+            // 验证订单所有权
+            Order order = orderService.getOrderById(orderId);
+            if (order == null) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "订单不存在");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            if (!order.getUserId().equals(user.getId())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "无权取消此订单");
+                return ResponseEntity.status(403).body(response);
+            }
+
+            // 调用Service取消订单
+            boolean result = orderService.cancelOrder(orderId, reason, "user");
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", result);
+            response.put("message", result ? "订单取消成功" : "订单取消失败");
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("取消订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "取消订单失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 获取订单取消原因
+     */
+    @GetMapping("/cancel-reason/{orderId}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCancelReason(@PathVariable Long orderId, HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            // 验证订单属于该用户
+            Order order = orderService.getOrderById(orderId);
+            if (order == null || !order.getUserId().equals(user.getId())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "无权访问此订单");
+                return ResponseEntity.status(403).body(response);
+            }
+
+            OrderCancelReason cancelReason = orderService.getCancelReasonByOrderId(orderId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("hasCancelReason", cancelReason != null);
+            response.put("cancelReason", cancelReason);
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("获取取消原因失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "获取失败");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 获取取消原因选项
+     */
+    @GetMapping("/cancel-reason-options")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCancelReasonOptions() {
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+
+        // 简单的取消原因选项
+        List<Map<String, String>> reasons = new ArrayList<>();
+
+        String[][] reasonOptions = {
+                {"我不想买了", "change_mind"},
+                {"信息填写错误", "info_error"},
+                {"重新下单", "reorder"},
+                {"商品价格不合适", "price_issue"},
+                {"配送时间不合适", "delivery_time"},
+                {"其他原因", "other"}
+        };
+
+        for (String[] option : reasonOptions) {
+            Map<String, String> reason = new HashMap<>();
+            reason.put("name", option[0]);
+            reason.put("value", option[1]);
+            reasons.add(reason);
+        }
+
+        response.put("reasons", reasons);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * 管理员取消订单接口
+     */
+    @PostMapping("/admin/cancel-order")
+    @ResponseBody
+    public Map<String, Object> adminCancelOrder(@RequestBody Map<String, Object> requestData, HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            User user = (User) session.getAttribute("user");
+            if (user == null) {
+                result.put("success", false);
+                result.put("message", "请先登录");
+                return result;
+            }
+
+            Long orderId = Long.parseLong(requestData.get("orderId").toString());
+            String reason = (String) requestData.get("reason");
+            String details = (String) requestData.get("details");
+
+            // 组合取消原因
+            String cancelReason = "管理员取消: " + reason;
+            if (details != null && !details.trim().isEmpty()) {
+                cancelReason += " - " + details;
+            }
+
+            // 调用Service取消订单（管理员操作）- 使用三个参数
+            boolean success = orderService.cancelOrder(orderId, cancelReason, "admin");
+
+            if (success) {
+                result.put("success", true);
+                result.put("message", "订单取消成功");
+            } else {
+                result.put("success", false);
+                result.put("message", "订单取消失败");
+            }
+
+        } catch (Exception e) {
+            logger.error("管理员取消订单失败", e);
+            result.put("success", false);
+            result.put("message", "取消订单失败: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 用户取消订单接口
+     */
+    @PostMapping("/user/cancel-order")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> userCancelOrder(
+            @RequestBody Map<String, Object> request, HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(401).body(response);
+        }
+
+        try {
+            Long orderId = Long.parseLong(request.get("orderId").toString());
+            String reason = (String) request.get("reason");
+            String details = (String) request.get("details");
+
+            // 检查订单是否属于该用户
+            Order order = orderService.getOrderById(orderId);
+            if (order == null || !order.getUserId().equals(user.getId())) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "订单不存在或无权限");
+                return ResponseEntity.status(403).body(response);
+            }
+
+            // 组合取消原因
+            String cancelReason = reason;
+            if (details != null && !details.trim().isEmpty()) {
+                cancelReason += " - " + details;
+            }
+
+            // 调用Service取消订单（用户操作）- 使用三个参数
+            boolean success = orderService.cancelOrder(orderId, cancelReason, "user");
+
+            Map<String, Object> response = new HashMap<>();
+            if (success) {
+                response.put("success", true);
+                response.put("message", "订单取消成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "订单取消失败");
+            }
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("用户取消订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "取消订单失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     *取消订单
+     */
+    @PostMapping("/cancel-with-details")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> cancelOrderWithDetails(
+            @RequestBody Map<String, Object> request, HttpSession session) {
+
+        User user = (User) session.getAttribute("user");
+        if (user == null) {
+            return ResponseEntity.status(401).body(buildErrorResponse("请先登录"));
+        }
+
+        try {
+            Long orderId = Long.parseLong(request.get("orderId").toString());
+            String cancelReason = (String) request.get("cancelReason");
+            String cancelledBy = (String) request.get("cancelledBy");
+            String details = (String) request.get("details");
+
+            // 验证必填参数
+            if (cancelReason == null || cancelReason.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(buildErrorResponse("请填写取消原因"));
+            }
+
+            if (cancelledBy == null || cancelledBy.trim().isEmpty()) {
+                cancelledBy = "user"; // 默认操作人
+            }
+
+            // 组合完整的取消原因
+            String fullReason = cancelReason;
+            if (details != null && !details.trim().isEmpty()) {
+                fullReason += " - " + details;
+            }
+
+            // 调用Service的三个参数方法
+            boolean result = orderService.cancelOrder(orderId, fullReason, cancelledBy);
+
+            if (result) {
+                logger.info("订单取消成功 - 订单ID: {}, 操作人: {}, 原因: {}",
+                        orderId, cancelledBy, cancelReason);
+                return ResponseEntity.ok(buildSuccessResponse("订单取消成功", null));
+            } else {
+                return ResponseEntity.badRequest().body(buildErrorResponse("订单取消失败"));
+            }
+
+        } catch (Exception e) {
+            logger.error("取消订单失败", e);
+            return ResponseEntity.badRequest().body(buildErrorResponse("取消订单失败: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/cancel")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> cancelOrder(@RequestBody Map<String, Object> requestData,
+                                                           HttpServletRequest request) {
+        try {
+            Long orderId = Long.parseLong(requestData.get("orderId").toString());
+            String reason = requestData.getOrDefault("reason", "用户取消").toString();
+
+            // 获取当前登录用户
+            HttpSession session = request.getSession(false);
+            User currentUser = null;
+            String operator = "anonymous";
+
+            if (session != null) {
+                currentUser = (User) session.getAttribute("user");
+                if (currentUser != null) {
+                    operator = currentUser.getUsername();
+                }
+            }
+
+            // 如果有传递操作人信息，使用传递的信息
+            if (requestData.containsKey("operator")) {
+                operator = requestData.get("operator").toString();
+            }
+
+            // 添加操作人类型（user或admin）
+            String operatorType = requestData.getOrDefault("operatorType", "user").toString();
+
+            logger.info("用户 {} 取消订单 - 订单ID: {}, 取消原因: {}, 操作人类型: {}",
+                    currentUser != null ? currentUser.getUsername() : "anonymous",
+                    orderId, reason, operatorType);
+
+            boolean result = orderService.cancelOrder(orderId, reason, operator);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", result);
+            response.put("message", result ? "订单取消成功" : "订单取消失败");
+            response.put("operator", operator);
+            response.put("operatorType", operatorType);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("取消订单失败", e);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "取消订单失败: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
 
 }

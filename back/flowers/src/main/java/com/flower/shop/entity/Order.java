@@ -8,6 +8,8 @@ import lombok.Setter;
 import javax.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Date; // 添加这个导入
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -152,4 +154,23 @@ public class Order {
     public String getCancelNote() {
         return this.note;
     }
+
+    /**
+     * 设置更新时间（使用LocalDateTime）
+     */
+    public void setUpdateTime(LocalDateTime updateTime) {
+        this.updatedTime = updateTime;
+    }
+
+    /**
+     * 设置更新时间（兼容Java Date类型）
+     */
+    public void setUpdateTime(Date updateTime) {
+        if (updateTime != null) {
+            this.updatedTime = updateTime.toInstant()
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDateTime();
+        }
+    }
+
 }

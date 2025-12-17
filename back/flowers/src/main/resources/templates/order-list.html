@@ -340,6 +340,8 @@
                             </div>
                         </div>
                     </div>
+
+
                 </div>
 
                 <!-- 分页控件 -->
@@ -378,6 +380,52 @@
                 </div>
             </div>
 
+            <!-- 取消订单模态框 -->
+            <div class="modal fade" id="orderListCancelModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title">
+                                <i class="fas fa-exclamation-triangle me-2"></i>取消订单
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label for="orderListCancelReason" class="form-label">取消原因：</label>
+                                <select id="orderListCancelReason" class="form-select">
+                                    <option value="">请选择取消原因...</option>
+                                    <option value="change_mind">我不想买了</option>
+                                    <option value="info_error">信息填写错误</option>
+                                    <option value="reorder">重新下单</option>
+                                    <option value="price_issue">商品价格不合适</option>
+                                    <option value="delivery_time">配送时间不合适</option>
+                                    <option value="other">其他原因</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="orderListCancelDetails" class="form-label">详细说明（可选）：</label>
+                                <textarea id="orderListCancelDetails" class="form-control" rows="3"
+                                          placeholder="请补充说明取消原因..."></textarea>
+                            </div>
+                            <div class="alert alert-warning">
+                                <i class="fas fa-info-circle me-2"></i>
+                                取消订单后，订单将无法恢复。已支付的订单将在1-3个工作日内退款。
+                            </div>
+                            <input type="hidden" id="orderListCancelOrderId" value="">
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times me-2"></i>取消
+                            </button>
+                            <button type="button" class="btn btn-danger" onclick="confirmOrderListCancel()">
+                                <i class="fas fa-ban me-2"></i>确认取消
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 空订单状态 -->
             <div th:if="${orders == null or orders.empty}" class="empty-orders">
                 <i class="fas fa-shopping-bag"></i>
@@ -401,44 +449,111 @@
         }
     }
 
+    // 修改订单列表页的cancelOrder函数
     function cancelOrder(orderId) {
-        if (confirm('确定要取消这个订单吗？')) {
-            fetch('/order/cancel', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({orderId: orderId})
-            }).then(response => response.json()).then(data => {
-                if (data.success) {
-                    alert(data.message);
-                    location.reload();
-                } else {
-                    alert(data.message);
-                }
-            }).catch(error => {
-                console.error('Error:', error);
-                alert('取消订单失败');
-            });
-        }
+        console.log('显示取消订单对话框，订单ID:', orderId);
+
+        // 设置订单ID
+        document.getElementById('orderListCancelOrderId').value = orderId;
+
+        // 重置表单
+        document.getElementById('orderListCancelReason').value = '';
+        document.getElementById('orderListCancelDetails').value = '';
+
+        // 显示模态框
+        const cancelModal = new bootstrap.Modal(document.getElementById('orderListCancelModal'));
+        cancelModal.show();
     }
 
+    // 预订订单的取消函数
     function cancelReservation(orderId) {
-        if (confirm('确定要取消这个预订订单吗？取消后库存将恢复。')) {
-            fetch('/order/cancel', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({orderId: orderId})
-            }).then(response => response.json()).then(data => {
+        // 使用同一个取消对话框
+        cancelOrder(orderId);
+    }
+
+    // 确认取消订单
+    function confirmOrderListCancel() {
+        const orderId = document.getElementById('orderListCancelOrderId').value;
+        const reasonSelect = document.getElementById('orderListCancelReason');
+        const reasonText = document.getElementById('orderListCancelDetails').value.trim();
+
+        let reason = '';
+        if (reasonSelect.value) {
+            reason = reasonSelect.options[reasonSelect.selectedIndex].text;
+            if (reasonText) {
+                reason += ' - ' + reasonText;
+            }
+        } else if (reasonText) {
+            reason = reasonText;
+        } else {
+            reason = '用户取消';
+        }
+
+        console.log('确认取消订单，订单ID:', orderId, '原因:', reason);
+
+        if (!orderId) {
+            alert('订单ID不能为空');
+            return;
+        }
+
+        // 显示加载状态
+        const confirmBtn = document.querySelector('#orderListCancelModal .btn-danger');
+        const originalText = confirmBtn.innerHTML;
+        confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>处理中...';
+        confirmBtn.disabled = true;
+
+        // 获取当前用户信息（用于记录操作人）
+        const currentUser = document.querySelector('.navbar-nav .dropdown-toggle span')?.textContent || 'user';
+
+        // 发送取消请求
+        fetch('/order/cancel', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                orderId: orderId,
+                reason: reason,
+                operator: currentUser, // 添加操作人
+                operatorType: 'user'   // 添加操作人类型
+            })
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('网络响应不正常');
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('取消订单响应:', data);
+
+                // 恢复按钮状态
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+
                 if (data.success) {
-                    alert(data.message);
+                    // 关闭模态框
+                    const cancelModal = bootstrap.Modal.getInstance(document.getElementById('orderListCancelModal'));
+                    cancelModal.hide();
+
+                    // 显示成功消息
+                    alert(data.message || '订单取消成功');
+
+                    // 刷新页面
                     location.reload();
                 } else {
-                    alert(data.message);
+                    alert(data.message || '取消订单失败');
                 }
-            }).catch(error => {
-                console.error('Error:', error);
-                alert('取消预订失败');
+            })
+            .catch(error => {
+                console.error('取消订单错误:', error);
+
+                // 恢复按钮状态
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+
+                alert('取消订单失败: ' + error.message);
             });
-        }
     }
 
     function completeOrder(orderId) {

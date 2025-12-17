@@ -451,8 +451,12 @@ public class FlowerController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getFlowerDetailData(@PathVariable Long id) {
         try {
-            Optional<Flower> flowerOpt = flowerService.findById(id);
+            logger.info("🔍 商品详情API调用 - 商品ID: {}", id);
+
+            // 使用正确的service方法
+            Optional<Flower> flowerOpt = flowerService.getFlowerById(id);
             if (!flowerOpt.isPresent()) {
+                logger.warn("❌ 商品不存在 - ID: {}", id);
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", false);
                 response.put("message", "商品不存在");
@@ -461,15 +465,37 @@ public class FlowerController {
 
             Flower flower = flowerOpt.get();
 
+            // 调试日志：查看商品信息
+            logger.info("✅ 商品详情获取成功:");
+            logger.info("  商品ID: {}", flower.getId());
+            logger.info("  商品名称: {}", flower.getName());
+            logger.info("  图片URL: {}", flower.getImageUrl());
+            logger.info("  价格: {}", flower.getPrice());
+            logger.info("  库存: {}", flower.getStock());
+
+            // 创建响应对象，确保包含所有必要的字段
+            Map<String, Object> flowerData = new HashMap<>();
+            flowerData.put("id", flower.getId());
+            flowerData.put("name", flower.getName());
+            flowerData.put("price", flower.getPrice());
+            flowerData.put("stock", flower.getStock());
+            flowerData.put("image", flower.getImageUrl());  // 关键：包含image字段
+            flowerData.put("imageUrl", flower.getImageUrl()); // 同时包含imageUrl字段
+            flowerData.put("description", flower.getDescription());
+            flowerData.put("category", flower.getCategoryName());
+
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("flower", flower);
+            response.put("flower", flowerData);
+
+            logger.info("✅ API响应准备完成");
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
+            logger.error("❌ 获取商品详情失败 - ID: {}, 错误: {}", id, e.getMessage(), e);
             Map<String, Object> response = new HashMap<>();
             response.put("success", false);
-            response.put("message", "获取商品详情失败");
+            response.put("message", "获取商品详情失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }

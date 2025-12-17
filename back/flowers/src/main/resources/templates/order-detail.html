@@ -28,6 +28,56 @@
     <!-- 消息显示区域 - 移到容器顶部 -->
     <div id="messageContainer" class="message-container"></div>
 
+    <!-- 取消订单模态框 -->
+    <div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2"></i>取消订单
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="cancelReasonSelect" class="form-label">取消原因：</label>
+                        <select id="cancelReasonSelect" class="form-select">
+                            <option value="">请选择取消原因...</option>
+                            <option value="change_mind">我不想买了</option>
+                            <option value="info_error">信息填写错误</option>
+                            <option value="reorder">重新下单</option>
+                            <option value="price_issue">商品价格不合适</option>
+                            <option value="delivery_time">配送时间不合适</option>
+                            <option value="other">其他原因</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="cancelReasonText" class="form-label">详细说明（可选）：</label>
+                        <textarea id="cancelReasonText" class="form-control" rows="3"
+                                  placeholder="请补充说明取消原因..."></textarea>
+                    </div>
+                    <div class="alert alert-warning">
+                        <i class="fas fa-info-circle me-2"></i>
+                        取消订单后，商品库存将被释放，此操作不可撤销。
+                    </div>
+                    <input type="hidden" id="cancelOrderId" value="">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>取消
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="confirmCancelOrder()">
+                        <i class="fas fa-ban me-2"></i>确认取消
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遮罩层 -->
+    <div id="cancelDialogOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+         background: rgba(0,0,0,0.5); z-index: 1040;"></div>
+
     <div class="order-detail-container">
         <div class="order-header">
             <div class="row align-items-center">
@@ -259,15 +309,19 @@
                            class="btn btn-primary action-btn">
                             <i class="fas fa-credit-card me-2"></i>立即支付
                         </a>
-                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder(${order.id})">
+                        <button type="button"
+                                class="btn btn-outline-secondary action-btn"
+                                th:onclick="|showCancelModal(${order.id})|">
                             <i class="fas fa-times me-2"></i>取消订单
                         </button>
                     </div>
 
                     <!-- 已支付订单 -->
                     <div th:if="${order.status == '已支付'}" class="action-button-item">
-                        <button class="btn btn-outline-secondary action-btn" onclick="cancelOrder(${order.id})">
-                            <i class="fas fa-times me-2"></i>取消订单
+                        <button type="button"
+                                class="btn btn-danger"
+                                th:onclick="|showCancelModal(${order.id})|">
+                            <i class="fas fa-ban me-2"></i>取消订单
                         </button>
                     </div>
 
@@ -279,15 +333,13 @@
                         </button>
                     </div>
 
-                    <!-- 已完成订单（确认收货后变为已完成） -->
+                    <!-- 已完成订单 -->
                     <div th:if="${order.status == '已完成'}" class="action-button-item">
-                        <!-- 如果没有评价过，显示评价按钮 -->
                         <div th:if="${reviews == null or reviews.isEmpty()}">
                             <button class="btn btn-warning action-btn" onclick="openReviewModal()">
                                 <i class="fas fa-star me-2"></i>评价商品
                             </button>
                         </div>
-                        <!-- ✅ 显示再来一单按钮 -->
                         <button class="btn btn-outline-primary action-btn reorder-btn"
                                 th:data-order-id="${order.id}"
                                 th:onclick="|reorder(${order.id})|">
@@ -297,7 +349,6 @@
 
                     <!-- 已评价订单 -->
                     <div th:if="${order.status == '已评价'}" class="action-button-item">
-                        <!-- ✅ 已评价状态下也显示再来一单按钮 -->
                         <button class="btn btn-outline-primary action-btn reorder-btn"
                                 th:data-order-id="${order.id}"
                                 th:onclick="|reorder(${order.id})|">
@@ -514,6 +565,7 @@
 
 <script th:src="@{/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/js/order-detail.js}"></script>
+
 
 </body>
 </html>
