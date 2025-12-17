@@ -13,10 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class AnnouncementService {
@@ -130,16 +127,6 @@ public class AnnouncementService {
     }
 
     /**
-     * 获取最近公告（用于仪表盘显示）- 只返回已发布的公告
-     */
-    public List<Announcement> getRecentAnnouncements(int limit) {
-        LocalDateTime startTime = LocalDateTime.now().minusDays(30); // 最近30天
-        Pageable pageable = PageRequest.of(0, limit);
-        // 修改为查询中文状态
-        return announcementRepository.findRecentPublishedAnnouncements(startTime, "已发布", pageable);
-    }
-
-    /**
      * 获取所有已发布公告（用于前台展示）
      */
     public List<Announcement> getAllPublishedAnnouncements() {
@@ -167,5 +154,24 @@ public class AnnouncementService {
             throw new RuntimeException("公告不存在，ID: " + id);
         }
         announcementRepository.deleteById(id);
+    }
+
+    /**
+     * 获取最近的公告
+     */
+    public List<Announcement> getRecentAnnouncements(int limit) {
+        try {
+            // 获取所有已发布公告，按发布时间倒序
+            List<Announcement> allPublished = announcementRepository.findByStatusOrderByPriorityDescPublishTimeDesc("已发布");
+
+            // 如果数量超过限制，只返回前limit条
+            if (allPublished.size() > limit) {
+                return allPublished.subList(0, limit);
+            }
+            return allPublished;
+        } catch (Exception e) {
+            logger.error("获取最近公告失败", e);
+            return new ArrayList<>();
+        }
     }
 }

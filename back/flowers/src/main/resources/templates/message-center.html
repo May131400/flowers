@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消息中心 - 梦幻花坊</title>
+  <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet">
+  <link th:href="@{/css/all.min.css}" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #e91e63;
+      --primary-light: #fce4ec;
+      --danger: #f44336;
+      --warning: #ff9800;
+      --success: #4caf50;
+      --gray: #6c757d;
+      --light-gray: #f8f9fa;
+    }
+
+    body {
+      background-color: #f8f9fa;
+      padding-top: 70px;
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    }
+
+    /* 顶部操作栏 */
+    .message-header {
+      background: white;
+      padding: 15px 0;
+      border-bottom: 1px solid #eaeaea;
+      margin-bottom: 20px;
+    }
+
+    .header-container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 15px;
+    }
+
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #333;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-title i {
+      color: var(--primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .unread-info {
+      font-size: 14px;
+      color: var(--gray);
+    }
+
+    .unread-info span {
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    /* 消息容器 */
+    .message-container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 15px 30px;
+    }
+
+    /* 消息卡片 */
+    .message-item {
+      background: white;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      border-left: 4px solid #dee2e6;
+      transition: all 0.2s ease;
+    }
+
+    .message-item:hover {
+      box-shadow: 0 4px 8px rgba(0,0,0,0.06);
+    }
+
+    .message-item.unread {
+      border-left-color: var(--primary);
+      background: #fff9fa;
+    }
+
+    /* 消息头部 */
+    .message-header {
+      padding: 16px 20px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    /* 优先级标签 - 右上角 */
+    .message-priority {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .priority-high {
+      background: #ffe5e5;
+      color: #dc3545;
+    }
+
+    .priority-medium {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .priority-low {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    /* 消息标题 */
+    .message-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #333;
+      margin: 0 0 8px 0;
+      line-height: 1.4;
+      padding-right: 80px;
+    }
+
+    .message-title.long {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 消息元信息 */
+    .message-meta {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      font-size: 13px;
+      color: var(--gray);
+    }
+
+    .message-time {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .message-publisher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 消息预览内容 */
+    .message-preview {
+      font-size: 14px;
+      color: #555;
+      line-height: 1.5;
+      margin: 10px 0 0 0;
+      max-height: 42px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .message-preview::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 30%;
+      height: 20px;
+      background: linear-gradient(to right, rgba(255,255,255,0), white 70%);
+    }
+
+    /* 展开/折叠按钮 */
+    .message-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--primary);
+      font-size: 13px;
+      margin-top: 8px;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .message-toggle:hover {
+      background: #f0f0f0;
+    }
+
+    .message-toggle.expanded {
+      color: var(--danger);
+    }
+
+    .message-toggle i {
+      font-size: 11px;
+      transition: transform 0.3s ease;
+    }
+
+    .message-toggle.expanded i {
+      transform: rotate(180deg);
+    }
+
+    /* 消息内容样式 */
+    .message-content {
+      font-size: 14px;
+      color: #555;
+      line-height: 1.6;
+      margin: 10px 0;
+      transition: all 0.3s ease;
+      word-break: break-word;
+    }
+
+    .message-content strong {
+      color: #333;
+      font-weight: 600;
+    }
+
+    .message-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 15px;
+    }
+
+    .message-status {
+      font-size: 12px;
+      color: var(--gray);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* 内容展开时的样式 */
+    .message-content.expanded {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      border-left: 3px solid var(--primary);
+      margin-top: 15px;
+    }
+
+    /* 如果内容很长，添加渐变遮罩效果 */
+    .message-content:not(.expanded) {
+      max-height: 60px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .message-content:not(.expanded)::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 20px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0), white 90%);
+      pointer-events: none;
+    }
+
+
+    /* 操作按钮 */
+    .mark-read-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mark-read-btn:hover {
+      background: #ad1457;
+    }
+
+    /* 一键已读按钮 */
+    .mark-all-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 6px 15px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mark-all-btn:hover {
+      background: #ad1457;
+      transform: translateY(-1px);
+    }
+
+    .mark-all-btn:active {
+      transform: translateY(0);
+    }
+
+    /* 返回按钮 */
+    .back-btn {
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .back-btn:hover {
+      color: #ad1457;
+      text-decoration: none;
+    }
+
+    /* 空状态 */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      color: #dee2e6;
+      margin-bottom: 15px;
+    }
+
+    .empty-text {
+      color: #6c757d;
+      font-size: 15px;
+      margin-bottom: 20px;
+    }
+
+    /* 分页样式 */
+    .pagination-section {
+      margin-top: 30px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .pagination-info {
+      text-align: center;
+      font-size: 14px;
+      color: var(--gray);
+      margin-bottom: 15px;
+    }
+
+    /* 页面大小选择 */
+    .page-size-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--gray);
+      margin-bottom: 15px;
+    }
+
+    /* 响应式调整 */
+    @media (max-width: 768px) {
+      .header-content {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .message-priority {
+        position: relative;
+        top: 0;
+        right: 0;
+        margin-bottom: 8px;
+        display: inline-block;
+      }
+
+      .message-title {
+        padding-right: 0;
+      }
+    }
+
+    /* 加载动画 */
+    .loading-spinner {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    /* 消息列表动画 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message-item {
+      animation: fadeIn 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+<!-- 使用公共导航栏 -->
+<div th:replace="fragments/navbar :: navbar"></div>
+
+<!-- 顶部操作栏 -->
+<div class="message-header">
+  <div class="header-container">
+    <div class="header-content">
+      <h1 class="page-title">
+        <i class="fas fa-bell"></i>系统公告
+      </h1>
+      <div class="header-actions">
+        <a th:href="@{/flower/list}" class="back-btn">
+          <i class="fas fa-arrow-left"></i>返回首页
+        </a>
+        <div class="unread-info">
+          未读：<span id="unreadCount">0</span>条
+        </div>
+        <button class="mark-all-btn" onclick="markAllAsRead()">
+          <i class="fas fa-check-double"></i>一键已读
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 消息容器 -->
+<div class="message-container">
+  <!-- 每页显示数量选择 -->
+  <div class="page-size-selector">
+    <span>每页显示：</span>
+    <select id="pageSize" onchange="loadMessages(1)" class="form-select form-select-sm" style="width: auto;">
+      <option value="7" selected>7条</option>
+      <option value="15">15条</option>
+      <option value="30">30条</option>
+    </select>
+    <span id="totalCountInfo" class="ms-2"></span>
+  </div>
+
+  <!-- 消息列表 -->
+  <div id="messageList">
+    <!-- 消息将通过JavaScript动态加载 -->
+  </div>
+
+  <!-- 分页信息 -->
+  <div class="pagination-info" id="paginationInfo"></div>
+
+  <!-- 分页 -->
+  <div class="pagination-section" id="paginationContainer">
+    <!-- 分页将通过JavaScript动态生成 -->
+  </div>
+</div>
+
+<script th:src="@{/js/bootstrap.bundle.min.js}"></script>
+<script>
+  // 全局变量
+  let currentPage = 1;
+  let pageSize = 7;
+  let totalPages = 1;
+  let totalItems = 0;
+  // 全局保存消息数据
+  let allMessages = [];
+
+  // 页面加载完成后执行
+  document.addEventListener('DOMContentLoaded', function() {
+    // 设置页面大小
+    const pageSizeSelect = document.getElementById('pageSize');
+    if (pageSizeSelect) {
+      pageSize = parseInt(pageSizeSelect.value);
+    }
+
+    // 加载消息
+    loadMessages(1);
+  });
+
+  // 加载消息列表
+  function loadMessages(page) {
+    currentPage = page;
+
+    const messageList = document.getElementById('messageList');
+    messageList.innerHTML = `
+            <div class="loading-spinner">
+                <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;">
+                    <span class="visually-hidden">加载中...</span>
+                </div>
+                <p class="mt-2 text-muted">正在加载消息...</p>
+            </div>
+        `;
+
+    fetch(`/message/announcements?page=${page}&size=${pageSize}`)
+            .then(response => response.json())
+            .then(data => {
+              if (data.success && data.messages && data.messages.length > 0) {
+                renderMessages(data.messages);
+                updatePagination(data.totalPages, data.totalItems);
+                updateUnreadCount(data.unreadCount || 0);
+              } else {
+                showEmptyState();
+              }
+            })
+            .catch(error => {
+              console.error('加载消息失败:', error);
+              showErrorState();
+            });
+  }
+
+  // 渲染消息列表
+  function renderMessages(messages) {
+    // 保存到全局变量
+    allMessages = messages;
+    const messageList = document.getElementById('messageList');
+    let html = '';
+
+    // 将消息数据保存到全局变量，供toggleMessage使用
+    window.messagesData = messages;
+
+    messages.forEach(message => {
+      const isUnread = !message.isRead;
+      const priorityText = getPriorityText(message.priority || 0);
+      const priorityClass = getPriorityClass(message.priority || 0);
+      const time = formatDateTime(message.publishTime) || '未知时间';
+      const isLongTitle = message.title && message.title.length > 30;
+
+      // 获取完整内容
+      const fullContent = message.content || '无内容';
+      // 预览内容（最多80字符）
+      const previewContent = fullContent.length > 80 ?
+              fullContent.substring(0, 80) + '...' : fullContent;
+      // 是否需要显示"展开详情"按钮
+      const needsExpand = fullContent.length > 80;
+
+      html += `
+            <div class="message-item ${isUnread ? 'unread' : ''}"
+                 data-message-id="${message.id}"
+                 data-full-content="${escapeHtml(fullContent).replace(/"/g, '&quot;')}">
+                <div class="message-header">
+                    <!-- 优先级标签 -->
+                    <span class="message-priority ${priorityClass}">
+                        ${priorityText}
+                    </span>
+
+                    <!-- 标题 -->
+                    <h3 class="message-title ${isLongTitle ? 'long' : ''}" title="${escapeHtml(message.title || '无标题')}">
+                        ${escapeHtml(message.title || '无标题')}
+                    </h3>
+
+                    <!-- 元信息 -->
+                    <div class="message-meta">
+                        <span class="message-time">
+                            <i class="far fa-clock"></i> ${time}
+                        </span>
+                        <span class="message-publisher">
+                            <i class="fas fa-user-circle"></i> ${escapeHtml(message.publisher || '系统')}
+                        </span>
+                    </div>
+
+                    <!-- 消息内容（初始显示预览，展开后显示完整） -->
+                    <div class="message-content" id="content-${message.id}">
+                        ${escapeHtml(previewContent)}
+                    </div>
+
+                    <!-- 展开/折叠按钮（只在内容较长时显示） -->
+                    ${needsExpand ? `
+                        <button class="message-toggle" onclick="toggleMessage(${message.id}, event)" id="toggle-${message.id}">
+                            <i class="fas fa-chevron-down"></i> 展开详情
+                        </button>
+                    ` : ''}
+                </div>
+
+                <!-- 操作按钮区域 -->
+                <div class="message-footer">
+                    <div class="message-status">
+                        ${isUnread ? `
+                            <button class="mark-read-btn" onclick="markAsRead(${message.id})">
+                                <i class="fas fa-check me-1"></i>标记已读
+                            </button>
+                        ` : `
+                            <i class="fas fa-check-circle me-1"></i>已阅读
+                        `}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    messageList.innerHTML = html;
+  }
+
+  // 切换消息展开/折叠
+  function toggleMessage(messageId) {
+    const contentElement = document.getElementById(`content-${messageId}`);
+    const toggleElement = document.getElementById(`toggle-${messageId}`);
+
+    // 从全局变量中查找消息
+    const message = allMessages.find(m => m.id === messageId);
+    if (!message) return;
+
+    const fullContent = escapeHtml(message.content || '无内容');
+    const previewContent = fullContent.length > 80 ?
+            fullContent.substring(0, 80) + '...' : fullContent;
+
+    if (contentElement.innerHTML === fullContent) {
+      // 当前显示完整内容，切换到预览
+      contentElement.innerHTML = previewContent;
+      contentElement.classList.remove('expanded'); // 移除expanded类
+      if (toggleElement) {
+        toggleElement.innerHTML = '<i class="fas fa-chevron-down"></i> 展开详情';
+        toggleElement.classList.remove('expanded');
+      }
+    } else {
+      // 当前显示预览，切换到完整内容
+      contentElement.innerHTML = fullContent;
+      contentElement.classList.add('expanded'); // 添加expanded类
+      if (toggleElement) {
+        toggleElement.innerHTML = '<i class="fas fa-chevron-up"></i> 折叠详情';
+        toggleElement.classList.add('expanded');
+      }
+
+      // 自动标记为已读
+      const messageCard = contentElement.closest('.message-item');
+      if (messageCard && messageCard.classList.contains('unread')) {
+        markAsRead(messageId);
+      }
+    }
+  }
+
+  // 切换内容显示
+  function toggleContent(contentElement, toggleElement, messageId) {
+    if (contentElement.dataset.expanded === 'true') {
+      // 折叠：显示预览内容
+      const previewContent = contentElement.dataset.previewContent ||
+              (contentElement.dataset.fullContent.length > 80 ?
+                      contentElement.dataset.fullContent.substring(0, 80) + '...' :
+                      contentElement.dataset.fullContent);
+      contentElement.innerHTML = previewContent;
+      contentElement.dataset.expanded = 'false';
+      if (toggleElement) {
+        toggleElement.innerHTML = '<i class="fas fa-chevron-down"></i> 展开详情';
+        toggleElement.classList.remove('expanded');
+      }
+    } else {
+      // 展开：显示完整内容
+      contentElement.innerHTML = contentElement.dataset.fullContent;
+      contentElement.dataset.expanded = 'true';
+      if (toggleElement) {
+        toggleElement.innerHTML = '<i class="fas fa-chevron-up"></i> 折叠详情';
+        toggleElement.classList.add('expanded');
+      }
+
+      // 自动标记为已读
+      markAsReadIfNeeded(messageId);
+    }
+  }
+
+  // 标记单条消息为已读
+  function markAsRead(messageId) {
+    fetch(`/message/${messageId}/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    })
+            .then(response => response.json())
+            .then(data => {
+              if (data.success) {
+                // 更新UI
+                const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+                if (messageElement) {
+                  messageElement.classList.remove('unread');
+
+                  // 更新按钮状态
+                  const markBtn = messageElement.querySelector('.mark-read-btn');
+                  if (markBtn) {
+                    markBtn.outerHTML = '<i class="fas fa-check-circle me-1"></i>已阅读';
+                  }
+                }
+
+                // 更新未读数量
+                updateUnreadCountFromServer();
+              }
+            })
+            .catch(console.error);
+  }
+
+  // 一键已读
+  function markAllAsRead() {
+    fetch('/message/mark-all-read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    })
+            .then(response => response.json())
+            .then(data => {
+              if (data.success) {
+                // 更新所有未读消息的UI
+                const unreadMessages = document.querySelectorAll('.message-item.unread');
+                unreadMessages.forEach(messageElement => {
+                  messageElement.classList.remove('unread');
+
+                  // 更新按钮状态
+                  const markBtn = messageElement.querySelector('.mark-read-btn');
+                  if (markBtn) {
+                    markBtn.outerHTML = '<i class="fas fa-check-circle me-1"></i>已阅读';
+                  }
+                });
+
+                // 更新未读数量
+                updateUnreadCountFromServer();
+
+                // 显示友好提示
+                if (data.markedCount > 0) {
+                  showToast(`已标记${data.markedCount}条消息为已读`);
+                } else {
+                  showToast(data.message || '操作完成');
+                }
+              } else {
+                showToast(data.message || '操作失败', 'error');
+              }
+            })
+            .catch(error => {
+              console.error('一键已读失败:', error);
+              showToast('网络错误，请重试', 'error');
+            });
+  }
+
+  // 更新分页
+  function updatePagination(totalPagesCount, totalItemsCount) {
+    totalPages = totalPagesCount;
+    totalItems = totalItemsCount;
+
+    const paginationContainer = document.getElementById('paginationContainer');
+    const paginationInfo = document.getElementById('paginationInfo');
+
+    // 更新分页信息
+    if (paginationInfo) {
+      paginationInfo.textContent = `第 ${currentPage} 页 / 共 ${totalPages} 页，总计 ${totalItems} 条消息`;
+    }
+
+    if (!totalPages || totalPages <= 1) {
+      paginationContainer.innerHTML = '';
+      return;
+    }
+
+    let html = `
+            <nav>
+                <ul class="pagination justify-content-center mb-0">
+        `;
+
+    // 上一页按钮
+    html += `
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadMessages(${currentPage - 1}); return false;">
+                    <i class="fas fa-angle-left"></i>
+                </a>
+            </li>
+        `;
+
+    // 页码按钮
+    const startPage = Math.max(1, currentPage - 2);
+    const endPage = Math.min(totalPages, startPage + 4);
+
+    for (let i = startPage; i <= endPage; i++) {
+      html += `
+                <li class="page-item ${currentPage === i ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="loadMessages(${i}); return false;">${i}</a>
+                </li>
+            `;
+    }
+
+    // 下一页按钮
+    html += `
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadMessages(${currentPage + 1}); return false;">
+                    <i class="fas fa-angle-right"></i>
+                </a>
+            </li>
+        `;
+
+    html += `
+                </ul>
+            </nav>
+        `;
+
+    paginationContainer.innerHTML = html;
+  }
+
+  // 更新未读数量显示
+  function updateUnreadCount(count) {
+    const unreadCountElement = document.getElementById('unreadCount');
+    if (unreadCountElement) {
+      unreadCountElement.textContent = count;
+    }
+  }
+
+  // 从服务器获取未读数量
+  function updateUnreadCountFromServer() {
+    fetch('/message/unread-count')
+            .then(response => response.json())
+            .then(data => {
+              if (data.success) {
+                updateUnreadCount(data.count || 0);
+              }
+            })
+            .catch(console.error);
+  }
+
+  // 空状态
+  function showEmptyState() {
+    const messageList = document.getElementById('messageList');
+    messageList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">
+                    <i class="fas fa-inbox"></i>
+                </div>
+                <p class="empty-text">暂时没有系统公告</p>
+                <p class="text-muted small mb-0">当有新的公告时，我们会第一时间通知您</p>
+            </div>
+        `;
+
+    document.getElementById('paginationContainer').innerHTML = '';
+    document.getElementById('paginationInfo').textContent = '';
+    updateUnreadCount(0);
+  }
+
+  // 错误状态
+  function showErrorState() {
+    const messageList = document.getElementById('messageList');
+    messageList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">
+                    <i class="fas fa-exclamation-triangle text-warning"></i>
+                </div>
+                <p class="empty-text">加载失败</p>
+                <button class="btn btn-sm btn-outline-primary mt-2" onclick="loadMessages(${currentPage})">
+                    <i class="fas fa-redo me-1"></i>重新加载
+                </button>
+            </div>
+        `;
+  }
+
+  // 显示提示
+  function showToast(message, type = 'success') {
+    // 移除现有的提示
+    const existingToast = document.querySelector('.custom-toast');
+    if (existingToast) {
+      existingToast.remove();
+    }
+
+    const bgColor = type === 'success' ? '#28a745' : '#dc3545';
+
+    const toastHtml = `
+            <div class="custom-toast" style="
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                background: white;
+                padding: 12px 16px;
+                border-radius: 6px;
+                box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+                border-left: 4px solid ${bgColor};
+                animation: slideIn 0.3s ease;
+            ">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"
+                       style="color: ${bgColor};"></i>
+                    <span style="font-size: 14px; color: #333;">${message}</span>
+                </div>
+            </div>
+        `;
+
+    document.body.insertAdjacentHTML('beforeend', toastHtml);
+
+    // 3秒后自动消失
+    setTimeout(() => {
+      const toast = document.querySelector('.custom-toast');
+      if (toast) {
+        toast.remove();
+      }
+    }, 3000);
+  }
+
+  // 辅助函数
+  function getPriorityText(priority) {
+    switch(priority) {
+      case 2: return '紧急';
+      case 1: return '重要';
+      default: return '一般';
+    }
+  }
+
+  function getPriorityClass(priority) {
+    switch(priority) {
+      case 2: return 'priority-high';
+      case 1: return 'priority-medium';
+      default: return 'priority-low';
+    }
+  }
+
+  function formatDateTime(dateTimeStr) {
+    if (!dateTimeStr) return '';
+
+    try {
+      const date = new Date(dateTimeStr);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+      if (diffMins < 1) return '刚刚';
+      if (diffMins < 60) return `${diffMins}分钟前`;
+      if (diffHours < 24) return `${diffHours}小时前`;
+      if (diffDays === 1) return '昨天';
+      if (diffDays < 7) return `${diffDays}天前`;
+
+      const month = (date.getMonth() + 1).toString().padStart(2, '0');
+      const day = date.getDate().toString().padStart(2, '0');
+      return `${month}-${day}`;
+    } catch(e) {
+      return dateTimeStr;
+    }
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+</script>
+</body>
+</html>

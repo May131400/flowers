@@ -400,190 +400,428 @@ body {
     color: white;
 }
 
-/* ================= 公告栏样式 ================= */
-.announcement-banner-container {
-    position: relative;
-    z-index: 10;
-}
 
-.announcement-wrapper {
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border: 1px solid #eaeaea;
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
-    margin-bottom: 20px;
-}
-
-.announcement-header {
-    background: linear-gradient(135deg, #e91e63 0%, #ad1457 100%);
-    color: white;
-    padding: 12px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.announcement-icon {
-    font-size: 1.2rem;
-    margin-right: 10px;
-}
-
-.announcement-title {
-    font-weight: 600;
-    font-size: 1.1rem;
-    flex-grow: 1;
-}
-
-.announcement-toggle {
-    background: none;
-    border: none;
-    color: white;
+/* ================= 右上角小铃铛消息中心样式 ================= */
+.message-center-dropdown {
     font-size: 0.9rem;
+}
+
+.message-dropdown-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #dee2e6;
+    background: #f8f9fa;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+/* 消息标签 */
+.message-tabs {
+    display: flex;
+    background: #f1f3f4;
+    padding: 0 16px;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.message-tab {
+    padding: 8px 12px;
     cursor: pointer;
-    transition: transform 0.3s ease;
+    border-bottom: 2px solid transparent;
+    margin-right: 16px;
+    color: #666;
+    font-size: 0.85rem;
+    transition: all 0.2s ease;
 }
 
-.announcement-toggle:hover {
-    transform: scale(1.1);
+.message-tab:hover {
+    color: #e91e63;
 }
 
-.announcement-list {
-    max-height: 300px;
+.message-tab.active {
+    color: #e91e63;
+    border-bottom-color: #e91e63;
+    font-weight: 500;
+}
+
+/* 消息列表 */
+.message-dropdown-list {
+    max-height: 350px;
     overflow-y: auto;
-    transition: max-height 0.3s ease;
-    background: white;
 }
 
-.announcement-list.collapsed {
-    max-height: 0;
-    overflow: hidden;
-}
-
-.announcement-item {
-    padding: 0;
+.message-dropdown-item {
+    padding: 12px 16px;
     border-bottom: 1px solid #f0f0f0;
     transition: background-color 0.2s ease;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    position: relative;
 }
 
-.announcement-item:last-child {
-    border-bottom: none;
-}
-
-.announcement-item:hover {
+.message-dropdown-item:hover {
     background-color: #f9f9f9;
+    text-decoration: none;
+    color: inherit;
 }
 
-.announcement-item-content {
-    padding: 14px 20px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
+.message-dropdown-item.unread {
+    background-color: #f0f8ff;
+    border-left: 3px solid #007bff;
 }
 
-.priority-dot {
+/* 未读消息红点 */
+.message-unread-dot {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
     width: 8px;
     height: 8px;
+    background-color: #dc3545;
     border-radius: 50%;
-    flex-shrink: 0;
 }
 
-.priority-high {
-    background-color: #ff4757;
-    animation: pulse 2s infinite;
-}
-
-.priority-medium {
-    background-color: #ffa502;
-}
-
-.priority-low {
-    background-color: #2ed573;
-}
-
-@keyframes pulse {
-    0% { opacity: 1; }
-    50% { opacity: 0.5; }
-    100% { opacity: 1; }
-}
-
-.announcement-link {
-    flex-grow: 1;
-    color: #333;
-    text-decoration: none;
+.message-dropdown-item-title {
     font-weight: 500;
-    transition: color 0.2s ease;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.message-dropdown-item-time {
+    font-size: 0.75rem;
+    color: #888;
     white-space: nowrap;
+    margin-left: 8px;
+}
+
+.message-dropdown-item-content {
+    font-size: 0.85rem;
+    color: #666;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 400px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.4;
+    margin-bottom: 4px;
 }
 
-.announcement-link:hover {
-    color: #e91e63;
+.message-priority-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-top: 4px;
+}
+
+.message-priority-high {
+    background-color: #ffe5e5;
+    color: #dc3545;
+    border: 1px solid #ffcccc;
+}
+
+.message-priority-medium {
+    background-color: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeaa7;
+}
+
+.message-priority-low {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.message-dropdown-footer {
+    padding: 10px 16px;
+    border-top: 1px solid #dee2e6;
+    background: #f8f9fa;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+
+.message-empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: #6c757d;
+}
+
+.message-empty-state i {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    opacity: 0.5;
+}
+
+/* 消息已读标记 */
+.message-read-btn {
+    font-size: 0.8rem;
+    color: #007bff;
+    cursor: pointer;
+    user-select: none;
+    margin-top: 4px;
+}
+
+.message-read-btn:hover {
     text-decoration: underline;
 }
 
-.announcement-time {
-    font-size: 0.85rem;
-    color: #888;
-    flex-shrink: 0;
-    min-width: 70px;
+/* 自定义滚动条 */
+.message-dropdown-list::-webkit-scrollbar {
+    width: 6px;
 }
 
-.urgent-badge {
+.message-dropdown-list::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+.message-dropdown-list::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 3px;
+}
+
+.message-dropdown-list::-webkit-scrollbar-thumb:hover {
+    background: #aaa;
+}
+
+/* 消息中心下拉菜单样式 */
+.message-center-dropdown {
+    animation: slideDown 0.3s ease;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.message-dropdown-header {
+    background: linear-gradient(135deg, #e91e63, #ad1457);
+    color: white;
+    padding: 12px 15px;
+    border-radius: 10px 10px 0 0;
+}
+
+.message-tabs {
+    display: flex;
+    background: #f8f9fa;
+    padding: 8px 15px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.message-tab {
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    border-radius: 4px;
+    margin-right: 10px;
+    color: #666;
+    transition: all 0.2s;
+}
+
+.message-tab:hover,
+.message-tab.active {
+    background: #e91e63;
+    color: white;
+}
+
+.message-dropdown-list {
+    min-height: 200px;
+}
+
+.message-dropdown-item {
+    display: block;
+    padding: 12px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    text-decoration: none;
+    color: #333;
+    transition: background 0.2s;
+    position: relative;
+}
+
+.message-dropdown-item:hover {
+    background: #f9f9f9;
+    text-decoration: none;
+}
+
+.message-dropdown-item.unread {
+    background-color: #f0f8ff;
+    border-left: 3px solid #007bff;
+}
+
+.message-dropdown-item-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.message-dropdown-item-time {
+    font-size: 0.75rem;
+    color: #888;
+}
+
+.message-dropdown-item-content {
+    font-size: 0.85rem;
+    color: #666;
+    line-height: 1.4;
+    margin-bottom: 5px;
+}
+
+.message-priority-badge {
     font-size: 0.7rem;
     padding: 2px 6px;
-    flex-shrink: 0;
+    border-radius: 10px;
+    display: inline-block;
 }
 
-.announcement-footer {
-    padding: 12px 20px;
-    background-color: #f8f9fa;
-    border-top: 1px solid #eaeaea;
-    text-align: center;
+.message-priority-high {
+    background: #ffe5e5;
+    color: #dc3545;
+}
+
+.message-priority-medium {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.message-priority-low {
+    background: #d4edda;
+    color: #155724;
+}
+
+.message-unread-dot {
+    position: absolute;
+    top: 12px;
+    left: 5px;
+    width: 6px;
+    height: 6px;
+    background: #dc3545;
+    border-radius: 50%;
+}
+
+.message-dropdown-footer {
+    padding: 10px 15px;
+    border-top: 1px solid #e0e0e0;
+    background: #f8f9fa;
+    border-radius: 0 0 10px 10px;
 }
 
 .announcement-more-link {
+    font-size: 0.85rem;
     color: #e91e63;
     text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: color 0.2s ease;
 }
 
 .announcement-more-link:hover {
-    color: #ad1457;
     text-decoration: underline;
+    color: #ad1457;
 }
 
-/* 响应式调整 */
-@media (max-width: 768px) {
-    .announcement-item-content {
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .announcement-link {
-        max-width: 100%;
-        order: 1;
-        flex-basis: 100%;
-        margin-bottom: 5px;
-    }
-
-    .announcement-time {
-        order: 2;
-    }
-
-    .urgent-badge {
-        order: 3;
-        margin-left: auto;
-    }
-
-    .announcement-time {
-        min-width: auto;
-    }
+.message-empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: #999;
 }
+
+.message-empty-state i {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    opacity: 0.5;
+}
+
+.message-read-btn {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    background: #f0f0f0;
+    border-radius: 3px;
+    color: #666;
+    cursor: pointer;
+    z-index: 10;
+}
+
+.message-read-btn:hover {
+    background: #e0e0e0;
+}
+
+/* 消息通知下拉菜单样式 */
+.message-list-container {
+    min-height: 150px;
+}
+
+.message-list-container .message-item {
+    padding: 10px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.message-list-container .message-item:hover {
+    background-color: #f8f9fa;
+}
+
+.message-list-container .message-item.unread {
+    background-color: #f0f8ff;
+    border-left: 3px solid #0d6efd;
+}
+
+.message-list-container .message-title {
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-bottom: 5px;
+}
+
+.message-list-container .message-preview {
+    font-size: 0.8rem;
+    color: #666;
+    margin-bottom: 5px;
+}
+
+.message-list-container .message-time {
+    font-size: 0.7rem;
+    color: #999;
+}
+
+.message-list-container .priority-badge {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 3px;
+    display: inline-block;
+    margin-right: 5px;
+}
+
+.message-list-container .priority-high {
+    background: #dc3545;
+    color: white;
+}
+
+.message-list-container .priority-medium {
+    background: #ffc107;
+    color: #000;
+}
+
+.message-list-container .priority-low {
+    background: #198754;
+    color: white;
+}
+
 
 /* 响应式设计 */
 @media (max-width: 1200px) {

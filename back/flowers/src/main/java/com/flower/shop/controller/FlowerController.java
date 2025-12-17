@@ -32,22 +32,19 @@ public class FlowerController {
     private static final Logger logger = LoggerFactory.getLogger(FlowerController.class);
 
     @Autowired
-    private FlowerService flowerService;
-
+    private AddressService addressService;
     @Autowired
-    private FavoriteService favoriteService;
-
+    private  AnnouncementService announcementService;
     @Autowired
     private CommentService commentService;
-
     @Autowired
-    private ReservationService reservationService;
-
+    private FavoriteService favoriteService;
     @Autowired
-    private AddressService addressService;
-
+    private FlowerService flowerService;
     @Autowired
     private OrderService orderService;
+    @Autowired
+    private ReservationService reservationService;
 
 
     /**
@@ -94,6 +91,27 @@ public class FlowerController {
             logger.error("查询鲜花列表失败", e);
             flowerPage = Page.empty(pageable);
             model.addAttribute("error", "查询失败，请稍后重试");
+        }
+
+        // ===========获取最新公告数据 ============
+        try {
+            // 获取最新的5条已发布公告，按优先级和发布时间排序
+            List<Announcement> announcements = announcementService.getAllPublishedAnnouncements();
+
+            // 如果没有获取到所有已发布公告的方法，可以使用这个替代方案：
+            // List<Announcement> announcements = announcementService.getRecentAnnouncements(5);
+
+            // 确保只显示前5条
+            if (announcements != null && announcements.size() > 5) {
+                announcements = announcements.subList(0, 5);
+            }
+
+            model.addAttribute("announcements", announcements != null ? announcements : new ArrayList<>());
+            logger.info("公告数据加载完成，共{}条公告", announcements != null ? announcements.size() : 0);
+
+        } catch (Exception e) {
+            logger.error("获取公告数据失败", e);
+            model.addAttribute("announcements", new ArrayList<>());
         }
 
         // 设置模型属性

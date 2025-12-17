@@ -9,81 +9,9 @@
     <link rel="stylesheet" th:href="@{/css/flower-list.css}">
 </head>
 <body>
-<!-- 导航栏 -->
-<nav class="navbar navbar-expand-lg navbar-dark fixed-top"
-     style="background: linear-gradient(135deg, #e91e63, #ad1457);">
-    <div class="container">
-        <a class="navbar-brand" th:href="@{/flower/list}">
-            <i class="fas fa-flower"></i> 梦幻花坊
-        </a>
+<!-- 使用公共导航栏 -->
+<div th:replace="fragments/navbar :: navbar"></div>
 
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"
-                aria-controls="navbarContent" aria-expanded="false" aria-label="切换导航">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-
-        <div class="collapse navbar-collapse" id="navbarContent">
-            <ul class="navbar-nav me-auto">
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/flower/list}"
-                       th:classappend="${#httpServletRequest.requestURI == '/flower/list'} ? 'active' : ''">
-                        <i class="fas fa-home me-1"></i>首页
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/cart}"
-                       th:classappend="${#httpServletRequest.requestURI == '/cart'} ? 'active' : ''">
-                        <i class="fas fa-shopping-cart me-1"></i>购物车
-                        <span class="badge bg-danger cart-count-badge" style="display: none;">0</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:href="@{/order/list}"
-                       th:classappend="${#httpServletRequest.requestURI == '/order/list'} ? 'active' : ''">
-                        <i class="fas fa-shopping-bag me-1"></i>我的订单
-                    </a>
-                </li>
-            </ul>
-
-            <!-- 搜索框 -->
-            <div class="navbar-nav me-3">
-                <form th:action="@{/flower/list}" method="get" class="d-flex search-form">
-                    <div class="input-group">
-                        <input type="text" name="keyword" class="form-control search-input-nav"
-                               placeholder="搜索鲜花..." th:value="${currentKeyword}">
-                        <button type="submit" class="btn btn-outline-light">
-                            <i class="fas fa-search"></i>
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- 用户下拉菜单 -->
-            <ul class="navbar-nav">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" role="button"
-                       data-bs-toggle="dropdown" aria-expanded="false" id="userDropdown">
-                        <i class="fas fa-user me-1"></i>
-                        <span th:text="${session.user?.username ?: '用户'}">用户</span>
-                    </a>
-                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
-                        <li><a class="dropdown-item" th:href="@{/user/profile}"><i class="fas fa-user-cog me-2"></i>个人中心</a>
-                        </li>
-                        <li><a class="dropdown-item" th:href="@{/flower/favorites}"><i class="fas fa-heart me-2"></i>我的收藏</a>
-                        </li>
-                        <li><a class="dropdown-item" th:href="@{/user/address/manage}"><i
-                                class="fas fa-map-marker-alt me-2"></i>收货地址管理</a></li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
-                        <li><a class="dropdown-item text-danger" th:href="@{/user/logout}"><i
-                                class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
-                    </ul>
-                </li>
-            </ul>
-        </div>
-    </div>
-</nav>
 
 <!-- 轮播图 -->
 <div class="carousel-container">
@@ -125,67 +53,6 @@
         <button class="carousel-control-next" type="button" data-bs-target="#mainCarousel" data-bs-slide="next">
             <span class="carousel-control-next-icon"></span>
         </button>
-    </div>
-</div>
-
-<!-- 公告栏 -->
-<div class="container mt-3 announcement-banner-container">
-    <div class="announcement-wrapper">
-        <!-- 公告标题 -->
-        <div class="announcement-header">
-            <i class="fas fa-bullhorn announcement-icon"></i>
-            <span class="announcement-title">最新公告</span>
-            <button class="announcement-toggle" onclick="toggleAnnouncements()">
-                <i class="fas fa-chevron-down"></i>
-            </button>
-        </div>
-
-        <!-- 公告列表（默认展开前3条） -->
-        <div class="announcement-list" id="announcementList">
-            <!-- 从后端动态获取的公告数据 -->
-            <div class="announcement-item" th:each="announcement : ${announcements}"
-                 th:if="${announcement.status == '已发布' and announcement.priority >= 0}">
-                <div class="announcement-item-content">
-                    <!-- 优先级标记 -->
-                    <span th:classappend="${announcement.priority == 2} ? 'priority-high' :
-                                           ${announcement.priority == 1} ? 'priority-medium' : 'priority-low'"
-                          class="priority-dot">
-                    </span>
-
-                    <!-- 公告标题（可点击查看详情） -->
-                    <a th:href="@{/announcement/{id}(id=${announcement.id})}"
-                       class="announcement-link"
-                       th:text="${announcement.title}">
-                        公告标题
-                    </a>
-
-                    <!-- 发布时间 -->
-                    <span class="announcement-time"
-                          th:text="${#temporals.format(announcement.publishTime, 'MM-dd HH:mm')}">
-                        时间
-                    </span>
-
-                    <!-- 紧急公告标记 -->
-                    <span th:if="${announcement.priority == 2}" class="badge bg-danger urgent-badge">
-                        紧急
-                    </span>
-                </div>
-            </div>
-
-            <!-- 无公告时显示 -->
-            <div class="announcement-item" th:if="${#lists.isEmpty(announcements)}">
-                <div class="announcement-item-content text-muted">
-                    暂无最新公告
-                </div>
-            </div>
-        </div>
-
-        <!-- 查看更多链接 -->
-        <div class="announcement-footer">
-            <a th:href="@{/announcements}" class="announcement-more-link">
-                <i class="fas fa-list-alt me-1"></i>查看所有公告
-            </a>
-        </div>
     </div>
 </div>
 
@@ -310,6 +177,53 @@
 <script th:src="@{/js/bootstrap.bundle.min.js}"></script>
 
 <script>
+    (function() {
+        // 暴露函数给全局作用域
+        window.markAllAsRead = function() {
+            console.log('执行一键已读...');
+
+            fetch('/message/mark-all-read', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('一键已读结果:', data);
+
+                    if (data.success) {
+                        showMessage('所有消息已标记为已读', 'success');
+
+                        // 更新UI
+                        const unreadBadge = document.getElementById('unreadMessageCount');
+                        if (unreadBadge) {
+                            unreadBadge.style.display = 'none';
+                        }
+
+                        // 如果消息列表已加载，更新状态
+                        const messageItems = document.querySelectorAll('.message-dropdown-item.unread');
+                        messageItems.forEach(item => {
+                            item.classList.remove('unread');
+                            const unreadDot = item.querySelector('.message-unread-dot');
+                            if (unreadDot) unreadDot.remove();
+                        });
+
+                    } else {
+                        // 如果没有未读消息，显示友好提示
+                        if (data.message && data.message.includes('没有未读')) {
+                            showMessage('当前没有未读消息', 'info');
+                        } else {
+                            showMessage(data.message || '操作失败', 'error');
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('一键已读失败:', error);
+                    showMessage('网络错误，请重试', 'error');
+                });
+        };
+    })();
     // 跳转到详情页
     function goToDetail(flowerId) {
         console.log('跳转到详情页，商品ID:', flowerId);
@@ -424,14 +338,580 @@
         }, 5000);
     }
 
+    // 加载消息中心
+    function loadMessageCenter() {
+        console.log('小铃铛被点击了，开始加载消息中心...');
+
+        // 检查用户是否登录（应该先检查登录状态！）
+        const userDropdown = document.querySelector('#userDropdown span');
+        if (!userDropdown || !userDropdown.textContent || userDropdown.textContent === '用户') {
+            console.log('用户未登录，需要先登录');
+            showMessage('请先登录后查看消息', 'error');
+            setTimeout(() => {
+                window.location.href = '/user/login';
+            }, 1500);
+            return;
+        }
+
+        console.log('用户已登录，开始加载消息...');
+
+        const messageList = document.getElementById('announcementMessageList');
+        const loadingIndicator = document.getElementById('messageLoading');
+
+        // 如果已经加载过，就不再重复加载
+        if (messageList.dataset.loaded === 'true') {
+            console.log('消息已加载过，跳过重复加载');
+            return;
+        }
+
+        // 显示加载状态
+        loadingIndicator.style.display = 'block';
+        messageList.innerHTML = '<div id="messageLoading" class="text-center py-4">' +
+            '<div class="spinner-border spinner-border-sm text-primary" role="status">' +
+            '<span class="visually-hidden">加载中...</span></div>' +
+            '<span class="ms-2 small text-muted">加载消息中...</span></div>';
+
+        // 加载公告消息（带阅读状态）
+        console.log('开始调用API: /message/announcements?limit=5');
+
+        fetch('/message/announcements?limit=5')
+            .then(response => {
+                console.log('HTTP状态码:', response.status);
+                console.log('响应URL:', response.url);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP错误: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('API返回数据:', data);
+                loadingIndicator.style.display = 'none';
+
+                if (data.success && data.messages && data.messages.length > 0) {
+                    console.log(`成功获取 ${data.messages.length} 条消息，其中 ${data.unreadCount} 条未读`);
+                    renderAnnouncementMessages(data.messages);
+
+                    // 更新未读数量
+                    updateUnreadMessageCount(data.unreadCount || 0);
+                } else {
+                    console.log('没有消息数据:', data);
+                    showNoMessages();
+                }
+
+                // 标记为已加载
+                messageList.dataset.loaded = 'true';
+            })
+            .catch(error => {
+                console.error('加载消息失败:', error);
+                loadingIndicator.style.display = 'none';
+                showMessageErrorState();
+                showMessage('加载消息失败，请刷新重试', 'error');
+            });
+    }
+
+    // 修复渲染公告消息函数
+    function renderAnnouncementMessages(messages) {
+        const messageList = document.getElementById('announcementMessageList');
+
+        if (!messages || messages.length === 0) {
+            showNoMessages();
+            return;
+        }
+
+        let html = '';
+        let unreadCount = 0;
+
+        messages.forEach(message => {
+            console.log('处理消息:', message);
+
+            // 确保消息对象存在
+            if (!message) return;
+
+            const time = message.formattedTime || formatDateTime(message.publishTime) || '未知时间';
+            const priorityClass = getMessagePriorityClass(message.priority || 0);
+            const priorityText = getMessagePriorityText(message.priority || 0);
+            const isUnread = !message.isRead;
+
+            if (isUnread) unreadCount++;
+
+            // 处理消息内容
+            let contentPreview = '无内容';
+            if (message.contentPreview) {
+                contentPreview = message.contentPreview;
+            } else if (message.content) {
+                contentPreview = message.content.length > 50 ?
+                    message.content.substring(0, 50) + '...' :
+                    message.content;
+            }
+
+            // 修改：点击消息时打开模态框查看详情
+            html += `
+        <div class="message-dropdown-item ${isUnread ? 'unread' : ''}"
+             data-message-id="${message.id}"
+             onclick="viewMessageDetail(${message.id}, '${message.title}', '${escapeHtml(message.content || '')}', '${time}', '${priorityText}', '${message.publisher}')">
+            ${isUnread ? '<span class="message-unread-dot"></span>' : ''}
+            <div class="message-dropdown-item-title">
+                <span><i class="fas fa-bullhorn me-1"></i>${message.title || '无标题'}</span>
+                <span class="message-dropdown-item-time">${time}</span>
+            </div>
+            <div class="message-dropdown-item-content">
+                ${contentPreview}
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="message-priority-badge ${priorityClass}">
+                    ${priorityText}
+                </span>
+                ${isUnread ?
+                `<button class="message-read-btn btn btn-sm btn-outline-primary"
+                            onclick="event.stopPropagation(); markAsRead(${message.id}, event)">
+                        <i class="fas fa-check me-1"></i>标记已读
+                    </button>` :
+                `<span class="text-muted small"><i class="fas fa-check me-1"></i>已读</span>`}
+            </div>
+        </div>
+    `;
+        });
+
+        messageList.innerHTML = html;
+
+        // 更新下拉菜单中的未读数量
+        updateUnreadMessageCount(unreadCount);
+
+        // 如果没有渲染出任何消息，显示空状态
+        if (!html.trim()) {
+            showNoMessages();
+        }
+    }
+
+    // 修复标记消息为已读函数
+    function markAsRead(messageId, event) {
+        if (event) {
+            event.stopPropagation();
+            event.preventDefault();
+        }
+
+        console.log('标记消息为已读:', messageId);
+
+        fetch(`/message/${messageId}/read`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                console.log('标记结果:', data);
+                if (data.success) {
+                    // 找到对应的消息项
+                    const messageItems = document.querySelectorAll('.message-dropdown-item');
+                    messageItems.forEach(item => {
+                        const href = item.getAttribute('href');
+                        if (href && href.includes(`message=${messageId}`)) {
+                            // 移除未读样式
+                            item.classList.remove('unread');
+
+                            // 移除未读红点
+                            const unreadDot = item.querySelector('.message-unread-dot');
+                            if (unreadDot) unreadDot.remove();
+
+                            // 移除"标记为已读"按钮
+                            const readBtn = item.querySelector('.message-read-btn');
+                            if (readBtn) readBtn.remove();
+
+                            // 更新未读数量
+                            updateUnreadMessageCount(-1);
+                        }
+                    });
+                }
+            })
+            .catch(error => {
+                console.error('标记失败:', error);
+            });
+    }
+
+    // 修复标记消息为已读
+    function markMessageAsRead(messageId, element) {
+        // 先标记为已读
+        fetch(`/message/${messageId}/read`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                console.log('点击标记消息:', messageId, '结果:', data);
+
+                if (data.success && element) {
+                    // 移除未读样式
+                    element.classList.remove('unread');
+
+                    // 移除未读红点
+                    const unreadDot = element.querySelector('.message-unread-dot');
+                    if (unreadDot) unreadDot.remove();
+
+                    // 移除"标记为已读"按钮
+                    const readBtn = element.querySelector('.message-read-btn');
+                    if (readBtn) readBtn.remove();
+
+                    // 更新未读数量
+                    updateUnreadMessageCount(-1);
+                }
+
+                // 跳转到消息中心 - 修复路由
+                setTimeout(() => {
+                    window.location.href = `/message/center?message=${messageId}`;
+                }, 300);
+            })
+            .catch(error => {
+                console.error('标记消息为已读失败:', error);
+                // 出错时仍然跳转
+                window.location.href = `/message/center?message=${messageId}`;
+            });
+    }
+
+    // 显示无消息状态
+    function showNoMessages() {
+        const messageList = document.getElementById('announcementMessageList');
+        messageList.innerHTML = `
+        <div class="message-empty-state">
+            <i class="fas fa-bell-slash"></i>
+            <p class="small mb-0">暂无新消息</p>
+        </div>
+    `;
+    }
+
+    // 显示消息加载错误状态
+    function showMessageErrorState() {
+        const messageList = document.getElementById('announcementMessageList');
+        messageList.innerHTML = `
+        <div class="message-empty-state">
+            <i class="fas fa-exclamation-circle text-warning"></i>
+            <p class="small mb-0">加载失败，请稍后重试</p>
+        </div>
+    `;
+    }
+
+    // 更新未读消息数量
+    function updateUnreadMessageCount(count) {
+        const unreadBadge = document.getElementById('unreadMessageCount');
+        const dropdownBadge = document.getElementById('messageUnreadCountBadge');
+
+        if (unreadBadge) {
+            let currentCount = parseInt(unreadBadge.textContent) || 0;
+
+            if (typeof count === 'number') {
+                currentCount += count;
+            } else {
+                currentCount = count;
+            }
+
+            if (currentCount > 0) {
+                unreadBadge.textContent = currentCount;
+                unreadBadge.style.display = 'block';
+
+                // 同步更新下拉菜单中的未读数量
+                if (dropdownBadge) {
+                    dropdownBadge.textContent = currentCount;
+                    dropdownBadge.style.display = 'inline';
+                }
+            } else {
+                unreadBadge.style.display = 'none';
+                if (dropdownBadge) {
+                    dropdownBadge.style.display = 'none';
+                }
+            }
+        }
+    }
+
+    // 获取消息优先级对应的CSS类
+    function getMessagePriorityClass(priority) {
+        switch (priority) {
+            case 2: return 'message-priority-high';
+            case 1: return 'message-priority-medium';
+            default: return 'message-priority-low';
+        }
+    }
+
+    // 获取消息优先级文本
+    function getMessagePriorityText(priority) {
+        switch (priority) {
+            case 2: return '紧急';
+            case 1: return '重要';
+            default: return '一般';
+        }
+    }
+
+    // 格式化日期时间
+    function formatDateTime(dateTimeStr) {
+        if (!dateTimeStr) return '';
+
+        try {
+            const date = new Date(dateTimeStr);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / (1000 * 60));
+            const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+            // 今天内：显示时间
+            if (diffDays === 0) {
+                if (diffMins < 1) return '刚刚';
+                if (diffMins < 60) return `${diffMins}分钟前`;
+                if (diffHours < 24) return `${diffHours}小时前`;
+            }
+
+            // 昨天
+            if (diffDays === 1) return '昨天';
+
+            // 一周内
+            if (diffDays < 7) return `${diffDays}天前`;
+
+            // 显示具体日期
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+
+            if (date.getFullYear() === now.getFullYear()) {
+                return `${month}-${day} ${hours}:${minutes}`;
+            } else {
+                const year = date.getFullYear();
+                return `${year}-${month}-${day}`;
+            }
+        } catch (e) {
+            console.error('格式化日期时间出错:', e);
+            return dateTimeStr;
+        }
+    }
+
+    //一键已读所有消息
+    function markAllAsRead() {
+        console.log('执行一键已读...');
+
+        const markAllBtn = document.getElementById('markAllReadBtn');
+        if (markAllBtn) {
+            markAllBtn.disabled = true;
+            markAllBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>处理中...';
+        }
+
+        fetch('/message/mark-all-read', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                console.log('一键已读结果:', data);
+
+                if (data.success) {
+                    showMessage('所有消息已标记为已读', 'success');
+
+                    // 更新UI：移除所有未读样式
+                    const messageItems = document.querySelectorAll('.message-dropdown-item.unread');
+                    messageItems.forEach(item => {
+                        item.classList.remove('unread');
+
+                        // 移除未读红点
+                        const unreadDot = item.querySelector('.message-unread-dot');
+                        if (unreadDot) unreadDot.remove();
+
+                        // 移除"标记为已读"按钮
+                        const readBtn = item.querySelector('.message-read-btn');
+                        if (readBtn) readBtn.remove();
+                    });
+
+                    // 更新未读数量为0
+                    updateUnreadMessageCount(0);
+
+                    // 更新消息中心未读数量
+                    const unreadBadge = document.getElementById('messageUnreadCountBadge');
+                    if (unreadBadge) {
+                        unreadBadge.style.display = 'none';
+                    }
+                } else {
+                    showMessage(data.message || '标记失败', 'error');
+                }
+
+                // 恢复按钮状态
+                if (markAllBtn) {
+                    setTimeout(() => {
+                        markAllBtn.disabled = false;
+                        markAllBtn.innerHTML = '<i class="fas fa-check-double"></i>一键已读';
+                    }, 1000);
+                }
+            })
+            .catch(error => {
+                console.error('一键已读失败:', error);
+                showMessage('网络错误，请重试', 'error');
+
+                if (markAllBtn) {
+                    markAllBtn.disabled = false;
+                    markAllBtn.innerHTML = '<i class="fas fa-check-double"></i>一键已读';
+                }
+            });
+    }
+
+    //查看消息详情
+    function viewMessageDetail(messageId, title, content, time, priority, publisher) {
+        // 先标记为已读
+        fetch(`/message/${messageId}/read`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 更新UI
+                    const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+                    if (messageElement) {
+                        messageElement.classList.remove('unread');
+                        const unreadDot = messageElement.querySelector('.message-unread-dot');
+                        if (unreadDot) unreadDot.remove();
+
+                        // 更新按钮状态
+                        const readBtn = messageElement.querySelector('.message-read-btn');
+                        if (readBtn) {
+                            readBtn.outerHTML = '<span class="text-muted small"><i class="fas fa-check me-1"></i>已读</span>';
+                        }
+
+                        // 更新未读数量
+                        updateUnreadMessageCount(-1);
+                    }
+                }
+            })
+            .catch(console.error);
+
+        // 解码HTML实体
+        const decodedContent = decodeHtml(content);
+
+        // 创建并显示模态框
+        const modalHtml = `
+    <div class="modal fade" id="messageDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-bullhorn me-2"></i>消息详情
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="message-detail-header mb-4">
+                        <h4 class="mb-2">${title}</h4>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge ${getPriorityBadgeClass(priority)} me-2">${priority}</span>
+                                <span class="text-muted small">
+                                    <i class="fas fa-user me-1"></i>${publisher}
+                                </span>
+                            </div>
+                            <span class="text-muted small">
+                                <i class="fas fa-clock me-1"></i>${time}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="message-detail-content">
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="content-text" style="line-height: 1.8; font-size: 1.05rem;">
+                                    ${decodedContent.replace(/\n/g, '<br>')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>关闭
+                    </button>
+                    <a href="/message/center?message=${messageId}" class="btn btn-primary">
+                        <i class="fas fa-external-link-alt me-1"></i>在消息中心查看
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    `;
+
+        // 移除现有的模态框
+        const existingModal = document.getElementById('messageDetailModal');
+        if (existingModal) {
+            existingModal.remove();
+        }
+
+        // 添加新的模态框
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        // 显示模态框
+        const modal = new bootstrap.Modal(document.getElementById('messageDetailModal'));
+        modal.show();
+
+        // 模态框关闭时清理
+        document.getElementById('messageDetailModal').addEventListener('hidden.bs.modal', function () {
+            this.remove();
+        });
+    }
+
+    // ====================== 辅助函数====================
+
+    //HTML转义
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    //解码HTML
+    function decodeHtml(html) {
+        const txt = document.createElement('textarea');
+        txt.innerHTML = html;
+        return txt.value;
+    }
+    //获取优先级对应的徽章类
+    function getPriorityBadgeClass(priority) {
+        switch(priority) {
+            case '紧急': return 'bg-danger';
+            case '重要': return 'bg-warning';
+            default: return 'bg-success';
+        }
+    }
+
+
+    // 修复页面加载完成后初始化
     document.addEventListener('DOMContentLoaded', function () {
+        console.log('页面加载完成，初始化消息中心...');
+
+        updateCartCount();
+
+        // 预加载未读消息数量
+        fetch('/message/unread-count')
+            .then(response => {
+                console.log('未读消息API响应状态:', response.status);
+                return response.json();
+            })
+            .then(data => {
+                console.log('未读消息数据:', data);
+                if (data.success) {
+                    updateUnreadMessageCount(data.count);
+                }
+            })
+            .catch(error => {
+                console.error('获取未读消息数量失败:', error);
+            });
+
         // 轮播图自动播放
         var myCarousel = document.querySelector('#mainCarousel');
-        var carousel = new bootstrap.Carousel(myCarousel, {
-            interval: 4000,
-            wrap: true,
-            pause: 'hover'
-        });
+        if (myCarousel) {
+            var carousel = new bootstrap.Carousel(myCarousel, {
+                interval: 4000,
+                wrap: true,
+                pause: 'hover'
+            });
+        }
 
         // 为所有鲜花卡片添加点击事件
         document.querySelectorAll('.flower-card').forEach(card => {
@@ -444,58 +924,6 @@
         // 更新购物车数量
         updateCartCount();
     });
-
-    // 公告栏展开/收起功能
-    function toggleAnnouncements() {
-        const announcementList = document.getElementById('announcementList');
-        const toggleBtn = document.querySelector('.announcement-toggle i');
-
-        announcementList.classList.toggle('collapsed');
-
-        if (announcementList.classList.contains('collapsed')) {
-            toggleBtn.className = 'fas fa-chevron-up';
-        } else {
-            toggleBtn.className = 'fas fa-chevron-down';
-        }
-    }
-
-    // 页面加载时默认展开公告栏
-    document.addEventListener('DOMContentLoaded', function() {
-        // 更新购物车数量
-        updateCartCount();
-
-        // 检查是否有关闭公告的Cookie
-        const announcementClosed = getCookie('announcement_closed');
-        if (announcementClosed === 'true') {
-            const announcementList = document.getElementById('announcementList');
-            if (announcementList) {
-                announcementList.classList.add('collapsed');
-                const toggleBtn = document.querySelector('.announcement-toggle i');
-                if (toggleBtn) {
-                    toggleBtn.className = 'fas fa-chevron-up';
-                }
-            }
-        }
-    });
-
-    // Cookie操作辅助函数
-    function setCookie(name, value, days) {
-        const d = new Date();
-        d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
-        const expires = "expires=" + d.toUTCString();
-        document.cookie = name + "=" + value + ";" + expires + ";path=/";
-    }
-
-    function getCookie(name) {
-        const nameEQ = name + "=";
-        const ca = document.cookie.split(';');
-        for (let i = 0; i < ca.length; i++) {
-            let c = ca[i];
-            while (c.charAt(0) === ' ') c = c.substring(1, c.length);
-            if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
-        }
-        return null;
-    }
 
 </script>
 </body>

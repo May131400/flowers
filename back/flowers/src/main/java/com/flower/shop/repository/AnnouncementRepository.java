@@ -59,6 +59,19 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, Long
                                                         @Param("status") String status,
                                                         Pageable pageable);
 
+
+    /**
+     * 获取所有已发布公告
+     */
+    @Query("SELECT a FROM Announcement a WHERE a.status = '已发布' ORDER BY a.priority DESC, a.publishTime DESC")
+    List<Announcement> findAllPublished();
+
+    /**
+     * 获取最近N条已发布公告
+     */
+    @Query("SELECT a FROM Announcement a WHERE a.status = '已发布' ORDER BY a.priority DESC, a.publishTime DESC")
+    List<Announcement> findRecentPublished(@Param("limit") int limit, Pageable pageable);
+
     // 统计方法
     long countByStatus(String status);
 }

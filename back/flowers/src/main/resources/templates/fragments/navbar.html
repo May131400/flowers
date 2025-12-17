@@ -1,5 +1,134 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导航栏 - 梦幻花坊</title>
+    <link th:href="@{/css/bootstrap.min.css}" rel="stylesheet">
+    <link th:href="@{/css/all.min.css}" rel="stylesheet">
+    <style>
+        /* 消息中心下拉菜单样式 */
+        .message-dropdown-header {
+            background: linear-gradient(135deg, #e91e63, #ad1457);
+            color: white;
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .message-dropdown-list {
+            min-height: 150px;
+        }
+
+        .message-dropdown-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            display: block;
+            color: #333;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+
+        .message-dropdown-item:hover {
+            background: #f8f9fa;
+            text-decoration: none;
+            color: #333;
+        }
+
+        .message-dropdown-item.unread {
+            background: #f0f8ff;
+            border-left: 3px solid #0d6efd;
+        }
+
+        .message-dropdown-item-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .message-dropdown-item-content {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.4;
+            margin-bottom: 5px;
+        }
+
+        .message-dropdown-item-time {
+            font-size: 0.75rem;
+            color: #888;
+            white-space: nowrap;
+        }
+
+        .message-priority-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+
+        .message-priority-high {
+            background: #ffe5e5;
+            color: #dc3545;
+        }
+
+        .message-priority-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .message-priority-low {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .message-unread-dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #dc3545;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+
+        .message-read-btn {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            background: #f0f0f0;
+            border-radius: 3px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+        }
+
+        .message-read-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .message-dropdown-footer {
+            padding: 10px 15px;
+            border-top: 1px solid #e0e0e0;
+            background: #f8f9fa;
+        }
+
+        .announcement-more-link {
+            font-size: 0.85rem;
+            color: #e91e63;
+            text-decoration: none;
+        }
+
+        .announcement-more-link:hover {
+            text-decoration: underline;
+        }
+
+        .message-empty-state {
+            padding: 40px 20px;
+            text-align: center;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
 <div th:fragment="navbar">
     <!-- 导航栏 -->
     <nav class="navbar navbar-expand-lg navbar-dark fixed-top"
@@ -9,42 +138,60 @@
                 <i class="fas fa-flower"></i> 梦幻花坊
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"
+                    aria-controls="navbarContent" aria-expanded="false" aria-label="切换导航">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarContent">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link" th:href="@{/flower/list}">
+                        <a class="nav-link" th:href="@{/flower/list}"
+                           th:classappend="${#httpServletRequest.requestURI == '/flower/list'} ? 'active' : ''">
                             <i class="fas fa-home me-1"></i>首页
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" th:href="@{/cart}">
+                        <a class="nav-link" th:href="@{/cart}"
+                           th:classappend="${#httpServletRequest.requestURI == '/cart'} ? 'active' : ''">
                             <i class="fas fa-shopping-cart me-1"></i>购物车
-                            <span class="badge bg-danger cart-count-badge" th:text="${cartTotalCount ?: 0}">0</span>
+                            <span class="badge bg-danger cart-count-badge" style="display: none;">0</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" th:href="@{/order/list}">
+                        <a class="nav-link" th:href="@{/order/list}"
+                           th:classappend="${#httpServletRequest.requestURI == '/order/list'} ? 'active' : ''">
                             <i class="fas fa-shopping-bag me-1"></i>我的订单
                         </a>
                     </li>
                 </ul>
 
+                <!-- 搜索框 -->
+                <div class="navbar-nav me-3">
+                    <form th:action="@{/flower/list}" method="get" class="d-flex search-form">
+                        <div class="input-group">
+                            <input type="text" name="keyword" class="form-control search-input-nav"
+                                   placeholder="搜索鲜花..." th:value="${currentKeyword}">
+                            <button type="submit" class="btn btn-outline-light">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 用户下拉菜单 -->
                 <ul class="navbar-nav">
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button"
-                           data-bs-toggle="dropdown" aria-expanded="false">
+                           data-bs-toggle="dropdown" aria-expanded="false" id="userDropdown">
                             <i class="fas fa-user me-1"></i>
-                            <span th:text="${session.user?.username ?: '用户'}"></span>
+                            <span th:text="${session.user?.username ?: '用户'}">用户</span>
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end">
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
                             <li><a class="dropdown-item" th:href="@{/user/profile}"><i class="fas fa-user-cog me-2"></i>个人中心</a>
                             </li>
-                            <li><a class="dropdown-item" th:href="@{/flower/favorites}"><i
-                                    class="fas fa-heart me-2"></i>我的收藏</a></li>
+                            <li><a class="dropdown-item" th:href="@{/flower/favorites}"><i class="fas fa-heart me-2"></i>我的收藏</a>
+                            </li>
                             <li><a class="dropdown-item" th:href="@{/user/address/manage}"><i
                                     class="fas fa-map-marker-alt me-2"></i>收货地址管理</a></li>
                             <li>
@@ -55,31 +202,285 @@
                         </ul>
                     </li>
                 </ul>
+
+                <!-- 消息中心铃铛 -->
+                <ul class="navbar-nav me-2">
+                    <li class="nav-item dropdown" id="messageCenterNavItem">
+                        <a class="nav-link position-relative" href="#" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false"
+                           onclick="loadMessageCenter()">
+                            <i class="fas fa-bell"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                  id="unreadMessageCount" style="display: none; font-size: 0.5rem;">0</span>
+                        </a>
+                        <!-- 消息中心下拉菜单 -->
+                        <div class="dropdown-menu dropdown-menu-end p-0 message-center-dropdown"
+                             style="min-width: 320px; max-width: 350px;">
+                            <div class="message-dropdown-header">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0 fw-bold">
+                                        <i class="fas fa-envelope me-1"></i>消息中心
+                                    </h6>
+                                    <button class="btn btn-sm btn-outline-light py-1 px-2"
+                                            onclick="markAllAsRead()">
+                                        <i class="fas fa-check-double fa-sm"></i> 一键已读
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="message-dropdown-list" id="announcementMessageList"
+                                 style="max-height: 350px; overflow-y: auto;">
+                                <div class="text-center py-4" id="messageLoading">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <span class="ms-2 small text-muted">加载消息中...</span>
+                                </div>
+                            </div>
+                            <div class="message-dropdown-footer text-center">
+                                <a th:href="@{/message/center}" class="announcement-more-link">
+                                    <i class="fas fa-list-alt me-1"></i>前往消息中心
+                                </a>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
             </div>
         </div>
     </nav>
+</div>
 
-    <script>
-        // 更新购物车数量
-        function updateCartCount() {
-            fetch('/cart/count')
+<script th:src="@{/js/bootstrap.bundle.min.js}"></script>
+<script>
+    // 确保全局函数存在
+    if (typeof loadMessageCenter === 'undefined') {
+        window.loadMessageCenter = function() {
+            console.log('加载消息中心...');
+
+            // 检查用户是否登录
+            const userDropdown = document.querySelector('#userDropdown span');
+            if (!userDropdown || !userDropdown.textContent || userDropdown.textContent === '用户') {
+                alert('请先登录后查看消息');
+                setTimeout(() => {
+                    window.location.href = '/user/login';
+                }, 1500);
+                return;
+            }
+
+            const messageList = document.getElementById('announcementMessageList');
+            const loadingIndicator = document.getElementById('messageLoading');
+
+            // 显示加载状态
+            loadingIndicator.style.display = 'block';
+            messageList.innerHTML = '<div id="messageLoading" class="text-center py-4">' +
+                '<div class="spinner-border spinner-border-sm text-primary" role="status">' +
+                '<span class="visually-hidden">加载中...</span></div>' +
+                '<span class="ms-2 small text-muted">加载消息中...</span></div>';
+
+            // 加载公告消息
+            fetch('/message/announcements?limit=5')
                 .then(response => response.json())
                 .then(data => {
-                    if (data.success) {
-                        const cartBadge = document.querySelector('.cart-count-badge');
-                        if (cartBadge) {
-                            cartBadge.textContent = data.count;
-                            cartBadge.style.display = data.count > 0 ? 'inline' : 'none';
-                        }
+                    loadingIndicator.style.display = 'none';
+
+                    if (data.success && data.messages && data.messages.length > 0) {
+                        renderAnnouncementMessages(data.messages);
+                        updateUnreadMessageCount(data.unreadCount || 0);
+                    } else {
+                        showNoMessages();
                     }
                 })
-                .catch(console.error);
-        }
+                .catch(error => {
+                    console.error('加载消息失败:', error);
+                    loadingIndicator.style.display = 'none';
+                    showMessageErrorState();
+                });
+        };
+    }
 
-        // 页面加载完成后初始化
-        document.addEventListener('DOMContentLoaded', function () {
-            updateCartCount();
-        });
-    </script>
-</div>
+    if (typeof markAllAsRead === 'undefined') {
+        window.markAllAsRead = function() {
+            if (confirm('确定要将所有消息标记为已读吗？')) {
+                fetch('/message/mark-all-read', {
+                    method: 'POST'
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert('所有消息已标记为已读');
+                            // 更新UI
+                            const messageItems = document.querySelectorAll('.message-dropdown-item.unread');
+                            messageItems.forEach(item => {
+                                item.classList.remove('unread');
+                                const unreadDot = item.querySelector('.message-unread-dot');
+                                if (unreadDot) unreadDot.remove();
+                                const readBtn = item.querySelector('.message-read-btn');
+                                if (readBtn) readBtn.remove();
+                            });
+                            updateUnreadMessageCount(0);
+                        } else {
+                            alert(data.message || '标记失败');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('错误:', error);
+                        alert('网络错误');
+                    });
+            }
+        };
+    }
+
+    if (typeof renderAnnouncementMessages === 'undefined') {
+        window.renderAnnouncementMessages = function(messages) {
+            const messageList = document.getElementById('announcementMessageList');
+
+            if (!messages || messages.length === 0) {
+                showNoMessages();
+                return;
+            }
+
+            let html = '';
+            messages.forEach(message => {
+                const time = formatDateTime(message.publishTime) || '刚刚';
+                const priorityClass = getMessagePriorityClass(message.priority || 0);
+                const priorityText = getMessagePriorityText(message.priority || 0);
+                const isUnread = !message.isRead;
+
+                html += `
+                    <div class="message-dropdown-item ${isUnread ? 'unread' : ''}"
+                         onclick="window.location.href='/message/center?message=${message.id}'">
+                        ${isUnread ? '<span class="message-unread-dot"></span>' : ''}
+                        <div class="message-dropdown-item-title">
+                            <span><i class="fas fa-bullhorn me-1"></i>${message.title || '无标题'}</span>
+                            <span class="message-dropdown-item-time">${time}</span>
+                        </div>
+                        <div class="message-dropdown-item-content">
+                            ${message.contentPreview || (message.content ? message.content.substring(0, 50) + '...' : '无内容')}
+                        </div>
+                        <span class="message-priority-badge ${priorityClass}">
+                            ${priorityText}
+                        </span>
+                    </div>
+                `;
+            });
+
+            messageList.innerHTML = html;
+        };
+    }
+
+    if (typeof showNoMessages === 'undefined') {
+        window.showNoMessages = function() {
+            const messageList = document.getElementById('announcementMessageList');
+            messageList.innerHTML = `
+                <div class="message-empty-state">
+                    <i class="fas fa-bell-slash"></i>
+                    <p class="small mb-0">暂无新消息</p>
+                </div>
+            `;
+        };
+    }
+
+    if (typeof showMessageErrorState === 'undefined') {
+        window.showMessageErrorState = function() {
+            const messageList = document.getElementById('announcementMessageList');
+            messageList.innerHTML = `
+                <div class="message-empty-state">
+                    <i class="fas fa-exclamation-circle text-warning"></i>
+                    <p class="small mb-0">加载失败，请稍后重试</p>
+                </div>
+            `;
+        };
+    }
+
+    if (typeof updateUnreadMessageCount === 'undefined') {
+        window.updateUnreadMessageCount = function(count) {
+            const unreadBadge = document.getElementById('unreadMessageCount');
+            if (unreadBadge) {
+                if (count > 0) {
+                    unreadBadge.textContent = count;
+                    unreadBadge.style.display = 'block';
+                } else {
+                    unreadBadge.style.display = 'none';
+                }
+            }
+        };
+    }
+
+    if (typeof getMessagePriorityClass === 'undefined') {
+        window.getMessagePriorityClass = function(priority) {
+            switch (priority) {
+                case 2: return 'message-priority-high';
+                case 1: return 'message-priority-medium';
+                default: return 'message-priority-low';
+            }
+        };
+    }
+
+    if (typeof getMessagePriorityText === 'undefined') {
+        window.getMessagePriorityText = function(priority) {
+            switch (priority) {
+                case 2: return '紧急';
+                case 1: return '重要';
+                default: return '一般';
+            }
+        };
+    }
+
+    if (typeof formatDateTime === 'undefined') {
+        window.formatDateTime = function(dateTimeStr) {
+            if (!dateTimeStr) return '';
+            try {
+                const date = new Date(dateTimeStr);
+                const now = new Date();
+                const diffMs = now - date;
+                const diffMins = Math.floor(diffMs / (1000 * 60));
+                const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+                if (diffMins < 1) return '刚刚';
+                if (diffMins < 60) return `${diffMins}分钟前`;
+                if (diffHours < 24) return `${diffHours}小时前`;
+                if (diffDays === 1) return '昨天';
+                if (diffDays < 7) return `${diffDays}天前`;
+
+                const month = (date.getMonth() + 1).toString().padStart(2, '0');
+                const day = date.getDate().toString().padStart(2, '0');
+                return `${month}-${day}`;
+            } catch(e) {
+                return dateTimeStr;
+            }
+        };
+    }
+
+    // 更新购物车数量
+    function updateCartCount() {
+        fetch('/cart/count')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const cartBadges = document.querySelectorAll('.cart-count-badge');
+                    cartBadges.forEach(badge => {
+                        badge.textContent = data.count;
+                        badge.style.display = data.count > 0 ? 'inline' : 'none';
+                    });
+                }
+            })
+            .catch(console.error);
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        updateCartCount();
+
+        // 预加载未读消息数量
+        fetch('/message/unread-count')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateUnreadMessageCount(data.count);
+                }
+            })
+            .catch(console.error);
+    });
+</script>
+</body>
 </html>
