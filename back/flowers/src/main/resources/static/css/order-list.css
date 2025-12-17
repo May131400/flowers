@@ -1,7 +1,4 @@
-/* 订单列表页面样式 */
-.custom-navbar {
-    background: linear-gradient(135deg, #e91e63, #ad1457) !important;
-}
+/* order-list.css - 订单列表页面样式 */
 
 .order-container {
     background: white;
@@ -61,7 +58,7 @@
 
 .reservation-badge {
     display: inline-block;
-    padding: 2px 8px;
+    padding: 4px 10px;
     background-color: #28a745;
     color: white;
     border-radius: 12px;
@@ -121,39 +118,6 @@
     font-family: 'Courier New', monospace;
     font-weight: 600;
     color: #1a1f36;
-}
-
-/* 预订订单标签 */
-.reservation-badge {
-    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-    color: white;
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-}
-
-/* 预订订单详细信息 */
-.reservation-details {
-    background: #f8fafc;
-    border-radius: 8px;
-    padding: 12px 16px;
-    border-left: 3px solid #8b5cf6;
-    margin-bottom: 12px;
-}
-
-.reservation-info-item {
-    display: flex;
-    align-items: center;
-    margin-bottom: 6px;
-    font-size: 0.9rem;
-    color: #4b5563;
-}
-
-.reservation-info-item:last-child {
-    margin-bottom: 0;
 }
 
 .order-item {
@@ -232,9 +196,7 @@
     color: #d1d5db;
 }
 
-/* ============================ */
-/* 优化统计卡片样式 */
-/* ============================ */
+/* 统计卡片样式 */
 .stats-card {
     background: white;
     border: 1px solid #f0f4f8;
@@ -276,20 +238,7 @@
     font-weight: 500;
 }
 
-/* 统计数字颜色优化 */
-.stat-number.text-primary { color: #667eea !important; }
-.stat-number.text-warning { color: #f59e0b !important; }
-.stat-number.text-info { color: #06b6d4 !important; }
-.stat-number.text-success { color: #10b981 !important; }
-.stat-number.text-danger { color: #ef4444 !important; }
-
-/* ============================ */
-/* 优化筛选按钮样式 */
-/* ============================ */
-.filter-section {
-    margin-bottom: 20px;
-}
-
+/* 筛选按钮样式 */
 .filter-buttons {
     display: flex;
     flex-wrap: wrap;
@@ -332,72 +281,7 @@
     box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
-/* 预订订单筛选按钮特殊样式 */
-.btn-filter:has(i.fa-calendar-check) {
-    border-color: #8b5cf6;
-    color: #8b5cf6;
-}
-
-.btn-filter:has(i.fa-calendar-check):hover {
-    background: #8b5cf6;
-    color: white;
-}
-
-.btn-filter:has(i.fa-calendar-check).active {
-    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-    border-color: #8b5cf6;
-    color: white;
-}
-
-/* ============================ */
-/* 页面信息和控制区域 */
-/* ============================ */
-.page-controls {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    padding: 12px 16px;
-    background: #fafbfd;
-    border-radius: 8px;
-    border: 1px solid #f0f4f8;
-}
-
-.page-info {
-    color: #6b7280;
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-.page-size-selector {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.page-size-selector .form-label {
-    margin-bottom: 0;
-    color: #6b7280;
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-.page-size-selector .form-select {
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 0.85rem;
-    background: white;
-}
-
-.page-size-selector .form-select:focus {
-    border-color: #667eea;
-    box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
-}
-
-/* ============================ */
-/* 分页样式优化 */
-/* ============================ */
+/* 分页样式 */
 .pagination-container {
     display: flex;
     justify-content: center;
@@ -443,23 +327,6 @@
     color: #6b7280;
     font-size: 0.9rem;
     font-weight: 500;
-}
-
-/* 预订订单操作按钮 */
-.btn-reservation-action {
-    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-    border: none;
-    color: white;
-    border-radius: 6px;
-    padding: 6px 12px;
-    font-size: 0.85rem;
-    font-weight: 500;
-}
-
-.btn-reservation-action:hover {
-    background: linear-gradient(135deg, #7c3aed, #6d28d9);
-    color: white;
-    transform: translateY(-1px);
 }
 
 /* 响应式设计 */
@@ -546,79 +413,4 @@
     .filter-buttons {
         justify-content: center;
     }
-}
-
-/* 动画效果 */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.order-card {
-    animation: fadeIn 0.3s ease-out;
-}
-
-.stats-card {
-    animation: fadeIn 0.4s ease-out 0.1s both;
-}
-
-.filter-buttons {
-    animation: fadeIn 0.4s ease-out 0.2s both;
-}
-
-/*预订订单的特殊样式 */
-.reservation-order {
-    border-left: 4px solid #28a745;
-    box-shadow: 0 2px 8px rgba(40, 167, 69, 0.1);
-}
-
-.reservation-header {
-    background-color: #f8fff9;
-    border-bottom: 1px solid #d4edda;
-}
-
-.reservation-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    background-color: #28a745;
-    color: white;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    margin-left: 10px;
-}
-
-.reservation-details {
-    background-color: #f8f9fa;
-    padding: 10px 15px;
-    border-radius: 5px;
-    margin-bottom: 15px;
-    border-left: 3px solid #28a745;
-}
-
-.reservation-info-item {
-    display: flex;
-    align-items: center;
-    margin-bottom: 5px;
-}
-
-.btn-reservation-action {
-    background-color: #28a745;
-    color: white;
-    border-color: #28a745;
-}
-
-.btn-reservation-action:hover {
-    background-color: #218838;
-    border-color: #1e7e34;
-}
-
-.status-reserved {
-    color: #28a745;
-    font-weight: 600;
 }
