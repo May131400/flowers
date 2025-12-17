@@ -807,26 +807,59 @@ public class OrderService {
     // ==================== 订单查询 ====================
 
     /**
-     * 获取用户的所有订单（包括普通订单和预订订单）
+     * 获取用户订单（支持预订订单筛选）
      */
-    public Map<String, Object> getUserOrdersWithPagination(Long userId, String status, int page, int size) {
+    public Map<String, Object> getUserOrdersWithPagination(Long userId, String status, Boolean isReservation, int page, int size) {
         Map<String, Object> result = new HashMap<>();
 
         try {
             Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Order.desc("createdTime")));
             Page<Order> orderPage;
 
-            if (status == null || status.isEmpty() || "all".equals(status)) {
-                // ✅ 使用新的分页方法
-                orderPage = orderRepository.findByUserId(userId, pageable);
-            } else if ("completed".equals(status)) {
-                // ✅ 使用状态列表分页方法
-                orderPage = orderRepository.findByUserIdAndStatusIn(userId,
-                        Arrays.asList("已完成", "已评价"), pageable);
+            // ✅ 核心修改：根据 isReservation 参数决定查询方式
+            if (isReservation != null) {
+                if (isReservation) {
+                    // 查询预订订单（通过 note 字段筛选）
+                    logger.info("查询预订订单 - 用户ID: {}, 状态: {}", userId, status);
+
+                    if (status == null || status.isEmpty() || "all".equals(status)) {
+                        // 查询所有预订订单
+                        orderPage = orderRepository.findByUserIdAndNoteContaining(
+                                userId, "预订订单", pageable);
+                    } else {
+                        // 查询指定状态的预订订单
+                        String chineseStatus = mapStatusToChinese(status);
+                        orderPage = orderRepository.findByUserIdAndStatusAndNoteContaining(
+                                userId, chineseStatus, "预订订单", pageable);
+                    }
+                } else {
+                    // 查询非预订订单
+                    logger.info("查询非预订订单 - 用户ID: {}, 状态: {}", userId, status);
+
+                    if (status == null || status.isEmpty() || "all".equals(status)) {
+                        // 查询所有非预订订单
+                        orderPage = orderRepository.findByUserIdAndNoteNotContaining(
+                                userId, "预订订单", pageable);
+                    } else {
+                        // 查询指定状态的非预订订单
+                        String chineseStatus = mapStatusToChinese(status);
+                        orderPage = orderRepository.findByUserIdAndStatusAndNoteNotContaining(
+                                userId, chineseStatus, "预订订单", pageable);
+                    }
+                }
             } else {
-                // ✅ 使用状态分页方法
-                String chineseStatus = mapStatusToChinese(status);
-                orderPage = orderRepository.findByUserIdAndStatus(userId, chineseStatus, pageable);
+                // 普通查询（不区分是否预订）
+                logger.info("查询所有订单 - 用户ID: {}, 状态: {}", userId, status);
+
+                if (status == null || status.isEmpty() || "all".equals(status)) {
+                    orderPage = orderRepository.findByUserId(userId, pageable);
+                } else if ("completed".equals(status)) {
+                    orderPage = orderRepository.findByUserIdAndStatusIn(userId,
+                            Arrays.asList("已完成", "已评价"), pageable);
+                } else {
+                    String chineseStatus = mapStatusToChinese(status);
+                    orderPage = orderRepository.findByUserIdAndStatus(userId, chineseStatus, pageable);
+                }
             }
 
             List<Order> orders = orderPage.getContent();
@@ -843,8 +876,8 @@ public class OrderService {
             result.put("currentPage", page);
             result.put("pageSize", size);
 
-            logger.info("获取用户 {} 订单列表 - 状态: {}, 页码: {}, 大小: {}, 总数: {}",
-                    userId, status, page, size, orderPage.getTotalElements());
+            logger.info("获取用户 {} 订单列表 - 状态: {}, 是否预订: {}, 总数: {}",
+                    userId, status, isReservation, orderPage.getTotalElements());
 
         } catch (Exception e) {
             logger.error("获取用户订单列表失败: {}", e.getMessage(), e);
@@ -862,6 +895,8 @@ public class OrderService {
      * 映射前端状态到中文状态
      */
     private String mapStatusToChinese(String status) {
+        if (status == null) return null;
+
         switch (status.toLowerCase()) {
             case "pending":
                 return "待支付";
@@ -872,10 +907,20 @@ public class OrderService {
             case "received":
                 return "已收货";
             case "completed":
+            case "finished":
                 return "已完成";
             case "cancelled":
+            case "canceled":
                 return "已取消";
+            case "reviewed":
+                return "已评价";
             default:
+                // 如果已经是中文状态，直接返回
+                if (status.contains("支付") || status.contains("发货") ||
+                        status.contains("收货") || status.contains("完成") ||
+                        status.contains("取消") || status.contains("评价")) {
+                    return status;
+                }
                 return status;
         }
     }
@@ -2093,6 +2138,13 @@ public class OrderService {
             Long total = orderRepository.countByUserId(userId);
             stats.put("total", total != null ? total : 0L);
 
+            // 预订订单数
+            Long reserved = orderRepository.countByUserIdAndNoteContaining(userId, "预订订单");
+            stats.put("reserved", reserved != null ? reserved : 0L);
+
+            // 普通订单数 = 总订单数 - 预订订单数
+            stats.put("regular", total - reserved);
+
             // ✅ 使用专门的统计方法
             stats.put("pending", orderRepository.countPendingByUserId(userId) != null ? orderRepository.countPendingByUserId(userId) : 0L);
             stats.put("paid", orderRepository.countPaidByUserId(userId) != null ? orderRepository.countPaidByUserId(userId) : 0L);
@@ -2107,9 +2159,6 @@ public class OrderService {
 
             stats.put("cancelled", orderRepository.countCancelledByUserId(userId) != null ? orderRepository.countCancelledByUserId(userId) : 0L);
 
-            // 预订订单
-            Long reserved = orderRepository.countByUserIdAndNoteContaining(userId, "预订订单");
-            stats.put("reserved", reserved != null ? reserved : 0L);
 
             logger.info("📊 用户 {} 订单统计 - 总订单: {}, 待支付: {}, 已支付: {}, 已发货: {}, 已收货: {}, 已完成: {} (含已评价 {}), 已取消: {}, 预订: {}",
                     userId, stats.get("total"), stats.get("pending"), stats.get("paid"),
@@ -2870,6 +2919,113 @@ public class OrderService {
         }
     }
 
+    /**
+     * 获取前端显示的状态（用于HTML页面）
+     */
+    public String getDisplayStatus(Order order) {
+        if (order == null) return "未知状态";
 
+        String status = order.getStatus();
+        if (status == null) return "未知状态";
+
+        // 映射状态到前端显示的中文
+        switch (status) {
+            case "pending":
+            case "待支付":
+                return "待支付";
+            case "paid":
+            case "已支付":
+                return "已支付";
+            case "shipped":
+            case "已发货":
+                return "已发货";
+            case "received":
+            case "已收货":
+                return "已收货";
+            case "completed":
+            case "已完成":
+                return "已完成";
+            case "cancelled":
+            case "已取消":
+                return "已取消";
+            case "已评价":
+                return "已评价";
+            default:
+                return status;
+        }
+    }
+
+
+    /**
+     * 检查是否为预订订单并获取预订信息
+     */
+    public Map<String, Object> getReservationOrderInfo(Order order) {
+        Map<String, Object> info = new HashMap<>();
+        info.put("isReservation", isReservationOrder(order));
+
+        if (isReservationOrder(order)) {
+            info.put("deliveryTime", order.getDeliveryTime());
+            info.put("preorderId", order.getPreorderId());
+
+            // 尝试从预订记录获取更多信息
+            List<Reservation> reservations = getReservationsByOrderId(order.getId());
+            if (!reservations.isEmpty()) {
+                Reservation reservation = reservations.get(0);
+                info.put("reservationDate", reservation.getReservationDate());
+                info.put("reservationTime", reservation.getReservationTime());
+            }
+        }
+
+        return info;
+    }
+
+
+    /**
+     * 同步预订订单状态
+     */
+    @Transactional
+    public void syncReservationOrderStatus(Long orderId) {
+        try {
+            Order order = getOrderById(orderId);
+
+            if (!isReservationOrder(order)) {
+                return;
+            }
+
+            List<Reservation> reservations = getReservationsByOrderId(orderId);
+            if (reservations.isEmpty()) {
+                return;
+            }
+
+            // 检查预订记录状态
+            Reservation reservation = reservations.get(0);
+            String reservationStatus = reservation.getStatus();
+            String orderStatus = order.getStatus();
+
+            // 状态同步逻辑
+            if ("已发货".equals(reservationStatus) && "已支付".equals(orderStatus)) {
+                order.setStatus("已发货");
+                order.setUpdatedTime(LocalDateTime.now());
+                orderRepository.save(order);
+                logger.info("同步预订订单状态：订单 {} 从 {} 更新为 已发货", orderId, orderStatus);
+            } else if ("已完成".equals(reservationStatus) && "已发货".equals(orderStatus)) {
+                order.setStatus("已完成");
+                order.setReceivedTime(LocalDateTime.now());
+                order.setUpdatedTime(LocalDateTime.now());
+                orderRepository.save(order);
+                logger.info("同步预订订单状态：订单 {} 从 {} 更新为 已完成", orderId, orderStatus);
+            }
+        } catch (Exception e) {
+            logger.error("同步预订订单状态失败：{}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 获取用户订单（支持预订订单筛选）- 重载方法
+     */
+    public Map<String, Object> getUserOrdersWithPagination(Long userId, String status, int page, int size) {
+        // 调用新版本的方法，默认 isReservation 为 null
+        return getUserOrdersWithPagination(userId, status, null, page, size);
+    }
 
 }

@@ -12,61 +12,6 @@
 <!-- 导航栏 -->
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-
-<div class="container-fluid">
-    <a class="navbar-brand" th:href="@{/flower/list}">
-        <i class="fas fa-flower"></i> 梦幻花坊
-    </a>
-
-    <div class="collapse navbar-collapse">
-        <ul class="navbar-nav me-auto">
-            <li class="nav-item">
-                <a class="nav-link" th:href="@{/flower/list}">
-                    <i class="fas fa-home me-1"></i>首页
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" th:href="@{/cart}">
-                    <i class="fas fa-shopping-cart me-1"></i>购物车
-                    <span class="badge bg-danger cart-count-badge" th:text="${cartTotalCount ?: 0}"
-                          th:if="${cartTotalCount > 0}">0</span>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link active" th:href="@{/order/list}">
-                    <i class="fas fa-shopping-bag me-1"></i>我的订单
-                    <span class="badge bg-warning order-count-badge" th:text="${pendingOrderCount ?: 0}"
-                          th:if="${pendingOrderCount > 0}">0</span>
-                </a>
-            </li>
-        </ul>
-
-        <ul class="navbar-nav">
-            <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle" href="#" role="button"
-                   data-bs-toggle="dropdown">
-                    <i class="fas fa-user me-1"></i>
-                    <span th:text="${session.user?.username ?: '用户'}"></span>
-                </a>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" th:href="@{/user/profile}"><i class="fas fa-user-cog me-2"></i>个人中心</a>
-                    </li>
-                    <li><a class="dropdown-item" th:href="@{/flower/favorites}"><i class="fas fa-heart me-2"></i>我的收藏</a>
-                    </li>
-                    <li><a class="dropdown-item active" th:href="@{/order/list}"><i
-                            class="fas fa-shopping-bag me-2"></i>我的订单</a></li>
-                    <li>
-                        <hr class="dropdown-divider">
-                    </li>
-                    <li><a class="dropdown-item text-danger" th:href="@{/user/logout}"><i
-                            class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
-                </ul>
-            </li>
-        </ul>
-    </div>
-</div>
-</nav>
-
 <!-- 订单内容 -->
 <div class="container-fluid p-0">
     <div class="order-container">
@@ -144,8 +89,10 @@
                    th:classappend="${status == '已完成'} ? 'active' : ''">已完成</a>
                 <a th:href="@{/order/list(status='已取消', page=1, size=${pageSize})}" class="btn btn-filter"
                    th:classappend="${status == '已取消'} ? 'active' : ''">已取消</a>
-                <a th:href="@{/order/list(status='reserved', page=1, size=${pageSize})}" class="btn btn-filter"
-                   th:classappend="${status == 'reserved'} ? 'active' : ''">
+                <!-- 预订订单筛选按钮 -->
+                <a th:href="@{/order/list(isReservation=true, page=1, size=${pageSize})}"
+                   class="btn btn-filter"
+                   th:classappend="${isReservation != null and isReservation} ? 'active' : ''">
                     <i class="fas fa-calendar-check me-1"></i>预订订单
                 </a>
             </div>
@@ -187,19 +134,12 @@
                                 </div>
                             </div>
                             <div class="col-md-6 text-md-end">
-                           <span class="order-status"
-                                 th:class="${orderService.isReservationOrder(order)} ?
-                                    'status-reserved' :
-                                    'status-' + ${order.status}"
-                                                     th:text="${order.status == 'pending' ? '待支付' :
-                                    order.status == 'paid' ? '已支付' :
-                                    order.status == 'shipped' ? '已发货' :
-                                    order.status == 'received' ? '已收货' :
-                                    order.status == 'completed' ? '已完成' :
-                                    order.status == 'cancelled' ? '已取消' : order.status}">
-                           </span>
-                                <strong class="ms-3"
-                                        th:text="'¥' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></strong>
+                                <span class="order-status"
+                                      th:class="${orderService.isReservationOrder(order)} ?
+                                             'status-reserved' :
+                                             'status-' + ${order.status}"
+                                      th:text="${orderService.getDisplayStatus(order)}"></span>
+                                <strong class="ms-3" th:text="'¥' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}"></strong>
                             </div>
                         </div>
                     </div>
@@ -340,8 +280,6 @@
                             </div>
                         </div>
                     </div>
-
-
                 </div>
 
                 <!-- 分页控件 -->
@@ -351,7 +289,7 @@
                             <!-- 上一页 -->
                             <li class="page-item" th:classappend="${currentPage == 1} ? 'disabled' : ''">
                                 <a class="page-link"
-                                   th:href="@{/order/list(status=${status}, page=${currentPage - 1}, size=${pageSize})}">
+                                   th:href="@{/order/list(status=${status}, isReservation=${isReservation}, page=${currentPage - 1}, size=${pageSize})}">
                                     <i class="fas fa-chevron-left"></i>
                                 </a>
                             </li>
@@ -360,14 +298,14 @@
                             <li class="page-item" th:each="page : ${#numbers.sequence(1, totalPages)}"
                                 th:classappend="${page == currentPage} ? 'active' : ''">
                                 <a class="page-link"
-                                   th:href="@{/order/list(status=${status}, page=${page}, size=${pageSize})}"
+                                   th:href="@{/order/list(status=${status}, isReservation=${isReservation}, page=${page}, size=${pageSize})}"
                                    th:text="${page}"></a>
                             </li>
 
                             <!-- 下一页 -->
                             <li class="page-item" th:classappend="${currentPage == totalPages} ? 'disabled' : ''">
                                 <a class="page-link"
-                                   th:href="@{/order/list(status=${status}, page=${currentPage + 1}, size=${pageSize})}">
+                                   th:href="@{/order/list(status=${status}, isReservation=${isReservation}, page=${currentPage + 1}, size=${pageSize})}">
                                     <i class="fas fa-chevron-right"></i>
                                 </a>
                             </li>
@@ -449,7 +387,6 @@
         }
     }
 
-    // 修改订单列表页的cancelOrder函数
     function cancelOrder(orderId) {
         console.log('显示取消订单对话框，订单ID:', orderId);
 
@@ -557,23 +494,38 @@
     }
 
     function completeOrder(orderId) {
-        if (confirm('确认收到商品了吗？')) {
-            fetch('/order/complete', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({orderId: orderId})
-            }).then(response => response.json()).then(data => {
-                if (data.success) {
-                    alert(data.message);
-                    location.reload();
+        // 先检查是否为预订订单
+        fetch('/order/isReservation/' + orderId)
+            .then(response => response.json())
+            .then(data => {
+                if (data.isReservation) {
+                    // 预订订单需要特殊检查
+                    checkReservationReceipt(orderId);
                 } else {
-                    alert(data.message);
+                    // 普通订单直接确认
+                    if (confirm('确认收到商品了吗？')) {
+                        fetch('/order/complete', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({orderId: orderId})
+                        }).then(response => response.json()).then(data => {
+                            if (data.success) {
+                                alert(data.message);
+                                location.reload();
+                            } else {
+                                alert(data.message);
+                            }
+                        }).catch(error => {
+                            console.error('Error:', error);
+                            alert('确认收货失败');
+                        });
+                    }
                 }
-            }).catch(error => {
+            })
+            .catch(error => {
                 console.error('Error:', error);
-                alert('确认收货失败');
+                alert('检查订单类型失败');
             });
-        }
     }
 
     function reorder(orderId) {
@@ -620,6 +572,56 @@
         url.searchParams.set('page', '1');
         window.location.href = url.toString();
     }
+
+    // 预订订单的支付
+    function payReservationOrder(orderId) {
+        if (confirm('确定要支付这个预订订单吗？')) {
+            // 预订订单支付需要特殊处理
+            fetch('/order/payReservation', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    orderId: orderId,
+                    paymentMethod: 'wechatPay'
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message || '预订订单支付成功');
+                        location.reload();
+                    } else {
+                        alert(data.message || '支付失败');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('支付失败: ' + error.message);
+                });
+        }
+    }
+
+    // 检查预订订单是否可以确认收货
+    function checkReservationReceipt(orderId) {
+        fetch('/order/checkReservationReceipt/' + orderId)
+            .then(response => response.json())
+            .then(data => {
+                if (data.canConfirm) {
+                    if (confirm('确定要确认收到预订的商品吗？')) {
+                        completeOrder(orderId);
+                    }
+                } else {
+                    alert('还未到预订的配送时间，暂时无法确认收货。\n配送时间：' + (data.deliveryTime || '未知'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('检查失败');
+            });
+    }
+
 </script>
 </body>
 </html>

@@ -223,4 +223,18 @@ public class CartService {
         }
         return null;
     }
+
+    /**
+     * 获取购物车商品总数量
+     */
+    public int getCartTotalCount(Long userId) {
+        try {
+            // 直接使用已有的统计方法
+            Integer count = cartItemRepository.countTotalItemsByUserId(userId);
+            return count != null ? count : 0;
+        } catch (Exception e) {
+            System.out.println("获取购物车总数量失败: " + e.getMessage());
+            return 0;
+        }
+    }
 }

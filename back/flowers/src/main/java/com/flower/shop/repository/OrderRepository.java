@@ -322,4 +322,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status = '已取消'")
     Long countCancelledByUserId(@Param("userId") Long userId);
 
+    // 查询用户的所有预订订单
+    Page<Order> findByUserIdAndNoteContaining(Long userId, String noteKeyword, Pageable pageable);
+
+    // 查询用户指定状态的预订订单
+    Page<Order> findByUserIdAndStatusAndNoteContaining(Long userId, String status, String noteKeyword, Pageable pageable);
+
+    // 查询用户的所有非预订订单
+    Page<Order> findByUserIdAndNoteNotContaining(Long userId, String noteKeyword, Pageable pageable);
+
+    // 查询用户指定状态的非预订订单
+    Page<Order> findByUserIdAndStatusAndNoteNotContaining(Long userId, String status, String noteKeyword, Pageable pageable);
 }

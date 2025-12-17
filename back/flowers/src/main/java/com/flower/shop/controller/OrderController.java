@@ -81,6 +81,7 @@ public class OrderController {
      */
     @GetMapping("/list")
     public String orderList(@RequestParam(required = false) String status,
+                            @RequestParam(required = false) Boolean isReservation,
                             @RequestParam(defaultValue = "1") int page,
                             @RequestParam(defaultValue = "10") int size,
                             HttpSession session,
@@ -91,8 +92,9 @@ public class OrderController {
             return "redirect:/user/login";
         }
 
-        // 获取订单数据
-        Map<String, Object> orderData = orderService.getUserOrdersWithPagination(user.getId(), status, page, size);
+        // ✅ 修改：添加 isReservation 参数
+        Map<String, Object> orderData = orderService.getUserOrdersWithPagination(
+                user.getId(), status, isReservation, page, size);
 
         // 获取订单统计
         Map<String, Long> stats = orderService.getUserOrderStats(user.getId());
@@ -103,10 +105,11 @@ public class OrderController {
         model.addAttribute("currentPage", page);
         model.addAttribute("pageSize", size);
         model.addAttribute("status", status);
+        model.addAttribute("isReservation", isReservation); // 新增参数
         model.addAttribute("stats", stats);
 
-        logger.info("用户 {} 查看订单列表，状态: {}, 页码: {}, 大小: {}",
-                user.getUsername(), status, page, size);
+        logger.info("用户 {} 查看订单列表，状态: {}, 是否预订: {}, 页码: {}, 大小: {}",
+                user.getUsername(), status, isReservation, page, size);
         logger.info("订单统计 - 总订单: {}, 待支付: {}, 待发货: {}, 已发货: {}, 已完成: {}, 已取消: {}, 预订: {}",
                 stats.get("total"), stats.get("pending"), stats.get("paid"),
                 stats.get("shipped"), stats.get("completed"), stats.get("cancelled"),
@@ -3094,6 +3097,80 @@ public class OrderController {
             response.put("message", "取消订单失败: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
+    }
+
+    /**
+     * 检查订单是否为预订订单
+     */
+    @GetMapping("/isReservation/{orderId}")
+    public Map<String, Object> isReservationOrder(@PathVariable Long orderId) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            Order order = orderService.getOrderById(orderId);
+            result.put("isReservation", orderService.isReservationOrder(order));
+            result.put("success", true);
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 检查预订订单是否可以确认收货
+     */
+    @GetMapping("/checkReservationReceipt/{orderId}")
+    public Map<String, Object> checkReservationReceipt(@PathVariable Long orderId) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            Order order = orderService.getOrderById(orderId);
+
+            if (!orderService.isReservationOrder(order)) {
+                result.put("canConfirm", true);
+                result.put("message", "普通订单可以直接确认收货");
+                return result;
+            }
+
+            boolean canConfirm = orderService.canConfirmReservationOrder(order);
+            result.put("canConfirm", canConfirm);
+
+            // 获取预订信息
+            List<Reservation> reservations = orderService.getReservationsByOrderId(orderId);
+            if (!reservations.isEmpty()) {
+                Reservation reservation = reservations.get(0);
+                if (reservation.getReservationDate() != null && reservation.getReservationTime() != null) {
+                    String deliveryTime = reservation.getReservationDate().toString() + " " + reservation.getReservationTime();
+                    result.put("deliveryTime", deliveryTime);
+                }
+            }
+
+            result.put("success", true);
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 预订订单支付
+     */
+    @PostMapping("/payReservation")
+    public Map<String, Object> payReservationOrder(@RequestBody Map<String, Object> params) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            Long orderId = Long.valueOf(params.get("orderId").toString());
+            String paymentMethod = (String) params.get("paymentMethod");
+
+            orderService.payOrder(orderId, paymentMethod);
+
+            result.put("success", true);
+            result.put("message", "预订订单支付成功");
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        }
+        return result;
     }
 
 
