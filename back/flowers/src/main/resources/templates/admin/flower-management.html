@@ -248,6 +248,12 @@
                                 <input type="text" class="form-control" id="flowerName" name="name" required>
                             </div>
                             <div class="mb-3">
+                                <label for="addFlowerCategory" class="form-label">分类</label>
+                                <select id="addFlowerCategory" class="form-select" required>
+                                    <option value="">请选择分类</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
                                 <label for="flowerPrice" class="form-label">价格 <span class="text-danger">*</span></label>
                                 <input type="number" class="form-control" id="flowerPrice" name="price"
                                        step="0.01" min="0.01" required>

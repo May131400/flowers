@@ -348,6 +348,10 @@ class FlowerManagement {
             this.imageUploader.init();
             console.log('Image uploader initialized');
 
+            // 先加载分类数据（重要！）
+            await this.loadCategories();
+            console.log('Categories loaded');
+
             // 绑定事件
             await this.bindEvents();
             console.log('Events bound');
@@ -362,9 +366,106 @@ class FlowerManagement {
         } catch (error) {
             console.error('Error during FlowerManagement initialization:', error);
             FlowerUtils.showMessage('系统初始化失败，部分功能可能不可用', 'error');
+
+            // 即使出错也尝试加载鲜花列表
+            try {
+                await this.loadFlowers();
+            } catch (e) {
+                console.error('Failed to load flowers after init error:', e);
+            }
         }
 
         console.log('FlowerManagement initialization complete');
+    }
+
+    // 加载分类的方法
+    async loadCategories() {
+        try {
+            console.log('Loading categories for flower management');
+
+            // 使用正确的 API 路径
+            const response = await fetch('/admin/categories/list');
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log('Categories API response:', data);
+
+            if (data.success && data.categories && Array.isArray(data.categories)) {
+                console.log('Categories loaded successfully:', data.categories.length);
+                this.populateCategoryOptions(data.categories);
+            } else {
+                console.warn('Unexpected data format:', data);
+                // 提供紧急分类数据
+                FlowerUtils.showMessage('分类数据格式异常，请联系管理员', 'warning');
+            }
+        } catch (error) {
+            console.error('Error loading categories:', error);
+            FlowerUtils.showMessage('分类数据加载失败，请刷新页面重试', 'error');
+        }
+    }
+
+    populateCategoryOptions(categories) {
+        console.log('Populating category options with data:', categories);
+
+        const categorySelect = document.getElementById('addFlowerCategory');
+        if (!categorySelect) {
+            console.error('Category select element not found');
+            return;
+        }
+
+        // 清空现有选项
+        categorySelect.innerHTML = '';
+
+        // 添加默认提示选项
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = '请选择分类';
+        categorySelect.appendChild(defaultOption);
+
+        // 添加分类选项
+        if (categories && Array.isArray(categories)) {
+            categories.forEach(category => {
+                // 尝试多种可能的字段名
+                const categoryId = category.id || category.categoryId || category.category_id;
+                const categoryName = category.name || category.categoryName || category.category_name || category.text || '未命名分类';
+
+                if (categoryId && categoryName) {
+                    const option = document.createElement('option');
+                    option.value = categoryId;
+                    option.textContent = categoryName;
+
+                    // 处理禁用状态
+                    if (category.is_active === false || category.active === false || category.status === 'DISABLED') {
+                        option.textContent += ' (已禁用)';
+                        option.disabled = true;
+                    }
+
+                    categorySelect.appendChild(option);
+                }
+            });
+
+            console.log('Successfully added', categories.length, 'category options');
+        } else {
+            console.warn('No valid categories to populate');
+        }
+    }
+
+    showCategoryLoadWarning() {
+        const categorySelect = document.getElementById('addFlowerCategory');
+        if (categorySelect) {
+            // 如果无法加载分类，至少让用户可以输入0
+            const defaultOption = categorySelect.querySelector('option[value=""]');
+            if (defaultOption) {
+                defaultOption.textContent = '请先创建分类';
+            }
+            categorySelect.disabled = true;
+
+            // 提示用户需要先创建分类
+            FlowerUtils.showMessage('请先创建鲜花分类，或在分类管理页面创建分类', 'warning');
+        }
     }
 
     async bindEvents() {
@@ -736,16 +837,18 @@ class FlowerManagement {
         console.log(`Validating ${type} flower form`);
 
         // 根据type获取对应的表单元素
-        let nameId, priceId, stockId;
+        let nameId, priceId, stockId, categoryId;
 
         if (type === 'add') {
             nameId = 'flowerName';
             priceId = 'flowerPrice';
             stockId = 'flowerStock';
+            categoryId = 'addFlowerCategory'; // 新增
         } else if (type === 'edit') {
             nameId = 'editFlowerName';
             priceId = 'editFlowerPrice';
             stockId = 'editFlowerStock';
+            // 编辑表单可能也需要分类字段
         } else {
             console.error('Invalid form type:', type);
             return false;
@@ -754,11 +857,13 @@ class FlowerManagement {
         const nameElement = document.getElementById(nameId);
         const priceElement = document.getElementById(priceId);
         const stockElement = document.getElementById(stockId);
+        const categoryElement = document.getElementById(categoryId); // 新增
 
         console.log('Found elements:', {
             nameElement: nameElement ? 'found' : 'not found',
             priceElement: priceElement ? 'found' : 'not found',
-            stockElement: stockElement ? 'found' : 'not found'
+            stockElement: stockElement ? 'found' : 'not found',
+            categoryElement: categoryElement ? 'found' : 'not found' // 新增
         });
 
         // 检查元素是否存在
@@ -768,12 +873,20 @@ class FlowerManagement {
             return false;
         }
 
+        // 对于添加表单，还需要验证分类
+        if (type === 'add' && !categoryElement) {
+            console.error('Category element not found for add form');
+            FlowerUtils.showMessage('分类字段未找到，请检查HTML结构', 'error');
+            return false;
+        }
+
         // 获取值
         const name = nameElement.value.trim();
         const price = priceElement.value;
         const stock = stockElement.value;
+        const category = categoryElement ? categoryElement.value : ''; // 新增
 
-        console.log('Form values:', { name, price, stock });
+        console.log('Form values:', { name, price, stock, category }); // 修改
 
         // 验证名称
         if (!name) {
@@ -785,6 +898,13 @@ class FlowerManagement {
         if (name.length < 2 || name.length > 50) {
             FlowerUtils.showMessage('鲜花名称长度应为2-50个字符', 'error');
             nameElement.focus();
+            return false;
+        }
+
+        // 验证分类（仅添加表单需要）
+        if (type === 'add' && (!category || category === '')) {
+            FlowerUtils.showMessage('请选择鲜花分类', 'error');
+            if (categoryElement) categoryElement.focus();
             return false;
         }
 
@@ -812,33 +932,30 @@ class FlowerManagement {
         console.log('Creating flower - start');
 
         // 验证表单
-        if (!this.validateFlowerForm('add')) {
+        const validationResult = this.validateFlowerForm('add');
+        if (!validationResult) {
             console.log('Add form validation failed');
             return;
         }
 
         const formData = new FormData();
 
-        // 直接获取元素值
-        const nameElement = document.getElementById('flowerName');
-        const priceElement = document.getElementById('flowerPrice');
-        const stockElement = document.getElementById('flowerStock');
-        const descriptionElement = document.getElementById('flowerDescription');
-        const statusElement = document.getElementById('flowerStatus');
+        // 获取元素值
+        const name = document.getElementById('flowerName').value.trim();
+        const price = parseFloat(document.getElementById('flowerPrice').value);
+        const stock = parseInt(document.getElementById('flowerStock').value);
+        const categoryId = document.getElementById('addFlowerCategory').value; // 注意这里
+        const description = document.getElementById('flowerDescription').value.trim();
+        let status = document.getElementById('flowerStatus').value;
 
-        if (!nameElement || !priceElement || !stockElement || !statusElement) {
-            console.error('Required form elements not found');
-            FlowerUtils.showMessage('表单数据异常，请刷新页面重试', 'error');
+        console.log('Form data to send:', { name, price, stock, categoryId, description, status });
+
+        // ✅ 验证分类ID
+        if (!categoryId || categoryId === '') {
+            FlowerUtils.showMessage('请选择鲜花分类', 'error');
+            document.getElementById('addFlowerCategory').focus();
             return;
         }
-
-        const name = nameElement.value.trim();
-        const price = parseFloat(priceElement.value);
-        const stock = parseInt(stockElement.value);
-        const description = descriptionElement ? descriptionElement.value.trim() : '';
-        let status = statusElement.value;
-
-        console.log('Form data to send:', { name, price, stock, description, status });
 
         // 如果库存为0，自动设置为售罄
         if (stock === 0) {
@@ -849,11 +966,13 @@ class FlowerManagement {
         formData.append('name', name);
         formData.append('price', price);
         formData.append('stock', stock);
+        formData.append('categoryId', categoryId); // ✅ 确保传递 categoryId
         formData.append('status', status);
 
         if (description) {
             formData.append('description', description);
         }
+
 
         // 处理图片
         const imageFile = document.getElementById('addImageFile').files[0];
@@ -886,7 +1005,7 @@ class FlowerManagement {
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> 保存中...';
 
         try {
-            console.log('Sending create request...');
+            console.log('Sending create request with categoryId:', categoryId);
 
             const response = await fetch('/admin/flowers', {
                 method: 'POST',
@@ -1295,6 +1414,8 @@ class FlowerManagement {
         };
         return statusMap[status] || '未知';
     }
+
+
 }
 
 // 初始化

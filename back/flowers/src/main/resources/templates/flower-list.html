@@ -128,6 +128,67 @@
     </div>
 </div>
 
+<!-- 公告栏 -->
+<div class="container mt-3 announcement-banner-container">
+    <div class="announcement-wrapper">
+        <!-- 公告标题 -->
+        <div class="announcement-header">
+            <i class="fas fa-bullhorn announcement-icon"></i>
+            <span class="announcement-title">最新公告</span>
+            <button class="announcement-toggle" onclick="toggleAnnouncements()">
+                <i class="fas fa-chevron-down"></i>
+            </button>
+        </div>
+
+        <!-- 公告列表（默认展开前3条） -->
+        <div class="announcement-list" id="announcementList">
+            <!-- 从后端动态获取的公告数据 -->
+            <div class="announcement-item" th:each="announcement : ${announcements}"
+                 th:if="${announcement.status == '已发布' and announcement.priority >= 0}">
+                <div class="announcement-item-content">
+                    <!-- 优先级标记 -->
+                    <span th:classappend="${announcement.priority == 2} ? 'priority-high' :
+                                           ${announcement.priority == 1} ? 'priority-medium' : 'priority-low'"
+                          class="priority-dot">
+                    </span>
+
+                    <!-- 公告标题（可点击查看详情） -->
+                    <a th:href="@{/announcement/{id}(id=${announcement.id})}"
+                       class="announcement-link"
+                       th:text="${announcement.title}">
+                        公告标题
+                    </a>
+
+                    <!-- 发布时间 -->
+                    <span class="announcement-time"
+                          th:text="${#temporals.format(announcement.publishTime, 'MM-dd HH:mm')}">
+                        时间
+                    </span>
+
+                    <!-- 紧急公告标记 -->
+                    <span th:if="${announcement.priority == 2}" class="badge bg-danger urgent-badge">
+                        紧急
+                    </span>
+                </div>
+            </div>
+
+            <!-- 无公告时显示 -->
+            <div class="announcement-item" th:if="${#lists.isEmpty(announcements)}">
+                <div class="announcement-item-content text-muted">
+                    暂无最新公告
+                </div>
+            </div>
+        </div>
+
+        <!-- 查看更多链接 -->
+        <div class="announcement-footer">
+            <a th:href="@{/announcements}" class="announcement-more-link">
+                <i class="fas fa-list-alt me-1"></i>查看所有公告
+            </a>
+        </div>
+    </div>
+</div>
+
 <!-- 主容器 -->
 <div class="container-fluid main-wrapper">
     <div class="main-container">
@@ -383,6 +444,58 @@
         // 更新购物车数量
         updateCartCount();
     });
+
+    // 公告栏展开/收起功能
+    function toggleAnnouncements() {
+        const announcementList = document.getElementById('announcementList');
+        const toggleBtn = document.querySelector('.announcement-toggle i');
+
+        announcementList.classList.toggle('collapsed');
+
+        if (announcementList.classList.contains('collapsed')) {
+            toggleBtn.className = 'fas fa-chevron-up';
+        } else {
+            toggleBtn.className = 'fas fa-chevron-down';
+        }
+    }
+
+    // 页面加载时默认展开公告栏
+    document.addEventListener('DOMContentLoaded', function() {
+        // 更新购物车数量
+        updateCartCount();
+
+        // 检查是否有关闭公告的Cookie
+        const announcementClosed = getCookie('announcement_closed');
+        if (announcementClosed === 'true') {
+            const announcementList = document.getElementById('announcementList');
+            if (announcementList) {
+                announcementList.classList.add('collapsed');
+                const toggleBtn = document.querySelector('.announcement-toggle i');
+                if (toggleBtn) {
+                    toggleBtn.className = 'fas fa-chevron-up';
+                }
+            }
+        }
+    });
+
+    // Cookie操作辅助函数
+    function setCookie(name, value, days) {
+        const d = new Date();
+        d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+        const expires = "expires=" + d.toUTCString();
+        document.cookie = name + "=" + value + ";" + expires + ";path=/";
+    }
+
+    function getCookie(name) {
+        const nameEQ = name + "=";
+        const ca = document.cookie.split(';');
+        for (let i = 0; i < ca.length; i++) {
+            let c = ca[i];
+            while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+            if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+        }
+        return null;
+    }
 
 </script>
 </body>
