@@ -3024,7 +3024,6 @@ function confirmCancelOrder() {
         // 获取表单数据
         const reasonSelect = document.getElementById('cancelReasonSelect');
         const reasonText = document.getElementById('cancelReasonText');
-        const orderIdInput = document.getElementById('cancelOrderId');
 
         if (!reasonSelect || !reasonText || !orderIdInput) {
             console.error("找不到表单元素");
@@ -3040,15 +3039,20 @@ function confirmCancelOrder() {
 
         let cancelReason = reasonSelect.value;
 
+        // ✅ 修复：获取选中选项的显示文本，而不是value值
+        if (reasonSelect.options[reasonSelect.selectedIndex]) {
+            cancelReason = reasonSelect.options[reasonSelect.selectedIndex].text;
+        }
+
         // 检查是否选择了原因
-        if (!cancelReason) {
+        if (!cancelReason || cancelReason === "请选择取消原因") {
             alert("请选择取消原因");
             reasonSelect.focus();
             return;
         }
 
-        // 如果是其他原因，获取文本框内容
-        if (cancelReason === 'other') {
+        // ✅ 修复：如果是"其他原因"，获取文本框内容
+        if (cancelReason === "其他原因") {
             const otherReason = reasonText.value.trim();
             if (!otherReason) {
                 alert("请输入取消原因");
@@ -3058,9 +3062,10 @@ function confirmCancelOrder() {
             cancelReason = otherReason;
         }
 
-        // 组合详细说明
+        // ✅ 修复：组合详细说明
         const details = reasonText.value.trim();
-        if (details && cancelReason !== details) {
+        if (details && details !== '' && !cancelReason.includes(details)) {
+            // 如果用户输入了详细说明，且详细说明不在原因中，则组合
             cancelReason = cancelReason + "：" + details;
         }
 

@@ -306,6 +306,12 @@ public class FlowerController {
      */
     private Order createOrderForReservation(User user, ReservationRequest request, Flower flower) {
         try {
+            // ✅ 第一步：验证库存并锁定
+            validateAndLockStockForReservation(flower, request.getQuantity());
+
+            // ✅ 第二步：创建临时购物车项（用于库存锁定）
+            List<CartItem> cartItems = createCartItemsForReservation(flower, request);
+
             Order order = new Order();
             order.setOrderNumber(generateOrderNumber());
             order.setUserId(user.getId());
@@ -341,17 +347,8 @@ public class FlowerController {
             // 保存订单
             Order savedOrder = orderService.saveOrder(order);
 
-            // 创建订单项 - 修复：使用 getImageUrl()
-            OrderItem orderItem = new OrderItem();
-            orderItem.setOrderId(savedOrder.getId());
-            orderItem.setFlowerId(flower.getId());
-            orderItem.setFlowerName(flower.getName());
-            orderItem.setFlowerImage(flower.getImageUrl());
-            orderItem.setQuantity(request.getQuantity());
-            orderItem.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
-            orderItem.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(request.getQuantity())));
-
-            orderService.saveOrderItem(orderItem);
+            // ✅ 第三步：使用OrderService的统一方法创建订单项
+            createOrderItemsForReservation(savedOrder, cartItems);
 
             logger.info("预订订单创建成功: 订单ID={}, 订单号={}", savedOrder.getId(), savedOrder.getOrderNumber());
 
@@ -361,6 +358,81 @@ public class FlowerController {
             logger.error("创建预订订单失败: {}", e.getMessage(), e);
             throw new RuntimeException("创建订单失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * ✅ 验证并锁定库存
+     */
+    private void validateAndLockStockForReservation(Flower flower, Integer quantity) {
+        logger.info("🔒 验证并锁定库存 - 商品: {} (ID: {}), 数量: {}",
+                flower.getName(), flower.getId(), quantity);
+
+        // 验证库存是否足够
+        if (flower.getStock() < quantity) {
+            throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " +
+                    flower.getStock() + "，需求数量: " + quantity);
+        }
+
+        // 这里可以直接锁定库存，或者调用OrderService的统一方法
+        try {
+            // 创建临时购物车项
+            CartItem cartItem = new CartItem();
+            cartItem.setFlowerId(flower.getId());
+            cartItem.setFlowerName(flower.getName());
+            cartItem.setQuantity(quantity);
+            cartItem.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+            cartItem.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(quantity)));
+
+            // ✅ 调用OrderService的库存锁定方法
+            orderService.lockStockOnOrderCreation(Arrays.asList(cartItem), true);
+
+            logger.info("✅ 预订订单库存锁定成功 - 商品: {}, 数量: {}", flower.getName(), quantity);
+        } catch (Exception e) {
+            logger.error("❌ 预订订单库存锁定失败: {}", e.getMessage(), e);
+            throw new RuntimeException("库存锁定失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * ✅ 为预订订单创建订单项
+     */
+    private void createOrderItemsForReservation(Order order, List<CartItem> cartItems) {
+        // 使用OrderService的统一方法创建订单项
+        // 注意：这里假设OrderService有createOrderItems方法
+        // 如果没有，可以使用下面的直接创建方式
+
+        for (CartItem cartItem : cartItems) {
+            OrderItem orderItem = new OrderItem();
+            orderItem.setOrderId(order.getId());
+            orderItem.setFlowerId(cartItem.getFlowerId());
+            orderItem.setFlowerName(cartItem.getFlowerName());
+            orderItem.setFlowerImage(flowerService.getFlowerById(cartItem.getFlowerId())
+                    .map(Flower::getImageUrl)
+                    .orElse(""));
+            orderItem.setQuantity(cartItem.getQuantity());
+            orderItem.setUnitPrice(cartItem.getUnitPrice());
+            orderItem.setTotalPrice(cartItem.getTotalPrice());
+
+            orderService.saveOrderItem(orderItem);
+
+            logger.info("✅ 预订订单项创建完成 - 商品: {}, 数量: {}",
+                    cartItem.getFlowerName(), cartItem.getQuantity());
+        }
+    }
+
+    /**
+     * ✅ 创建临时购物车项列表
+     */
+    private List<CartItem> createCartItemsForReservation(Flower flower, ReservationRequest request) {
+        CartItem cartItem = new CartItem();
+        cartItem.setFlowerId(flower.getId());
+        cartItem.setFlowerName(flower.getName());
+        cartItem.setQuantity(request.getQuantity());
+        cartItem.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+        cartItem.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(request.getQuantity())));
+        cartItem.setSelected(true);
+
+        return Arrays.asList(cartItem);
     }
 
     /**

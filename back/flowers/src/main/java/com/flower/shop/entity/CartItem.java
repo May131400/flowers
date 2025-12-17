@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "cart_items")
 public class CartItem {
-    // Getter 和 Setter 方法
     @Getter
     @Setter
     @Id
@@ -31,16 +30,16 @@ public class CartItem {
 
     @Getter
     @Column(nullable = false)
-    private Integer quantity;
+    private Integer quantity = 1; // 设置默认值
 
     @Getter
     @Column(name = "unit_price", precision = 10, scale = 2, nullable = false)
-    private BigDecimal unitPrice;
+    private BigDecimal unitPrice = BigDecimal.ZERO; // 设置默认值
 
     @Setter
     @Getter
     @Column(name = "total_price", precision = 10, scale = 2, nullable = false)
-    private BigDecimal totalPrice;
+    private BigDecimal totalPrice = BigDecimal.ZERO; // 设置默认值
 
     @Setter
     @Getter
@@ -80,28 +79,50 @@ public class CartItem {
     // 构造函数
     public CartItem() {
         this.selected = true;
+        this.quantity = 1;
+        this.unitPrice = BigDecimal.ZERO;
+        this.totalPrice = BigDecimal.ZERO;
     }
 
     public CartItem(Long userId, Long flowerId, Integer quantity, BigDecimal unitPrice) {
         this();
         this.userId = userId;
         this.flowerId = flowerId;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
-        this.totalPrice = unitPrice.multiply(BigDecimal.valueOf(quantity));
+        setQuantity(quantity); // 使用setter方法
+        setUnitPrice(unitPrice); // 使用setter方法
     }
 
     public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
-        this.totalPrice = this.unitPrice.multiply(BigDecimal.valueOf(quantity));
+        this.quantity = quantity != null ? quantity : 1;
+
+        // 只有当unitPrice不为null时才计算totalPrice
+        if (this.unitPrice != null) {
+            this.totalPrice = this.unitPrice.multiply(BigDecimal.valueOf(this.quantity));
+        } else {
+            this.totalPrice = BigDecimal.ZERO;
+        }
     }
 
     public void setUnitPrice(BigDecimal unitPrice) {
-        this.unitPrice = unitPrice;
-        this.totalPrice = unitPrice.multiply(BigDecimal.valueOf(this.quantity));
+        this.unitPrice = unitPrice != null ? unitPrice : BigDecimal.ZERO;
+
+        // 只有当quantity不为null时才计算totalPrice
+        if (this.quantity != null) {
+            this.totalPrice = this.unitPrice.multiply(BigDecimal.valueOf(this.quantity));
+        } else {
+            this.totalPrice = BigDecimal.ZERO;
+        }
     }
 
     public long getStock() {
-        return stock;
+        return stock != null ? stock : 0L;
+    }
+
+    public void calculateTotalPrice() {
+        if (this.unitPrice != null && this.quantity != null) {
+            this.totalPrice = this.unitPrice.multiply(BigDecimal.valueOf(this.quantity));
+        } else {
+            this.totalPrice = BigDecimal.ZERO;
+        }
     }
 }

@@ -41,14 +41,16 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="cancelReasonSelect" class="form-label">取消原因：</label>
-                        <select id="cancelReasonSelect" class="form-select">
-                            <option value="">请选择取消原因...</option>
-                            <option value="change_mind">我不想买了</option>
-                            <option value="info_error">信息填写错误</option>
-                            <option value="reorder">重新下单</option>
-                            <option value="price_issue">商品价格不合适</option>
-                            <option value="delivery_time">配送时间不合适</option>
-                            <option value="other">其他原因</option>
+                        <select class="form-select" id="cancelReasonSelect" required>
+                            <option value="">请选择取消原因</option>
+                            <option value="我不想买了">我不想买了</option>
+                            <option value="信息填写错误">信息填写错误</option>
+                            <option value="重新下单">重新下单</option>
+                            <option value="商品价格不合适">商品价格不合适</option>
+                            <option value="配送时间不合适">配送时间不合适</option>
+                            <option value="找到更好的选择">找到更好的选择</option>
+                            <option value="支付遇到问题">支付遇到问题</option>
+                            <option value="其他原因">其他原因</option>
                         </select>
                     </div>
                     <div class="mb-3">

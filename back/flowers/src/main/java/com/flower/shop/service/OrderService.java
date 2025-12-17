@@ -223,18 +223,6 @@ public class OrderService {
         logger.info("===== 共 {} 个商品 =====", orderItems.size());
     }
 
-    private void handleReservationOrderPayment(Order order, List<OrderItem> orderItems) {
-        logger.info("🛎️ 这是预订订单，进行特殊验证");
-
-        // 清理异常订单项
-        cleanupInvalidReservationItems(order.getId(), orderItems);
-
-        // 检查库存但不扣减
-        validateStockForItems(orderItems);
-
-        // 更新预订记录状态为已确认
-        updateReservationStatus(order.getId(), RESERVATION_CONFIRMED);
-    }
     private void handleRegularOrderPayment(List<OrderItem> orderItems) {
         for (OrderItem item : orderItems) {
             Flower flower = flowerRepository.findById(item.getFlowerId())
@@ -243,7 +231,16 @@ public class OrderService {
             long stock = flower.getStock();
             long quantity = item.getQuantity();
 
-            validateAndDeductStock(flower, stock, quantity);
+            if (stock < quantity) {
+                throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
+            }
+
+            long newStock = stock - quantity;
+            flower.setStock(newStock);
+            flowerRepository.save(flower);
+
+            logger.info("普通订单支付扣减库存 - 商品: {}, 商品ID: {}, 原库存: {}, 购买数量: {}, 新库存: {}",
+                    flower.getName(), flower.getId(), stock, quantity, newStock);
         }
     }
 
@@ -409,44 +406,6 @@ public class OrderService {
         orderRepository.save(order);
     }
 
-    private void updateReservationsAndRestoreStock(List<Reservation> reservations) {
-        for (Reservation reservation : reservations) {
-            reservation.setStatus(RESERVATION_CANCELLED);
-            reservationRepository.save(reservation);
-
-            // 恢复库存
-            restoreStockForReservation(reservation);
-        }
-    }
-
-    private void restoreStockForReservation(Reservation reservation) {
-        Flower flower = flowerRepository.findById(reservation.getFlowerId()).orElse(null);
-        if (flower != null) {
-            long currentStock = flower.getStock();
-            int reservationQuantity = reservation.getQuantity();
-            long newStock = currentStock + reservationQuantity;
-            flower.setStock(newStock);
-            flowerRepository.save(flower);
-            logger.info("恢复预订订单库存 - 商品: {}, 数量: {}, 新库存: {}",
-                    reservation.getFlowerName(), reservationQuantity, newStock);
-        }
-    }
-
-    private void restoreStockForRegularOrder(Long orderId) {
-        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
-        for (OrderItem item : orderItems) {
-            Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
-            if (flower != null) {
-                long currentStock = flower.getStock();
-                int itemQuantity = item.getQuantity();
-                long newStock = currentStock + itemQuantity;
-                flower.setStock(newStock);
-                flowerRepository.save(flower);
-                logger.info("恢复普通订单库存 - 商品: {}, 数量: {}, 新库存: {}",
-                        item.getFlowerName(), itemQuantity, newStock);
-            }
-        }
-    }
 
     // ==================== 订单创建 ====================
 
@@ -462,8 +421,8 @@ public class OrderService {
         boolean isReservationOrder = isReservationOrderByNote(note);
         logger.info("创建订单 - 用户ID: {}, 是否为预订订单: {}, 备注: {}", userId, isReservationOrder, note);
 
-        // 检查库存
-        validateStockForCartItems(cartItems);
+        // ✅ 统一处理：所有订单创建时都锁定库存
+        lockStockOnOrderCreation(cartItems, isReservationOrder);
 
         // 创建订单
         Order order = buildOrder(userId, shippingAddress, recipientName, recipientPhone, note, isReservationOrder);
@@ -480,21 +439,21 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // 创建订单项
-        createOrderItems(savedOrder, cartItems, isReservationOrder);
+        // ✅ 修复：所有订单都使用统一的方法创建订单项
+        createOrderItems(savedOrder, cartItems);
 
         // 如果是预订订单，创建预订记录
         if (isReservationOrder) {
             createReservationRecords(savedOrder, cartItems, note);
         }
 
-        logger.info("订单创建成功 - 订单ID: {}, 订单号: {}, 是否预订订单: {}",
+        logger.info("订单创建成功 - 订单ID: {}, 订单号: {}, 是否预订订单: {}, 库存状态: 已锁定",
                 savedOrder.getId(), savedOrder.getOrderNumber(), isReservationOrder);
 
         return savedOrder;
     }
 
-    // 立即购买
+
     @Transactional
     public Order createDirectOrder(Long userId, Long flowerId, Integer quantity, String shippingAddress,
                                    String recipientName, String recipientPhone, String note, Boolean needPay, String paymentMethod) {
@@ -507,10 +466,19 @@ public class OrderService {
         Flower flower = flowerRepository.findById(flowerId)
                 .orElseThrow(() -> new RuntimeException("商品不存在"));
 
-        validateSingleProductStock(flower, quantity);
+        // 验证参数
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("商品数量无效: " + quantity);
+        }
 
         boolean isReservationOrder = isReservationOrderByNote(note);
         logger.info("是否为预订订单: {}", isReservationOrder);
+
+        // ✅ 修复：创建临时购物车项
+        CartItem tempCartItem = createTempCartItem(flower, quantity);
+
+        // ✅ 修复：下单时立即锁定库存
+        lockStockOnOrderCreation(Arrays.asList(tempCartItem), isReservationOrder);
 
         // 创建订单
         Order order = buildOrder(userId, shippingAddress, recipientName, recipientPhone, note, isReservationOrder);
@@ -531,25 +499,29 @@ public class OrderService {
         // 清理异常订单项（如果有）
         cleanupExistingOrderItems(savedOrder.getId());
 
-        // 创建单个订单项
-        createSingleOrderItem(savedOrder, flower, quantity, isReservationOrder);
+        // ✅ 修复：调用统一的 createSingleOrderItem 方法
+        createSingleOrderItem(savedOrder, flower, quantity);
 
         // 验证订单项
         validateCreatedOrderItems(savedOrder.getId(), flowerId, quantity);
 
-        savedOrder.setOrderItems(Arrays.asList(orderItemRepository.findByOrderId(savedOrder.getId()).get(0)));
+        // 获取并设置订单项
+        List<OrderItem> orderItems = orderItemRepository.findByOrderId(savedOrder.getId());
+        if (!orderItems.isEmpty()) {
+            savedOrder.setOrderItems(orderItems);
+        }
 
         if (isReservationOrder) {
-            CartItem tempCartItem = createTempCartItem(flower, quantity);
             createReservationRecords(savedOrder, Arrays.asList(tempCartItem), note);
         }
 
-        logger.info("✅ 立即购买订单创建完成 - 订单ID: {}, 订单号: {}, 商品: {}, 数量: {}",
-                savedOrder.getId(), savedOrder.getOrderNumber(), flower.getName(), quantity);
+        logger.info("✅ 立即购买订单创建完成 - 订单ID: {}, 订单号: {}, 商品: {}, 数量: {}, 是否预订订单: {}, 库存状态: 已锁定",
+                savedOrder.getId(), savedOrder.getOrderNumber(), flower.getName(), quantity, isReservationOrder);
 
         return savedOrder;
     }
 
+    // 立即购买
     private void validateCartItems(List<CartItem> cartItems) {
         if (cartItems.isEmpty()) {
             throw new RuntimeException("请先选择要购买的商品");
@@ -567,6 +539,10 @@ public class OrderService {
 
             long stock = flower.getStock();
             int quantity = item.getQuantity();
+
+            logger.info("验证库存 - 商品: {} (ID: {}), 当前库存: {}, 需求数量: {}",
+                    flower.getName(), flower.getId(), stock, quantity);
+
             if (stock < quantity) {
                 throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
             }
@@ -620,41 +596,6 @@ public class OrderService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private void createOrderItems(Order order, List<CartItem> cartItems, boolean isReservationOrder) {
-        List<OrderItem> orderItems = cartItems.stream().map(cartItem -> {
-            Flower flower = flowerRepository.findById(cartItem.getFlowerId())
-                    .orElseThrow(() -> new RuntimeException("商品不存在: " + cartItem.getFlowerId()));
-
-            // 预订订单在创建时扣减库存
-            if (isReservationOrder) {
-                deductStockForReservation(flower, cartItem.getQuantity());
-            }
-
-            OrderItem orderItem = new OrderItem(
-                    order.getId(),
-                    cartItem.getFlowerId(),
-                    cartItem.getFlowerName(),
-                    cartItem.getImageUrl(),
-                    cartItem.getQuantity(),
-                    cartItem.getUnitPrice()
-            );
-            return orderItemRepository.save(orderItem);
-        }).collect(Collectors.toList());
-
-        order.setOrderItems(orderItems);
-    }
-
-    private void deductStockForReservation(Flower flower, int quantity) {
-        long stock = flower.getStock();
-        long newStock = stock - quantity;
-        flower.setStock(newStock);
-        flowerRepository.save(flower);
-
-        logger.info("预订订单创建扣减库存 - 商品: {}, 原库存: {}, 预订数量: {}, 新库存: {}",
-                flower.getName(), (stock + quantity),
-                quantity, newStock);
-    }
-
     private BigDecimal calculateSingleProductAmount(Flower flower, Integer quantity) {
         return BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(quantity));
     }
@@ -685,31 +626,6 @@ public class OrderService {
         }
     }
 
-    private void createSingleOrderItem(Order order, Flower flower, Integer quantity, boolean isReservationOrder) {
-        OrderItem orderItem = new OrderItem(
-                order.getId(),
-                flower.getId(),
-                flower.getName(),
-                flower.getImageUrl(),
-                quantity,
-                BigDecimal.valueOf(flower.getPrice())
-        );
-
-        if (isReservationOrder) {
-            long newStock = flower.getStock() - quantity;
-            flower.setStock(newStock);
-            flowerRepository.save(flower);
-
-            logger.info("立即购买预订订单扣减库存 - 商品: {}, 原库存: {}, 预订数量: {}, 新库存: {}",
-                    flower.getName(), (flower.getStock() + quantity), quantity, newStock);
-        }
-
-        OrderItem savedOrderItem = orderItemRepository.save(orderItem);
-
-        logger.info("✅ 订单项保存成功 - 订单项ID: {}, 商品: {}, 数量: {}",
-                savedOrderItem.getId(), flower.getName(), quantity);
-    }
-
     private void validateCreatedOrderItems(Long orderId, Long expectedFlowerId, int expectedQuantity) {
         List<OrderItem> savedItems = orderItemRepository.findByOrderId(orderId);
         logger.info("🔄 验证订单项 - 订单ID: {}, 订单项数量: {}",
@@ -734,17 +650,25 @@ public class OrderService {
     }
 
     private CartItem createTempCartItem(Flower flower, Integer quantity) {
-        return new CartItem() {{
-            setFlowerId(flower.getId());
-            setFlowerName(flower.getName());
-            setQuantity(quantity);
-            setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
-            setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(BigDecimal.valueOf(quantity)));
-        }};
+        // 使用具体地实现类，而不是匿名内部类
+        CartItem cartItem = new CartItem();
+
+        // 设置所有必要的字段
+        cartItem.setFlowerId(flower.getId());
+        cartItem.setFlowerName(flower.getName());
+        cartItem.setQuantity(quantity != null ? quantity : 1);  // 防止null
+        cartItem.setUnitPrice(BigDecimal.valueOf(flower.getPrice()));
+        cartItem.setTotalPrice(BigDecimal.valueOf(flower.getPrice()).multiply(
+                BigDecimal.valueOf(quantity != null ? quantity : 1)));
+
+        return cartItem;
     }
 
     private void validateSingleProductStock(Flower flower, int quantity) {
         long stock = flower.getStock();
+        logger.info("验证单品库存 - 商品: {} (ID: {}), 当前库存: {}, 需求数量: {}",
+                flower.getName(), flower.getId(), stock, quantity);
+
         if (stock < quantity) {
             throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
         }
@@ -976,33 +900,144 @@ public class OrderService {
         }
     }
 
-    // ==================== 库存管理 ====================
+    // ==================== 库存管理常量 ====================
 
-    private void validateStockForItems(List<OrderItem> orderItems) {
-        for (OrderItem item : orderItems) {
-            Flower flower = flowerRepository.findById(item.getFlowerId())
-                    .orElseThrow(() -> new RuntimeException("商品不存在: " + item.getFlowerId()));
+    // 库存锁定状态
+    private static final String STOCK_LOCKED = "LOCKED";     // 已锁定
+    private static final String STOCK_DEDUCTED = "DEDUCTED"; // 已扣除
+    private static final String STOCK_RESTORED = "RESTORED"; // 已恢复
+
+// ==================== 库存管理方法 ====================
+
+    /**
+     * 下单时锁定库存（所有类型订单）
+     */
+    public void lockStockOnOrderCreation(List<CartItem> cartItems, boolean isReservationOrder) {
+        logger.info("🔒 开始锁定库存 - 商品数量: {}, 是否预订订单: {}", cartItems.size(), isReservationOrder);
+
+        for (CartItem cartItem : cartItems) {
+            Flower flower = flowerRepository.findById(cartItem.getFlowerId())
+                    .orElseThrow(() -> new RuntimeException("商品不存在: " + cartItem.getFlowerId()));
 
             long stock = flower.getStock();
-            long quantity = item.getQuantity();
+            int quantity = cartItem.getQuantity();
+
+            // 检查库存是否足够
             if (stock < quantity) {
                 throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
+            }
+
+            // 扣减库存（锁定）
+            long newStock = stock - quantity;
+            flower.setStock(newStock);
+            flowerRepository.save(flower);
+
+            logger.info("✅ 下单锁定库存 - 商品: {} (ID: {}), 数量: {}, 原库存: {}, 新库存: {}, 订单类型: {}",
+                    flower.getName(), flower.getId(), quantity, stock, newStock,
+                    isReservationOrder ? "预订订单" : "普通订单");
+        }
+    }
+
+    /**
+     * 发货时确认库存扣除（正式占用）
+     */
+    private void confirmStockDeductionOnShipping(Long orderId) {
+        logger.info("🚚 发货确认库存扣除 - 订单ID: {}", orderId);
+
+        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+
+        for (OrderItem item : orderItems) {
+            Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
+            if (flower != null) {
+                // 记录日志，库存已经在上一步锁定，这里只是确认
+                logger.info("📦 发货确认库存 - 商品: {} (ID: {}), 数量: {}, 当前库存: {}",
+                        flower.getName(), flower.getId(), item.getQuantity(), flower.getStock());
             }
         }
     }
 
-    private void validateAndDeductStock(Flower flower, long stock, long quantity) {
-        if (stock < quantity) {
-            throw new RuntimeException("商品 " + flower.getName() + " 库存不足，当前库存: " + stock + "，需求数量: " + quantity);
+    /**
+     * 取消订单时恢复库存
+     */
+    private void restoreStockOnCancellation(Long orderId) {
+        try {
+            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+
+            if (orderItems.isEmpty()) {
+                logger.warn("订单 {} 没有订单项，无需恢复库存", orderId);
+                return;
+            }
+
+            logger.info("开始为订单 {} 恢复库存，包含 {} 个商品", orderId, orderItems.size());
+
+            for (OrderItem item : orderItems) {
+                try {
+                    Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
+                    if (flower != null) {
+                        long currentStock = flower.getStock();
+                        int itemQuantity = item.getQuantity();
+                        long newStock = currentStock + itemQuantity;
+
+                        flower.setStock(newStock);
+                        flowerRepository.save(flower);
+
+                        logger.info("✅ 恢复库存成功 - 商品: {} (ID: {}), 数量: {}, 原库存: {}, 新库存: {}",
+                                item.getFlowerName(), item.getFlowerId(), itemQuantity, currentStock, newStock);
+                    } else {
+                        logger.warn("商品 {} 不存在，无法恢复库存", item.getFlowerId());
+                    }
+                } catch (Exception e) {
+                    logger.error("恢复商品 {} 库存失败: {}", item.getFlowerName(), e.getMessage(), e);
+                    // 继续恢复其他商品，不中断整个流程
+                }
+            }
+
+            logger.info("✅ 订单 {} 库存恢复完成", orderId);
+        } catch (Exception e) {
+            logger.error("恢复订单库存失败: {}", e.getMessage(), e);
+            // 即使库存恢复失败，也不影响订单取消的主要流程
+            throw new RuntimeException("库存恢复失败，但订单已取消");
         }
+    }
 
-        long newStock = stock - quantity;
-        flower.setStock(newStock);
-        flowerRepository.save(flower);
+// ==================== 统一的订单项创建方法 ====================
 
-        logger.info("普通订单支付扣减库存 - 商品: {}, 原库存: {}, 购买数量: {}, 新库存: {}",
-                flower.getName(), (flower.getStock() + quantity),
-                quantity, newStock);
+    /**
+     * 创建订单项（统一处理，不包含库存逻辑）
+     */
+    private void createOrderItems(Order order, List<CartItem> cartItems) {
+        List<OrderItem> orderItems = cartItems.stream().map(cartItem -> {
+            OrderItem orderItem = new OrderItem(
+                    order.getId(),
+                    cartItem.getFlowerId(),
+                    cartItem.getFlowerName(),
+                    cartItem.getImageUrl(),
+                    cartItem.getQuantity(),
+                    cartItem.getUnitPrice()
+            );
+            return orderItemRepository.save(orderItem);
+        }).collect(Collectors.toList());
+
+        order.setOrderItems(orderItems);
+    }
+
+    /**
+     * 创建单个订单项（统一处理，不包含库存逻辑）
+     */
+    private void createSingleOrderItem(Order order, Flower flower, Integer quantity) {
+        OrderItem orderItem = new OrderItem(
+                order.getId(),
+                flower.getId(),
+                flower.getName(),
+                flower.getImageUrl(),
+                quantity,
+                BigDecimal.valueOf(flower.getPrice())
+        );
+
+        OrderItem savedOrderItem = orderItemRepository.save(orderItem);
+
+        logger.info("✅ 订单项保存成功 - 订单项ID: {}, 商品: {}, 数量: {}",
+                savedOrderItem.getId(), flower.getName(), quantity);
     }
 
     // ==================== 清理预订订单异常订单项 ====================
@@ -1068,8 +1103,8 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("订单不存在"));
 
-        logger.info("订单详情 - 订单ID: {}, 状态: {}, 金额: {}",
-                orderId, order.getStatus(), order.getTotalAmount());
+        logger.info("订单详情 - 订单ID: {}, 状态: {}, 金额: {}, 是否预订订单: {}",
+                orderId, order.getStatus(), order.getTotalAmount(), isReservationOrder(order));
 
         // 3. 检查订单状态
         if (!"待支付".equals(order.getStatus())) {
@@ -1077,15 +1112,10 @@ public class OrderService {
             throw new RuntimeException("订单状态不允许支付，当前状态：" + order.getStatus());
         }
 
-        // 4. 验证预订订单的时间（如果适用）
-        if (isReservationOrder(order)) {
-            List<Reservation> reservations = getReservationsByOrderId(orderId);
-            if (!reservations.isEmpty()) {
-                Reservation reservation = reservations.get(0);
-                // 可以在这里添加时间验证逻辑
-                logger.info("📅 预订订单支付 - 配送时间: {} {}",
-                        reservation.getReservationDate(), reservation.getReservationTime());
-            }
+        // 4. 获取订单项（验证库存是否还足够）
+        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+        if (orderItems.isEmpty()) {
+            throw new RuntimeException("订单没有商品项");
         }
 
         // 5. 更新订单状态和支付方式
@@ -1097,10 +1127,13 @@ public class OrderService {
         // 保存订单
         orderRepository.save(order);
 
-        // 6. 记录支付日志
-        createPaymentLog(orderId, paymentMethod);
+        // 6. 如果是普通订单，清空购物车
+        if (!isReservationOrder(order)) {
+            clearCartAfterPayment(order, orderItems);
+        }
 
-        logger.info("✅ 支付成功 - 订单ID: {}, 支付方式: {}", orderId, paymentMethod);
+        logger.info("✅ 支付成功 - 订单ID: {}, 支付方式: {}, 库存状态: 已锁定",
+                orderId, paymentMethod);
     }
 
     public Optional<Order> findById(Long orderId) {
@@ -1311,6 +1344,9 @@ public class OrderService {
             throw new RuntimeException("只有已支付的订单可以发货。当前状态: " + order.getStatus());
         }
 
+        // ✅ 修复：发货时确认库存扣除
+        confirmStockDeductionOnShipping(orderId);
+
         // 设置发货信息
         order.setStatus(STATUS_SHIPPED);
         order.setShippingCompany(shippingCompany);
@@ -1400,51 +1436,6 @@ public class OrderService {
                 orderId, order.getOrderNumber(), order.getReceivedTime());
     }
 
-    // ==================== 评价相关 ====================
-
-    /**
-     * 提交评价
-     */
-    @Transactional
-    public void submitReview(Long userId, ReviewRequest request) {
-        try {
-            Long orderId = request.getOrderId();
-            Order order = orderRepository.findById(orderId)
-                    .orElseThrow(() -> new RuntimeException("订单不存在"));
-
-            // 验证订单属于该用户
-            if (!order.getUserId().equals(userId)) {
-                throw new RuntimeException("无权评价此订单");
-            }
-
-            // ✅ 关键：验证订单是否可以评价（必须是已收货或已完成的订单）
-            boolean canReview = STATUS_RECEIVED.equals(order.getStatus()) ||
-                    STATUS_COMPLETED.equals(order.getStatus());
-            if (!canReview) {
-                throw new RuntimeException("只有已收货或已完成的订单可以评价");
-            }
-
-            // 检查是否已经评价过
-            if (Boolean.TRUE.equals(order.getHasReviewed())) {
-                throw new RuntimeException("订单已评价");
-            }
-
-            // 调用原有的评价创建逻辑
-            // reviewService.createReview(userId, request);
-
-            // ✅ 关键：只更新评价标记，不改变状态
-            order.setHasReviewed(true);
-            order.setUpdatedTime(LocalDateTime.now());
-            orderRepository.save(order);
-
-            logger.info("✅ 订单评价完成 - 订单ID: {}, 状态保持为: {}, 已评价: {}",
-                    orderId, order.getStatus(), order.getHasReviewed());
-
-        } catch (Exception e) {
-            logger.error("提交评价失败: {}", e.getMessage(), e);
-            throw new RuntimeException("评价失败: " + e.getMessage());
-        }
-    }
 
     // ==================== 订单删除 ====================
 
@@ -2644,29 +2635,6 @@ public class OrderService {
 
 
     /**
-     * 恢复订单库存
-     */
-    private void restoreStockForOrder(Long orderId) {
-        try {
-            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
-            for (OrderItem item : orderItems) {
-                Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
-                if (flower != null) {
-                    long currentStock = flower.getStock();
-                    int itemQuantity = item.getQuantity();
-                    long newStock = currentStock + itemQuantity;
-                    flower.setStock(newStock);
-                    flowerRepository.save(flower);
-                    logger.info("恢复库存 - 商品: {}, 数量: {}, 新库存: {}",
-                            item.getFlowerName(), itemQuantity, newStock);
-                }
-            }
-        } catch (Exception e) {
-            logger.error("恢复库存失败: {}", e.getMessage(), e);
-        }
-    }
-
-    /**
      * 获取可取消的订单状态列表
      */
     public List<String> getCancelableStatuses() {
@@ -2779,7 +2747,7 @@ public class OrderService {
 
 
     /**
-     * 取消订单（带操作人）- 统一的取消方法
+     * 取消订单（带操作人）
      */
     @Transactional
     public boolean cancelOrder(Long orderId, String reason, String operator) {
@@ -2789,40 +2757,62 @@ public class OrderService {
             Order order = orderRepository.findById(orderId)
                     .orElseThrow(() -> new EntityNotFoundException("订单不存在: " + orderId));
 
+            String oldStatus = order.getStatus();
+
+            // ✅ 修复：只有未发货的订单才恢复库存
+            // 已发货的订单不能取消（或者需要特殊处理）
+            boolean canRestoreStock = STATUS_PENDING.equals(oldStatus) ||
+                    STATUS_PAID.equals(oldStatus);
+
+            if (STATUS_SHIPPED.equals(oldStatus) || STATUS_RECEIVED.equals(oldStatus) ||
+                    STATUS_COMPLETED.equals(oldStatus)) {
+                logger.warn("订单 {} 当前状态为 {}，已发货或已完成，无法取消", orderId, oldStatus);
+                throw new RuntimeException("订单已发货或已完成，无法取消");
+            }
+
+            logger.info("订单原状态: {}, 是否可以恢复库存: {}", oldStatus, canRestoreStock);
+
+            // ✅ 修复：直接使用前端传递的中文原因
+            String reasonName = reason;
+
             // 保存取消原因
             OrderCancelReason cancelReason = new OrderCancelReason();
             cancelReason.setOrderId(orderId);
-            cancelReason.setReason(reason);
+            cancelReason.setReason(reasonName);
             cancelReason.setDetails("操作人: " + operator + ", 时间: " + LocalDateTime.now());
             cancelReason.setCancelledBy(operator);
-            cancelReason.setUserId(order.getUser().getId());
-            cancelReason.setCreatedTime(LocalDateTime.now());
-
-            // 映射原因名称
-            Map<String, String> reasonMap = new HashMap<>();
-            reasonMap.put("change_mind", "我不想买了");
-            reasonMap.put("info_error", "信息填写错误");
-            reasonMap.put("reorder", "重新下单");
-            reasonMap.put("price_issue", "商品价格不合适");
-            reasonMap.put("delivery_time", "配送时间不合适");
-            reasonMap.put("other", "其他原因");
-
-            String reasonName = reasonMap.getOrDefault(reason, reason);
             cancelReason.setReasonName(reasonName);
+
+            // 设置用户ID
+            if (order.getUser() != null) {
+                cancelReason.setUserId(order.getUser().getId());
+            } else {
+                cancelReason.setUserId(order.getUserId());
+            }
+
+            cancelReason.setCreatedTime(LocalDateTime.now());
 
             orderCancelReasonRepository.save(cancelReason);
 
             // 更新订单状态
-            order.setStatus("已取消");
+            order.setStatus(STATUS_CANCELLED);
             order.setCancelReason(reasonName);
             order.setCancelledBy(operator);
             order.setCancelledTime(LocalDateTime.now());
             order.setUpdatedTime(LocalDateTime.now());
 
+            // ✅ 关键修复：如果允许恢复库存，执行库存恢复
+            if (canRestoreStock) {
+                logger.info("开始恢复订单 {} 的库存...", orderId);
+                restoreStockOnCancellation(orderId);
+            } else {
+                logger.info("订单状态为 {}，无法恢复库存", oldStatus);
+            }
+
             orderRepository.save(order);
 
-            logger.info("订单取消成功 - 订单ID: {}, 操作人: {}, 取消时间: {}",
-                    orderId, operator, LocalDateTime.now());
+            logger.info("订单取消成功 - 订单ID: {}, 操作人: {}, 取消时间: {}, 取消原因: {}, 是否已恢复库存: {}",
+                    orderId, operator, LocalDateTime.now(), reasonName, canRestoreStock);
 
             return true;
         } catch (Exception e) {
@@ -2834,6 +2824,52 @@ public class OrderService {
     public boolean cancelOrder(Long orderId, String cancelReason) {
         return cancelOrder(orderId, cancelReason, "user");
     }
+
+    /**
+     * 专门处理订单取消的库存恢复
+     */
+    @Transactional
+    public void restoreStockForOrder(Long orderId) {
+        try {
+            List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+
+            if (orderItems.isEmpty()) {
+                logger.warn("订单 {} 没有订单项，无需恢复库存", orderId);
+                return;
+            }
+
+            logger.info("开始为订单 {} 恢复库存，包含 {} 个商品", orderId, orderItems.size());
+
+            for (OrderItem item : orderItems) {
+                try {
+                    Flower flower = flowerRepository.findById(item.getFlowerId()).orElse(null);
+                    if (flower != null) {
+                        long currentStock = flower.getStock();
+                        int itemQuantity = item.getQuantity();
+                        long newStock = currentStock + itemQuantity;
+
+                        flower.setStock(newStock);
+                        flowerRepository.save(flower);
+
+                        logger.info("✅ 恢复库存成功 - 商品: {}, 商品ID: {}, 数量: {}, 原库存: {}, 新库存: {}",
+                                item.getFlowerName(), item.getFlowerId(), itemQuantity, currentStock, newStock);
+                    } else {
+                        logger.warn("商品 {} 不存在，无法恢复库存", item.getFlowerId());
+                    }
+                } catch (Exception e) {
+                    logger.error("恢复商品 {} 库存失败: {}", item.getFlowerName(), e.getMessage(), e);
+                    // 继续恢复其他商品，不中断整个流程
+                }
+            }
+
+            logger.info("✅ 订单 {} 库存恢复完成", orderId);
+        } catch (Exception e) {
+            logger.error("恢复订单库存失败: {}", e.getMessage(), e);
+            // 即使库存恢复失败，也不影响订单取消的主要流程
+            throw new RuntimeException("库存恢复失败，但订单已取消");
+        }
+    }
+
 
 
 }

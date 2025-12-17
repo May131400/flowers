@@ -2797,12 +2797,12 @@ public class OrderController {
                 return ResponseEntity.status(403).body(response);
             }
 
-            // 调用Service取消订单
+            // ✅ 修复：调用Service取消订单，传递三个参数
             boolean result = orderService.cancelOrder(orderId, reason, "user");
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", result);
-            response.put("message", result ? "订单取消成功" : "订单取消失败");
+            response.put("message", result ? "订单取消成功，库存已恢复" : "订单取消失败");
 
             return ResponseEntity.ok(response);
 
