@@ -225,7 +225,6 @@ public class FlowerController {
             if (request.getReservationTime() == null || request.getReservationTime().trim().isEmpty()) {
                 return createErrorResponse("请选择配送时间段");
             }
-
             // 验证地址信息
             if (request.getRecipientName() == null || request.getRecipientName().trim().isEmpty()) {
                 return createErrorResponse("请输入收货人姓名");
@@ -262,9 +261,7 @@ public class FlowerController {
             reservation.setReservationTime(request.getReservationTime());
             reservation.setNote(request.getNote());
             reservation.setStatus("pending");
-
-            // 设置 orderId
-            reservation.setOrderId(order.getId());
+            reservation.setOrderId(order.getId()); // 关键：设置订单ID
 
             // 设置地址信息
             reservation.setRecipientName(request.getRecipientName());
@@ -278,15 +275,15 @@ public class FlowerController {
 
             // 保存预订记录
             Reservation savedReservation = reservationService.saveReservation(reservation);
-
             result.put("success", true);
             result.put("message", "预订成功！我们将在指定时间为您配送。");
+            result.put("orderId", order.getId()); // 关键：返回订单ID
+            result.put("orderNumber", order.getOrderNumber()); // 返回订单号
             result.put("reservationId", savedReservation.getId());
-            result.put("orderId", order.getId());
 
-            logger.info("鲜花预订成功: 用户={}, 鲜花={}, 数量={}, 日期={}, 订单ID={}",
+            logger.info("鲜花预订成功: 用户={}, 鲜花={}, 数量={}, 日期={}, 订单ID={}, 订单号={}",
                     user.getUsername(), flower.getName(), request.getQuantity(),
-                    request.getReservationDate(), order.getId());
+                    request.getReservationDate(), order.getId(), order.getOrderNumber());
 
         } catch (RuntimeException e) {
             logger.warn("预订操作失败: {}", e.getMessage());
